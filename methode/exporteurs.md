@@ -593,6 +593,300 @@ kinds.ecran = "Écran";
 ```
 Une fiche sans capture reste utile (son nom, son accès, ses retours) ; le résumé de l'exporteur compte les écrans sans image.
 
+## Code existant (C++ / Qt) : la carte d'un logiciel à reprendre ou à réécrire
+
+Pour un logiciel dont l'équipe décide le sort (refonte dans une autre pile, reprise, audit) : `METHODE.md` § 4, « Code existant ». Le Wiki montre ce que le logiciel fait et comment il est construit, pour que l'équipe dise, fiche par fiche, ce qu'elle garde, change ou abandonne.
+
+- **Cinq onglets** : Écrans (un formulaire `.ui` ou un fichier QML par fiche : titre, boutons, textes affichés, composants, classes qui le portent), Fonctions (les actions des menus et barres d'outils : libellé, menu, raccourci), Classes (rangées par module, avec héritage, signaux, slots, propriétés, liens vers leurs écrans et leurs tests), Tests (une suite par fiche, ses cas, les classes qu'elle vise), Dépendances (sous-modules et leur commit fixé, modules Qt, bibliothèques, cibles de construction).
+- **Lu, pas lancé** : l'exporteur lit les sources sans rien compiler. Les tests ne sont pas exécutés ; la fiche le dit. Les lancer (`ctest`) demande l'accord de l'humain et un build.
+- **Noms et structure seulement** : ni corps de fonction, ni commentaires en masse (la première phrase du commentaire de doc d'une classe au plus, `RESUMES`), ni adresse de dépôt d'un sous-module (son nom seul).
+- **Rien d'inventé** : pas de champ « équivalent dans la nouvelle pile » rempli par l'agent. L'équipe le dit dans ses retours ; une proposition de l'agent va en point « À valider » des notes.
+- **Gros projet** : au-delà de `FICHES_MAX` classes (600), une fiche par module avec le tableau de ses classes. Vérifié avec 300 classes : le Wiki pèse moins de 1 Mio.
+- **Captures** : les fiches Écrans prennent l'image de `ecrans.json` (recette « Logiciel de bureau Windows », id = nom du formulaire), ou le PNG `ecrans-ui/<formulaire>.png` du dossier de travail (programme `QUiLoader` ci-dessous).
+- **Autre pile** (Java, C#, Rust, Delphi…) : mêmes onglets, même forme ; ce qui change, c'est où lire les écrans, les tests et les dépendances.
+
+`tools/site-retours/export-code.mjs` (vérifié avec `build.js` sur un projet Qt fabriqué pour le test : formulaires, QML, 300 classes, QTest, GoogleTest, Catch2, CMake, qmake, vcpkg, Conan, sous-module)
+```js
+// node tools/site-retours/export-code.mjs --out=<chemin du json hors dépôt>
+// Carte d'un logiciel existant en C++ / Qt, pour décider de son sort (refonte, reprise) : écrans (.ui, .qml), fonctions
+// (actions des menus), classes par module, tests, dépendances et sous-modules. Lit les sources sans compiler ni lancer
+// quoi que ce soit ; n'exporte que des noms et la structure (ni corps de fonction, ni adresse de dépôt). À adapter :
+// les réglages ci-dessous, puis les champs utiles à la décision (METHODE § 4, « Code existant »).
+import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url"; import { execFileSync } from "node:child_process";
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const TITRE = "Application existante";
+// Dossiers et fichiers à ne pas lire : build, code généré par Qt (moc_, ui_, qrc_), code tiers. Les sous-modules
+// (.gitmodules) sont exclus d'office : ils figurent dans l'onglet Dépendances.
+const IGNORER = /(^|\/)(\.[^/]+|build[^/]*|out|bin|debug|release|node_modules|third_?party|3rd_?party|vendor|external|tools\/site-retours)(\/|$)|(^|\/)(moc|ui|qrc)_[^/]*$/i;
+const MODULE = rel => rel.split("/").slice(0, -1).slice(0, 2).join("/") || "racine";   // section d'une classe : ses deux premiers dossiers
+const EST_TEST = rel => /(^|\/)(tests?|unittests?|autotests?)\//i.test(rel) || /(^|\/)(tst_|test_)[^/]*$|_test\.[a-z]+$/i.test(rel);
+const FICHES_MAX = 600;   // plus de classes que ça : une fiche par module, avec le tableau de ses classes
+const RESUMES = true;     // première phrase du commentaire /** … */ ou /// juste avant une classe (200 caractères au plus)
+const CATS = [["garder", "Garder tel quel"], ["changer", "À changer"], ["abandonner", "À abandonner"], ["manque", "Manque"], ["bug", "Bug"], ["question", "Question"]];
+
+const out = process.argv.find(a => a.startsWith("--out="))?.slice(6);
+if (!out || path.resolve(out).startsWith(root + path.sep)) { console.error("--out=<chemin hors dépôt> obligatoire"); process.exit(2); }
+const lire = rel => fs.readFileSync(path.join(root, rel), "utf8");
+const git = (...a) => { try { return execFileSync("git", a, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return ""; } };
+const ancre = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "x";
+const xml = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, "&");
+const sansEsperluette = s => s.replace(/&(?=\S)/g, "");   // « &Fichier » : raccourci clavier Qt
+const plafond = (l, n) => l.length > n ? [...l.slice(0, n), `… et ${l.length - n} autres`] : l;
+const champ = (libelle, v) => (Array.isArray(v) ? v.length : v !== undefined && v !== "") ? [[libelle, v]] : [];
+// Commentaires et contenu des chaînes remplacés par des espaces (mêmes positions que le texte d'origine).
+const nu = src => src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g,
+	m => m[0] === "/" ? m.replace(/[^\n]/g, " ") : m[0] + m.slice(1, -1).replace(/[^\n]/g, " ") + m.at(-1));
+const sansBlocs = s => { let p; do { p = s; s = s.replace(/\{[^{}]*\}/g, ";"); } while (s !== p); return s; };
+// Coupe « public A, private B<C, D> » aux virgules de premier niveau.
+const coupe = s => { const r = []; let n = 0, cur = ""; for (const c of s) { if (c === "<" || c === "(") n++; if (c === ">" || c === ")") n--; if (c === "," && !n) { r.push(cur); cur = ""; } else cur += c; } r.push(cur); return r.map(x => x.trim()).filter(Boolean); };
+
+// --- Sous-modules (.gitmodules) : chemin, nom du dépôt (jamais son adresse), commit fixé lu localement.
+const sousModules = [];
+if (fs.existsSync(path.join(root, ".gitmodules"))) {
+	let cur;
+	for (const l of lire(".gitmodules").split(/\r?\n/)) {
+		let m;
+		if ((m = l.match(/^\s*\[submodule\s+"(.+)"\]/))) sousModules.push(cur = { nom: m[1] });
+		else if (cur && (m = l.match(/^\s*(path|url|branch)\s*=\s*(.+?)\s*$/))) cur[m[1]] = m[2];
+	}
+	for (const s of sousModules) {
+		s.chemin = (s.path || s.nom).replace(/\\/g, "/").replace(/\/+$/, "");
+		s.depot = (s.url || "").replace(/\/+$/, "").split(/[/:]/).pop().replace(/\.git$/, "");
+		s.commit = (git("ls-tree", "HEAD", "--", s.chemin).match(/^160000 commit ([0-9a-f]{7,})/) || [])[1]?.slice(0, 12) || "";
+	}
+}
+const fichiers = [];
+const parcourir = rel => {
+	for (const e of fs.readdirSync(path.join(root, rel || "."), { withFileTypes: true })) {
+		const r = rel ? rel + "/" + e.name : e.name;
+		if (e.isSymbolicLink() || IGNORER.test(r) || sousModules.some(s => r === s.chemin)) continue;
+		if (e.isDirectory()) parcourir(r); else fichiers.push(r);
+	}
+};
+parcourir("");
+const de = re => fichiers.filter(f => re.test(f)).sort();
+
+// --- Classes déclarées dans les en-têtes (hors tests).
+const classes = [];
+for (const f of de(/\.(h|hh|hpp|hxx)$/i)) {
+	if (EST_TEST(f)) continue;
+	const brut = lire(f), src = nu(brut);
+	const cpp = fichiers.find(x => x.replace(/\.[^.]+$/, "") === f.replace(/\.[^.]+$/, "") && /\.(cpp|cc|cxx)$/i.test(x));
+	const lignes = brut.split("\n").length + (cpp ? lire(cpp).split("\n").length : 0);
+	for (const m of src.matchAll(/(?<!\benum\s+)\b(class|struct)\s+(?:[A-Z_][A-Z0-9_]*\s+)?([A-Za-z_]\w*)\s*(?:final\s*)?(?::\s*([^{;]+?))?\s*\{/g)) {
+		// Corps : jusqu'à l'accolade fermante correspondante.
+		let i = m.index + m[0].length, n = 1; while (i < src.length && n) { if (src[i] === "{") n++; else if (src[i] === "}") n--; i++; }
+		const corps = sansBlocs(src.slice(m.index + m[0].length, i - 1));
+		if (m[1] === "struct" && !/\bQ_(OBJECT|GADGET)\b/.test(corps) && !m[3]) continue;   // simple struct de données
+		const sections = { signaux: [], slots: [], props: [] };
+		let cible = null;
+		for (const t of corps.split(/((?:\b(?:public|protected|private)\s+)?\b(?:signals|Q_SIGNALS|slots|Q_SLOTS)\s*:|\b(?:public|protected|private)\s*:)/)) {
+			if (/:\s*$/.test(t) && /\b(signals|Q_SIGNALS|slots|Q_SLOTS|public|protected|private)\s*:$/.test(t.trim())) { cible = /signals|Q_SIGNALS/.test(t) ? "signaux" : /slots|Q_SLOTS/.test(t) ? "slots" : null; continue; }
+			if (cible) for (const d of t.matchAll(/~?\b([A-Za-z_]\w*)\s*\(/g)) if (!/^(Q_[A-Z_]+|operator|return|if|for|while|switch)$/.test(d[1]) && d[1] !== m[2] && !d[0].startsWith("~")) sections[cible].push(d[1]);
+		}
+		for (const p of corps.matchAll(/\bQ_PROPERTY\s*\(\s*[\w:<>,\s*]+?\s+\*?(\w+)\s+(?:READ|MEMBER)\b/g)) sections.props.push(p[1]);
+		let resume = "";
+		if (RESUMES) {
+			const avant = brut.slice(Math.max(0, m.index - 2000), m.index).match(/(\/\*\*[\s\S]*?\*\/|(?:[ \t]*\/\/\/[^\n]*\n)+)\s*(?:template\s*<[^>]*>\s*)?$/);
+			if (avant) resume = avant[1].replace(/^\s*\/\*\*|\*\/\s*$/g, "").replace(/^\s*(\/\/\/|\*)\s?/gm, "").replace(/[@\\]class\s+\w+/g, "").replace(/[@\\]brief\b/g, "").replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s/)[0].slice(0, 200);
+		}
+		classes.push({ nom: m[2], fichier: f, cpp, lignes, bases: m[3] ? coupe(m[3]).map(b => b.replace(/\b(public|protected|private|virtual)\b/g, "").trim()) : [],
+			qobject: /\bQ_OBJECT\b/.test(corps), ...sections, resume, module: MODULE(f) });
+	}
+}
+// Ids : le nom de la classe ; un nom pris deux fois (ou deux ancres égales) reçoit son fichier.
+const vus = new Map(); for (const c of classes) vus.set(ancre(c.nom), (vus.get(ancre(c.nom)) || 0) + 1);
+for (const c of classes) c.id = vus.get(ancre(c.nom)) > 1 ? `${c.nom}@${c.fichier}` : c.nom;
+const parNom = new Map(classes.map(c => [c.nom, c]));
+const parFichier = f => { const b = f.replace(/\.[^.]+$/, ""); return classes.filter(c => c.fichier.replace(/\.[^.]+$/, "") === b); };
+const groupe = classes.length > FICHES_MAX;
+const lienClasse = c => groupe ? [`${c.nom} (module ${c.module})`, `#classes--module:${c.module}`] : [c.nom, `#classes--${c.id}`];
+
+// --- Écrans : formulaires Qt Designer (.ui) et fichiers QML ; leurs actions donnent l'onglet Fonctions.
+const ecrans = [], fonctions = [];
+for (const f of de(/\.ui$/i)) {
+	const t = lire(f), forme = (t.match(/<class>\s*(\w+)\s*<\/class>/) || [])[1] || path.basename(f, ".ui");
+	const morceaux = t.split(/<widget\s/).slice(1).map(x => ({ classe: (x.match(/^class="(\w+)"/) || [])[1], nom: (x.match(/name="(\w+)"/) || [])[1], x }));
+	const texte = (x, p) => { const r = x.match(new RegExp(`<property name="${p}">\\s*<string[^>]*>([^<]*)</string>`)); return r ? sansEsperluette(xml(r[1])).trim() : ""; };
+	const racine = morceaux[0] || {};
+	const types = {}; for (const w of morceaux) types[w.classe] = (types[w.classe] || 0) + 1;
+	const boutons = morceaux.filter(w => /^Q(Push|Tool|Command)Button$/.test(w.classe)).map(w => texte(w.x, "text")).filter(Boolean);
+	const textes = [...new Set(morceaux.filter(w => /^Q(Label|CheckBox|RadioButton)$/.test(w.classe)).map(w => texte(w.x, "text"))
+		.concat(morceaux.filter(w => w.classe === "QGroupBox").map(w => texte(w.x, "title")), [...t.matchAll(/<attribute name="title">\s*<string[^>]*>([^<]*)<\/string>/g)].map(r => sansEsperluette(xml(r[1])).trim()))
+		.filter(s => s && !/^<|^\s*$/.test(s)))];
+	const menus = {}; for (const w of morceaux.filter(w => w.classe === "QMenu")) for (const a of w.x.matchAll(/<addaction name="(\w+)"/g)) menus[a[1]] ??= texte(w.x, "title");
+	const actions = [...t.matchAll(/<action name="(\w+)">([\s\S]*?)<\/action>/g)].map(a => ({ nom: a[1], texte: texte(a[2], "text"), raccourci: texte(a[2], "shortcut"), info: texte(a[2], "toolTip") || texte(a[2], "statusTip") }));
+	const porteuses = [...new Set(de(/\.(h|hh|hpp|hxx|cpp|cc|cxx)$/i).filter(x => new RegExp(`\\bUi::${forme}\\b`).test(lire(x))).flatMap(parFichier))];
+	ecrans.push({ id: forme, nom: texte(racine.x || "", "windowTitle") || forme, fichier: f, type: racine.classe || "", boutons, textes, porteuses, actions: actions.filter(a => a.texte),
+		widgets: Object.entries(types).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ×${v}`) });
+	for (const a of actions.filter(a => a.texte)) fonctions.push({ id: `${forme}.${a.nom}`, nom: a.texte, ecran: forme, menu: menus[a.nom] || "", raccourci: a.raccourci, info: a.info });
+}
+for (const f of de(/\.qml$/i)) {
+	const t = nu(lire(f)), brut = lire(f);
+	const type = (t.match(/^\s*([A-Z]\w*(?:\.\w+)*)\s*\{/m) || [])[1] || "";
+	const textes = [...new Set([...brut.matchAll(/qsTr\(\s*"((?:\\.|[^"\\])*)"/g)].map(r => r[1]))];
+	ecrans.push({ id: f, nom: path.basename(f, ".qml"), fichier: f, type, boutons: [], textes, porteuses: [], actions: [], widgets: [], qml: true });
+}
+// Captures, si un script les a prises (ecrans.json du dossier de travail, ou les PNG de ecrans-ui/ : un par formulaire).
+const travail = path.dirname(path.resolve(out));
+const captures = fs.existsSync(path.join(travail, "ecrans.json")) ? JSON.parse(fs.readFileSync(path.join(travail, "ecrans.json"), "utf8")) : {};
+for (const e of ecrans) {
+	const png = path.join(travail, "ecrans-ui", e.id + ".png");
+	if (!captures[e.id] && fs.existsSync(png)) captures[e.id] = { image: "data:image/png;base64," + fs.readFileSync(png).toString("base64") };
+}
+
+// --- Tests : QTest (classe de QTEST_MAIN, ses slots privés), GoogleTest (TEST, TEST_F, TEST_P), Catch2 et doctest (TEST_CASE).
+const suites = new Map();
+const suite = (id, cadre, f) => { if (!suites.has(id)) suites.set(id, { id, cadre, fichier: f, cas: [], visees: new Set() }); return suites.get(id); };
+const cibles = new Set(classes.map(c => c.nom));
+for (const f of de(/\.(cpp|cc|cxx|h|hpp)$/i)) {
+	const brut = lire(f), src = nu(brut);
+	if (!/\b(QTEST_(APPLESS_|GUILESS_)?MAIN|TEST(_F|_P)?|TEST_CASE)\s*\(/.test(src)) continue;
+	const trouvees = [];
+	for (const m of src.matchAll(/\bQTEST_(?:APPLESS_|GUILESS_)?MAIN\s*\(\s*(\w+)\s*\)/g)) {
+		const s = suite(m[1], "QTest", f); trouvees.push(s);
+		const decl = [f, ...fichiers.filter(x => x.replace(/\.[^.]+$/, "") === f.replace(/\.[^.]+$/, "") && x !== f)].map(x => nu(lire(x))).join("\n");
+		const d = decl.match(new RegExp(`\\bclass\\s+${m[1]}\\b[^{;]*\\{`));
+		if (d) {
+			let i = d.index + d[0].length, n = 1; while (i < decl.length && n) { if (decl[i] === "{") n++; else if (decl[i] === "}") n--; i++; }
+			const corps = sansBlocs(decl.slice(d.index + d[0].length, i - 1));
+			const pv = corps.match(/\bprivate\s+(?:slots|Q_SLOTS)\s*:([\s\S]*?)(?=\b(?:public|protected|private)\b[^:]*:|$)/g) || [];
+			for (const p of pv) for (const c of p.replace(/^[^:]*:/, "").matchAll(/\b([A-Za-z_]\w*)\s*\(/g)) if (!/^(init|cleanup|initTestCase|cleanupTestCase)$|_data$/.test(c[1])) s.cas.push(c[1]);
+		}
+	}
+	for (const m of src.matchAll(/\bTEST(?:_F|_P)?\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)/g)) { const s = suite(m[1], "GoogleTest", f); s.cas.push(m[2]); trouvees.push(s); }
+	for (const m of brut.matchAll(/\bTEST_CASE\s*\(\s*"((?:\\.|[^"\\])*)"/g)) { const s = suite(path.basename(f).replace(/\.[^.]+$/, ""), "Catch2 / doctest", f); s.cas.push(m[1]); trouvees.push(s); }
+	const mots = new Set(src.match(/\b[A-Za-z_]\w*\b/g));
+	for (const s of new Set(trouvees)) for (const c of cibles) if (mots.has(c) && c !== s.id) s.visees.add(c);
+}
+const couvre = new Map(); for (const s of suites.values()) for (const c of s.visees) couvre.set(c, [...(couvre.get(c) || []), s]);
+
+// --- Dépendances : modules Qt, bibliothèques (CMake, qmake, vcpkg, Conan), cibles de construction.
+const deps = new Map(), ciblesBuild = [];
+// Nom d'un module Qt : celui de CMake (« SerialPort ») plutôt que celui de qmake (« serialport »), sinon capitalisé.
+const dep = (id, nom, sorte, f, version) => { const d = deps.get(id) || { id, nom: nom.replace(/^Qt ([a-z])/, (_, c) => "Qt " + c.toUpperCase()), sorte, fichiers: new Set(), version: "" };
+	if (/^Qt [A-Z]\w*[A-Z]/.test(nom)) d.nom = nom; d.fichiers.add(f); if (version) d.version = version; deps.set(id, d); };
+for (const f of de(/(^|\/)CMakeLists\.txt$|\.cmake$/i)) {
+	const t = lire(f).replace(/#[^\n]*/g, "");
+	for (const m of t.matchAll(/find_package\s*\(\s*(Qt[56]?)\b([^)]*)\)/gi)) for (const c of (m[2].match(/\b(?:COMPONENTS|REQUIRED)\b([\s\S]*)/i)?.[1] || "").split(/\s+/)) if (/^[A-Z]\w+$/.test(c) && !/^(REQUIRED|COMPONENTS|OPTIONAL_COMPONENTS|CONFIG|QUIET)$/.test(c)) dep("qt:" + c.toLowerCase(), "Qt " + c, "Module Qt", f);
+	for (const m of t.matchAll(/\bQt[56]?::(\w+)/g)) dep("qt:" + m[1].toLowerCase(), "Qt " + m[1], "Module Qt", f);
+	for (const m of t.matchAll(/find_package\s*\(\s*([A-Za-z][\w.+-]*)(?:\s+(\d[\w.]*))?/gi)) if (!/^Qt[56]?$/i.test(m[1])) dep("lib:" + m[1].toLowerCase(), m[1], "Bibliothèque", f, m[2]);
+	for (const m of t.matchAll(/pkg_check_modules\s*\(\s*\w+\s+(?:REQUIRED\s+|IMPORTED_TARGET\s+|QUIET\s+)*([^)]*)\)/gi)) for (const p of m[1].split(/\s+/).filter(x => /^[a-z]/i.test(x))) dep("lib:" + p.split(/[<>=]/)[0].toLowerCase(), p.split(/[<>=]/)[0], "Bibliothèque", f);
+	for (const m of t.matchAll(/\b(add_executable|add_library|qt_add_executable|qt_add_library)\s*\(\s*([A-Za-z][\w.-]*)/gi)) ciblesBuild.push({ nom: m[2], type: /executable/i.test(m[1]) ? "Exécutable" : "Bibliothèque", fichier: f });
+}
+for (const f of de(/\.(pro|pri)$/i)) {
+	const t = lire(f).replace(/#[^\n]*/g, "").replace(/\\\r?\n/g, " ");
+	for (const m of t.matchAll(/(?:^|:)\s*QT\s*\+?=\s*(.+)$/gm)) for (const c of m[1].trim().split(/\s+/)) if (/^[a-z][\w-]*$/i.test(c)) dep("qt:" + c.toLowerCase(), "Qt " + c, "Module Qt", f);
+	for (const m of t.matchAll(/^\s*LIBS\s*\+?=\s*(.+)$/gm)) for (const l of m[1].matchAll(/(?:^|\s)-l([\w.+-]+)/g)) dep("lib:" + l[1].toLowerCase(), l[1], "Bibliothèque", f);
+	const tpl = (t.match(/^\s*TEMPLATE\s*=\s*(\w+)/m) || [])[1] || "app";
+	if (tpl !== "subdirs") ciblesBuild.push({ nom: (t.match(/^\s*TARGET\s*=\s*([\w.-]+)/m) || [])[1] || path.basename(f).replace(/\.[^.]+$/, ""), type: tpl === "lib" ? "Bibliothèque" : "Exécutable", fichier: f });
+}
+for (const f of de(/(^|\/)vcpkg\.json$/)) for (const d of JSON.parse(lire(f)).dependencies || []) { const n = typeof d === "string" ? d : d.name; dep("lib:" + n.toLowerCase(), n, "Bibliothèque (vcpkg)", f, typeof d === "object" ? d["version>="] : ""); }
+for (const f of de(/(^|\/)conanfile\.txt$/)) { const r = lire(f).match(/\[requires\]([^[]*)/); for (const l of (r?.[1] || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean)) { const [n, v] = l.split("/"); dep("lib:" + n.toLowerCase(), n, "Bibliothèque (Conan)", f, (v || "").split("@")[0]); } }
+
+// --- data.json
+const ficheClasse = c => ({ id: c.id, kind: "classe", name: c.nom, subtitle: c.fichier,
+	badges: [...(c.qobject ? ["Q_OBJECT"] : []), ...(couvre.has(c.nom) ? [{ text: "testée", tone: "good" }] : [])],
+	fields: [...champ("Hérite de", c.bases), ["Lignes (en-tête + source)", c.lignes], ["Signaux", c.signaux.length], ["Slots", c.slots.length], ...champ("Propriétés", c.props)],
+	text: [c.resume, c.signaux.length ? "Signaux : " + plafond(c.signaux, 30).join(", ") : "", c.slots.length ? "Slots : " + plafond(c.slots, 30).join(", ") : ""].filter(Boolean).join("\n\n") || undefined,
+	links: [...ecrans.filter(e => e.porteuses.includes(c)).map(e => ["Écran : " + e.nom, "#ecrans--" + e.id]), ...(couvre.get(c.nom) || []).map(s => ["Tests : " + s.id, "#tests--" + s.id]),
+		...c.bases.map(b => parNom.get(b.replace(/<.*$/, ""))).filter(Boolean).map(b => ["Hérite de " + b.nom, "#classes--" + b.id])] });
+const modules = [...new Set(classes.map(c => c.module))].sort();
+const sansVide = o => { for (const k of Object.keys(o)) if (o[k] === undefined || (Array.isArray(o[k]) && !o[k].length)) delete o[k]; return o; };
+const tabs = [];
+if (ecrans.length) tabs.push({ id: "ecrans", label: "Écrans", intro: "Une fiche par formulaire Qt Designer (.ui) et par fichier QML, lus dans le code. Les captures viennent d'un script lancé à part (ecrans.json ou ecrans-ui/ du dossier de travail).",
+	sections: [{ id: "formulaires", title: "Formulaires (.ui)", e: ecrans.filter(e => !e.qml) }, { id: "qml", title: "QML", e: ecrans.filter(e => e.qml) }].filter(s => s.e.length).map(s => ({ id: s.id, title: s.title,
+		items: s.e.map(e => sansVide({ id: e.id, kind: "ecran", name: e.nom, subtitle: e.fichier, ...(captures[e.id] || {}),
+			fields: [...champ("Type", e.type), ...champ("Boutons", plafond(e.boutons, 20)), ...champ("Composants", e.widgets)],
+			list: plafond(e.textes, 40), links: [...e.porteuses.map(lienClasse), ...e.actions.map(a => ["Fonction : " + a.texte, "#fonctions--" + `${e.id}.${a.nom}`])] })) })) });
+if (fonctions.length) tabs.push({ id: "fonctions", label: "Fonctions", intro: "Ce que l'utilisateur peut déclencher : les actions des menus et barres d'outils, lues dans les .ui.",
+	sections: [...new Set(fonctions.map(f => f.ecran))].map(e => ({ id: ancre(e), title: ecrans.find(x => x.id === e).nom,
+		items: fonctions.filter(f => f.ecran === e).map(f => sansVide({ id: f.id, kind: "fonction", name: f.nom, fields: [...champ("Menu", f.menu), ...champ("Raccourci", f.raccourci)], text: f.info || undefined, links: [["Écran : " + ecrans.find(x => x.id === e).nom, "#ecrans--" + e]] })) })) });
+if (classes.length) tabs.push({ id: "classes", label: "Classes", columns: groupe ? ["Classes", "Lignes"] : ["Hérite de", "Lignes (en-tête + source)", "Signaux", "Slots"],
+	intro: `${classes.length} classes lues dans les en-têtes, rangées par module (dossier). Code généré, tests et code tiers exclus.`,
+	sections: modules.map(mod => ({ id: ancre(mod), title: mod, items: groupe
+		? [sansVide({ id: "module:" + mod, kind: "module", name: mod, fields: [["Classes", classes.filter(c => c.module === mod).length], ["Lignes", classes.filter(c => c.module === mod).reduce((t, c) => t + c.lignes, 0)]],
+			table: { head: ["Classe", "Hérite de", "Lignes", "Signaux", "Slots"], rows: classes.filter(c => c.module === mod).map(c => [c.nom, c.bases.join(", ") || "—", c.lignes, c.signaux.length, c.slots.length]) }, wide: true })]
+		: classes.filter(c => c.module === mod).map(c => sansVide(ficheClasse(c))) })) });
+if (suites.size) tabs.push({ id: "tests", label: "Tests", intro: "Une fiche par suite : ce que le code promet aujourd'hui. Lus dans le code, pas lancés.",
+	sections: [...new Set([...suites.values()].map(s => path.posix.dirname(s.fichier)))].sort().map(d => ({ id: ancre(d), title: d === "." ? "racine" : d,
+		items: [...suites.values()].filter(s => path.posix.dirname(s.fichier) === d).map(s => sansVide({ id: s.id, kind: "test", name: s.id, subtitle: s.fichier,
+			fields: [["Cadre", s.cadre], ["Cas", s.cas.length]], list: plafond(s.cas, 60), links: [...s.visees].map(c => lienClasse(parNom.get(c))) })) })) });
+const sectionsDeps = [
+	{ id: "sous-modules", title: "Sous-modules Git", items: sousModules.map(s => sansVide({ id: "sous-module:" + s.chemin, kind: "dependance", name: s.chemin, badges: ["sous-module"],
+		fields: [...champ("Dépôt", s.depot), ["Commit fixé", s.commit || "inconnu (hors git)"], ...champ("Branche suivie", s.branch)] })) },
+	...["Module Qt", "Bibliothèque", "Bibliothèque (vcpkg)", "Bibliothèque (Conan)"].map(sorte => ({ id: ancre(sorte), title: sorte === "Module Qt" ? "Modules Qt" : sorte.replace("Bibliothèque", "Bibliothèques"),
+		items: [...deps.values()].filter(d => d.sorte === sorte).sort((a, b) => a.nom.localeCompare(b.nom)).map(d => ({ id: d.id, kind: "dependance", name: d.nom, fields: [...champ("Version demandée", d.version), ["Déclaré dans", [...d.fichiers].sort()]] })) })),
+	{ id: "cibles", title: "Cibles de construction", items: ciblesBuild.map(c => ({ id: "cible:" + c.nom, kind: "cible", name: c.nom, fields: [["Type", c.type], ["Fichier", c.fichier]] })) },
+].filter(s => s.items.length);
+// Une même cible déclarée deux fois (CMake et qmake) : une fiche.
+for (const s of sectionsDeps) s.items = s.items.filter((x, i, l) => l.findIndex(y => ancre(y.id) === ancre(x.id)) === i);
+if (sectionsDeps.length) tabs.push({ id: "dependances", label: "Dépendances", intro: "Sous-modules (commit fixé, nom du dépôt sans son adresse), modules Qt, bibliothèques et cibles, lus dans .gitmodules, CMake, qmake, vcpkg et Conan.", sections: sectionsDeps });
+
+const commit = git("rev-parse", "--short", "HEAD") || "hors git";
+const data = { title: TITRE, subtitle: `Carte du code · ${commit}`, generated: new Date().toISOString(),
+	kinds: { ecran: "Écran", fonction: "Fonction", classe: "Classe", module: "Module", test: "Suite de tests", dependance: "Dépendance", cible: "Cible" },
+	ui: { fb: { cats: CATS } }, tabs };
+fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+fs.writeFileSync(out, JSON.stringify(data, null, "\t"));
+const n = tabs.reduce((t, o) => t + o.sections.reduce((u, s) => u + s.items.length, 0), 0);
+console.log(`export OK : ${tabs.length} onglets, ${n} éléments (${ecrans.length} écrans, ${fonctions.length} fonctions, ${classes.length} classes, ${suites.size} suites de tests, ${deps.size + sousModules.length} dépendances) -> ${out}`);
+```
+
+**Rendre les `.ui` en images sans lancer l'application** (non vérifié ici, faute de Qt sur le poste où la méthode est tenue : à vérifier au premier usage, et à corriger dans ce document). `QUiLoader` construit chaque formulaire tel que Qt Designer le décrit, sans la logique de l'application ni ses données ; un widget personnalisé (promu) y apparaît comme un widget de base. Construire avec le Qt du projet (`vaevia executable` pour retrouver `qmake` ou `cmake` sur ce poste ; sinon demander le chemin, § 4 « Logiciel à lancer »), puis lancer depuis la racine du dépôt :
+```
+captures-ui <racine du dépôt> <dossier de travail>/ecrans-ui
+```
+
+`tools/site-retours/captures-ui/main.cpp`
+```cpp
+// Rend chaque formulaire Qt Designer (.ui) du dépôt en PNG : <sortie>/<nom du formulaire>.png, que export-code.mjs lit.
+#include <QApplication>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
+#include <QDir>
+#include <QUiLoader>
+#include <QWidget>
+#include <QRegularExpression>
+int main(int argc, char *argv[]) {
+    QApplication app(argc, argv);
+    if (argc < 3) { qWarning("captures-ui <racine> <sortie>"); return 2; }
+    const QString racine = QString::fromLocal8Bit(argv[1]), sortie = QString::fromLocal8Bit(argv[2]);
+    QDir().mkpath(sortie);
+    QUiLoader chargeur;
+    int n = 0, ratees = 0;
+    QDirIterator it(racine, {"*.ui"}, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString chemin = it.next();
+        if (chemin.contains(QRegularExpression("/(build[^/]*|\\.git|third_?party|vendor)/"))) continue;
+        QFile f(chemin);
+        if (!f.open(QFile::ReadOnly)) { ++ratees; continue; }
+        const QByteArray contenu = f.readAll(); f.seek(0);
+        QRegularExpressionMatch m = QRegularExpression("<class>\\s*(\\w+)\\s*</class>").match(QString::fromUtf8(contenu));
+        const QString nom = m.hasMatch() ? m.captured(1) : QFileInfo(chemin).baseName();
+        QWidget *w = chargeur.load(&f);
+        if (!w) { qWarning("%s : %s", qPrintable(chemin), qPrintable(chargeur.errorString())); ++ratees; continue; }
+        w->ensurePolished();
+        if (w->size().isEmpty()) w->adjustSize();
+        w->grab().save(sortie + "/" + nom + ".png");
+        delete w; ++n;
+    }
+    qInfo("captures OK : %d formulaires%s -> %s", n, ratees ? qPrintable(QString(", %1 ratés").arg(ratees)) : "", qPrintable(sortie));
+    return ratees ? 1 : 0;
+}
+```
+
+`tools/site-retours/captures-ui/CMakeLists.txt`
+```cmake
+cmake_minimum_required(VERSION 3.16)
+project(captures-ui LANGUAGES CXX)
+find_package(Qt6 REQUIRED COMPONENTS Widgets UiTools)   # Qt 5 : Qt5 et Qt5::…
+add_executable(captures-ui main.cpp)
+target_link_libraries(captures-ui PRIVATE Qt6::Widgets Qt6::UiTools)
+```
+Sans affichage (CI, session sans bureau) : `-platform offscreen` en argument, ou `QT_QPA_PLATFORM=offscreen`. Sous Windows, `windeployqt` place à côté de l'exécutable les DLL de Qt qu'il lui faut (même chose pour lancer l'application elle-même hors de Qt Creator). Le dossier de build de `captures-ui` reste hors du dépôt.
+
 ## Node (application web, outil)
 
 `tools/site-retours/export.mjs`
