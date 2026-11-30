@@ -85,6 +85,12 @@ choisir_docker() {
 	else echec "Docker ne répond pas (sudo systemctl start docker ; journal : sudo journalctl -u docker)"; fi
 }
 dc() { "${DOCKER[@]}" compose "$@"; }
+# Commande dans un conteneur : entrée fermée (sinon « exec -T » peut attendre le terminal sans fin, vu sous sudo sur
+# Ubuntu, 30/11/2026), et 60 s au plus.
+dce() { timeout 60 "${DOCKER[@]}" compose exec -T "$@" </dev/null; }
+# Lien du compte admin, lu dans le conteneur ; code 0 même sans fichier (vide alors), autre code si la lecture échoue.
+lire_lien() { dce wdd sh -c 'cat /donnees/lien-admin.txt 2>/dev/null; true' 2>/dev/null; }
+LIEN_SECOURS="sudo cat /var/lib/docker/volumes/${PROJET}_wdd-donnees/_data/lien-admin.txt"
 
 paquets() {
 	etape "Paquets : Docker, Compose, Git"
@@ -178,7 +184,7 @@ racine_caddy() {
 	[ "$(lire_env VAEVIA_MODE)" = interne ] || return 0
 	local i
 	for i in $(seq 1 20); do
-		if dc exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > racine-caddy.crt.tmp 2>/dev/null && [ -s racine-caddy.crt.tmp ]; then
+		if dce caddy cat /data/caddy/pki/authorities/local/root.crt > racine-caddy.crt.tmp 2>/dev/null && [ -s racine-caddy.crt.tmp ]; then
 			mv racine-caddy.crt.tmp racine-caddy.crt; return 0
 		fi
 		sleep 2
@@ -189,8 +195,9 @@ racine_caddy() {
 
 lien_admin() {
 	local l
-	l="$(dc exec -T wdd cat /donnees/lien-admin.txt 2>/dev/null || true)"
-	if [ -n "$l" ]; then
+	if ! l="$(lire_lien)"; then
+		info "lien du compte admin illisible dans le conteneur ; le lire sur le disque : $LIEN_SECOURS"
+	elif [ -n "$l" ]; then
 		echo; echo "   Lien du compte admin (à ouvrir soi-même, à ne transmettre à personne ; il ne sert qu'une fois) :"
 		echo "   $l"
 	else
@@ -256,12 +263,12 @@ case "$ACTION" in
 		choisir_docker; dc stop; info "arrêté (les données restent ; relancer : ./installer-ubuntu.sh)" ;;
 	reconnecter)
 		choisir_docker
-		if l="$(dc exec -T wdd node serveur/src/lien.ts --donnees /donnees reconnexion --admin 2>/dev/null)" && [ -n "$l" ]; then
+		if l="$(dce wdd node serveur/src/lien.ts --donnees /donnees reconnexion --admin 2>/dev/null)" && [ -n "$l" ]; then
 			echo "Lien de reconnexion de l'admin (7 jours, une fois ; à ne transmettre à personne) :"; echo "$l"
-		elif l="$(dc exec -T wdd cat /donnees/lien-admin.txt 2>/dev/null)" && [ -n "$l" ]; then
+		elif l="$(lire_lien)" && [ -n "$l" ]; then
 			# Aucun admin encore : le lien de création du premier démarrage n'a pas servi.
 			echo "Compte admin pas encore créé ; lien de création (une fois, à ne transmettre à personne) :"; echo "$l"
 		else
-			echec "aucun lien (serveur arrêté ? ./installer-ubuntu.sh --etat ; journal : docker compose logs wdd)"
+			echec "aucun lien (serveur arrêté ? ./installer-ubuntu.sh --etat ; journal : docker compose logs wdd ; fichier : $LIEN_SECOURS)"
 		fi ;;
 esac
