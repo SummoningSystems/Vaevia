@@ -540,13 +540,13 @@ async function principal() {
 	ok(await camille.eval(`!!document.querySelector('.couloir[data-discipline="programmation"] .colonne[data-statut="a-faire"] .carte[data-id="T-1"]')`), "T-1 dans le couloir Programmation, colonne À faire");
 	ok(await camille.eval(`document.querySelectorAll(".couloir").length >= 2`), "couloirs par discipline");
 	// Étape 3.5 (§ 8.4, D1) : la phrase à dire à son agent, pour un mainteneur, avec l'hôte principal et le projet.
-	const PHRASE = `Branche ce dépôt sur le serveur de retours ${U} (projet ${PROJET}) avec la CLI outil : lance outil methode et suis le § 0 (si outil manque : ${U}/outil).`;
+	const PHRASE = `Connect this repo to the feedback server ${U} (project ${PROJET}) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: ${U}/vaevia).`;
 	ok(await camille.eval(`(() => { const b = document.querySelector("details[data-role=branchement]"); return !!b && b.open && /Brancher un dépôt de code/.test(b.querySelector("summary").textContent) && b.getClientRects().length > 0; })()`),
 		"Kanban (mainteneur) : bloc « Brancher un dépôt de code » visible, ouvert");
 	const phraseLue = await camille.texte("[data-role=phrase-branchement]");
-	ok(phraseLue.includes(U) && phraseLue.includes(`(projet ${PROJET})`), "bloc de branchement : la phrase contient l'URL de l'hôte principal et le projet", phraseLue);
-	ok(phraseLue === PHRASE, "bloc de branchement : la phrase exacte (CLI outil, outil methode, § 0)", phraseLue);
-	ok(/CLI « outil » dans le PATH/.test(await camille.texte("details[data-role=branchement]")), "bloc de branchement : la CLI dans le PATH est dite");
+	ok(phraseLue.includes(U) && phraseLue.includes(`(project ${PROJET})`), "bloc de branchement : la phrase contient l'URL de l'hôte principal et le projet", phraseLue);
+	ok(phraseLue === PHRASE, "bloc de branchement : la phrase exacte (CLI vaevia, vaevia method, § 0)", phraseLue);
+	ok(/CLI « vaevia » dans le PATH/.test(await camille.texte("details[data-role=branchement]")), "bloc de branchement : la CLI dans le PATH est dite");
 	await camille.cliquer("[data-role=copier-branchement]");
 	ok(await camille.attendre(`/^(Copié\\.|Sélectionné : copie avec Ctrl\\+C\\.)$/.test(document.querySelector("[data-role=etat-copie]").textContent)`, 5000)
 		&& await camille.eval(`String(getSelection()) === ${JSON.stringify(PHRASE)}`), "bloc de branchement : Copier (presse-papiers, ou phrase sélectionnée)", await camille.texte("[data-role=etat-copie]"));
@@ -863,7 +863,7 @@ async function principal() {
 	await poste.aller(`${U}/appairage?code=${A1.code}`);
 	ok(await poste.vue("appairage") && await poste.attendre(`document.querySelector("[data-role=form-appairage]")`), "avec session : page d'autorisation");
 	ok(await poste.texte("[data-role=code-appairage]") === A1.code, "le code est affiché en grand", await poste.texte("[data-role=code-appairage]"));
-	ok(/Vérifie que c'est le code affiché par ton terminal ou ton agent\. N'autorise que si tu viens de lancer outil brancher ou outil installer toi-même\./.test(await poste.texte("main")), "avertissement sur le code");
+	ok(/Vérifie que c'est le code affiché par ton terminal ou ton agent\. N'autorise que si tu viens de lancer vaevia connect ou vaevia install toi-même\./.test(await poste.texte("main")), "avertissement sur le code");
 	ok(await poste.texte("[data-role=poste]") === "Poste du code" && /^il y a \d+ s$/.test(await poste.texte("[data-role=age-appairage]")) && await poste.texte("[data-role=ip]") === "127.0.0.1", "poste, âge de la demande, IP (écoute locale)",
 		{ poste: await poste.texte("[data-role=poste]"), age: await poste.texte("[data-role=age-appairage]"), ip: await poste.texte("[data-role=ip]") });
 	ok(!await poste.eval(`!!document.querySelector("[data-role=avertissement-ip]")`), "même machine : pas d'avertissement d'IP");
@@ -951,7 +951,7 @@ async function principal() {
 	const bandeau = `document.querySelector("[data-role=traitement]")`;
 	const etatBandeau = e => `${bandeau} && ${bandeau}.dataset.etat === ${JSON.stringify(e)}`;
 	ok(await camille.hash(`#/p/${PROJET}/kanban`, "kanban") && await camille.attendre(etatBandeau("libre")), "Kanban : bandeau Traitement chargé");
-	ok(/Aucun agent en veille : sur le poste du code, lancer outil veille\./.test(await camille.texte("[data-role=veille]")), "sans veilleur : « Aucun agent en veille … outil veille »", await camille.texte("[data-role=veille]"));
+	ok(/Aucun agent en veille : sur le poste du code, lancer vaevia watch\./.test(await camille.texte("[data-role=veille]")), "sans veilleur : « Aucun agent en veille … vaevia watch »", await camille.texte("[data-role=veille]"));
 	const libelleTraiter = `Traiter les retours (${nNouveaux} en attente)`;
 	ok(await camille.texte("[data-role=traiter]") === libelleTraiter && await camille.eval(`!document.querySelector("[data-role=traiter]").disabled`), `bouton « ${libelleTraiter} » actif`, await camille.texte("[data-role=traiter]"));
 	ok(await camille.hash(`#/p/${PROJET}/retours`, "retours") && await camille.attendre(etatBandeau("libre")), "vue Retours : bandeau Traitement aussi");

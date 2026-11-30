@@ -1,15 +1,15 @@
-// Distribution de la CLI « outil » par le serveur lui-même (27/11/2026) : un développeur (ou son agent) l'installe avec
+// Distribution de la CLI « vaevia » par le serveur lui-même (27/11/2026) : un développeur (ou son agent) l'installe avec
 // une ligne, sans cloner le dépôt de l'outil ni régler son PATH à la main. Hôte principal seulement, sans
-// authentification : la CLI ne contient aucun secret (le jeton s'obtient ensuite par « outil installer », un clic).
-//   GET /outil                      mode d'emploi en texte (pour l'humain et pour l'agent) : la ligne à lancer
-//   GET /outil/installer.mjs        l'installeur, en JavaScript, que la ligne télécharge et exécute avec Node
-//   GET /outil/vaevia-outil.tar.gz  la CLI : cli/ (sans les tests), methode/, VERSION, les deux règles de site/
+// authentification : la CLI ne contient aucun secret (le jeton s'obtient ensuite par « vaevia install », un clic).
+//   GET /vaevia (ou /outil)         mode d'emploi en texte (pour l'humain et pour l'agent) : la ligne à lancer
+//   GET /vaevia/installer.mjs       l'installeur, en JavaScript, que la ligne télécharge et exécute avec Node
+//   GET /vaevia/vaevia-outil.tar.gz  la CLI : cli/ (sans les tests), methode/, VERSION, les deux règles de site/
 // Une seule ligne, la même dans cmd, PowerShell, Git Bash, Linux et macOS : « node -e "fetch(…).then(…import(…))" ».
 // Node est requis de toute façon par la CLI. Pas de « powershell … irm … | iex » : Microsoft Defender le classe comme
 // cheval de Troie (Trojan:Win32/Commando.B!ml) et bloque le processus (constaté le 27/11/2026).
 // L'installeur n'installe pas Node : sans Node 24 ou plus, il le dit et s'arrête (installer un logiciel est un choix de
 // l'humain). Dossiers : Windows %LOCALAPPDATA%\Programs\vaevia-outil (PATH de l'utilisateur) ; ailleurs
-// ~/.local/share/vaevia-outil et un lanceur ~/.local/bin/outil. VAEVIA_OUTIL_DOSSIER, VAEVIA_OUTIL_BIN et
+// ~/.local/share/vaevia-outil et les lanceurs ~/.local/bin/vaevia et ~/.local/bin/outil. VAEVIA_OUTIL_DOSSIER, VAEVIA_OUTIL_BIN et
 // VAEVIA_OUTIL_SANS_PATH=1 et VAEVIA_OUTIL_CLE servent aux tests.
 import fs from "node:fs";
 import path from "node:path";
@@ -67,7 +67,7 @@ export function archiveCli(racine = RACINE_OUTIL): Buffer | null {
 			if (!dossiers.has(d)) { dossiers.add(d); morceaux.push(entete(`${NOM_ARCHIVE}/${d}/`, 0, 0o755, mtime, "5")); }
 		}
 		const contenu = fs.readFileSync(path.join(racine, f));
-		const executable = f === "cli/outil";
+		const executable = f === "cli/outil" || f === "cli/vaevia";
 		morceaux.push(entete(`${NOM_ARCHIVE}/${f}`, contenu.length, executable ? 0o755 : 0o644, mtime, "0"), contenu);
 		const reste = contenu.length % 512;
 		if (reste) morceaux.push(Buffer.alloc(512 - reste));
@@ -86,22 +86,23 @@ export function origineServeur(url: string, req: IncomingMessage): string {
 // La ligne à lancer : sans « $ », « ! », « % », « & », « | » ni accent grave, elle se lit pareil dans cmd, PowerShell
 // et sh. L'adresse ne contient ni guillemet ni apostrophe (origineServeur, et WDD_URL validée comme une origine).
 export const ligneInstallation = (u: string) =>
-	`node -e "fetch('${u}/outil/installer.mjs').then(r=>r.text()).then(t=>import('data:text/javascript,'+encodeURIComponent(t))).catch(e=>{console.error('outil : installation impossible depuis ${u} : '+(e.cause?e.cause:e).message);process.exitCode=1})"`;
+	`node -e "fetch('${u}/vaevia/installer.mjs').then(r=>r.text()).then(t=>import('data:text/javascript,'+encodeURIComponent(t))).catch(e=>{console.error('vaevia: cannot install from ${u}: '+(e.cause?e.cause:e).message);process.exitCode=1})"`;
 
+// Mode d'emploi (GET /vaevia, ou /outil), en anglais (30/11/2026).
 export function texteOutil(u: string, version: string): string {
 	return [
-		`Vaevia (version ${version}) : la CLI « outil », pour brancher un dépôt de code sur ce serveur (${u}).`,
+		`Vaevia (version ${version}): the « vaevia » CLI, to connect a code repository to this server (${u}).`,
 		"",
-		"Il faut Node 24 ou plus, et Git, sur le poste. Sans Node : l'installer d'abord (Windows : winget install OpenJS.NodeJS.LTS ;",
-		"Linux, macOS : le gestionnaire de paquets), puis rouvrir le terminal.",
+		"Node 24 or later, and Git, are needed on the PC. Without Node: install it first (Windows: winget install OpenJS.NodeJS.LTS;",
+		"Linux, macOS: the package manager), then reopen the terminal.",
 		"",
-		"Installer la CLI : une ligne, la même dans cmd, PowerShell, Git Bash, Linux et macOS (dossier de l'utilisateur, sans",
-		"droits d'administrateur ; relancer la même ligne met à jour) :",
+		"Install the CLI: one line, the same in cmd, PowerShell, Git Bash, Linux and macOS (user folder, no administrator",
+		"rights; running the same line again updates it):",
 		"",
 		`  ${ligneInstallation(u)}`,
 		"",
-		"Elle affiche le chemin complet de « outil » : s'en servir dans le terminal déjà ouvert, dont le PATH n'a pas changé.",
-		"Ensuite, dans le dépôt du code : outil methode, puis suivre le § 0.",
+		"It prints the full path of the CLI: use it in the terminal already open, whose PATH has not changed.",
+		"Then, in the code repository: vaevia method, and follow § 0.",
 		"",
 	].join("\n");
 }
@@ -128,7 +129,7 @@ try { $t = Add-Type -MemberDefinition $s -Name Diffusion -Namespace VaeviaOutil 
 
 // L'installeur : un module JavaScript, exécuté par la ligne (import d'une URL data:, donc sans import.meta.url).
 export function scriptInstallation(u: string): string {
-	return `// Vaevia : installe la CLI « outil » depuis ${u}.
+	return `// Vaevia: installs the « vaevia » CLI from ${u}.
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -139,21 +140,21 @@ const win = process.platform === "win32";
 class Echec extends Error {}
 async function principal() {
 	const majeure = Number(process.versions.node.split(".")[0]);
-	if (!(majeure >= 24)) throw new Echec("Node 24 ou plus est requis (celui-ci : " + process.versions.node + "). Installer Node (Windows : winget install OpenJS.NodeJS.LTS), rouvrir le terminal, puis relancer la même ligne.");
+	if (!(majeure >= 24)) throw new Echec("Node 24 or later is required (this one: " + process.versions.node + "). Install Node (Windows: winget install OpenJS.NodeJS.LTS), reopen the terminal, then run the same line again.");
 	const local = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
 	const dossier = process.env.VAEVIA_OUTIL_DOSSIER || (win ? path.join(local, "Programs", NOM) : path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share"), NOM));
 	const systeme = process.env.SystemRoot || "C:\\\\Windows";
 	const tar = win ? path.join(systeme, "System32", "tar.exe") : "tar";
-	const r = await fetch(SERVEUR + "/outil/" + NOM + ".tar.gz");
-	if (!r.ok) throw new Echec("téléchargement de la CLI refusé par le serveur (" + r.status + ")");
+	const r = await fetch(SERVEUR + "/vaevia/" + NOM + ".tar.gz");
+	if (!r.ok) throw new Echec("the server refused to send the CLI (" + r.status + ")");
 	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), NOM + "-"));
 	try {
 		const archive = path.join(tmp, "outil.tar.gz");
 		fs.writeFileSync(archive, Buffer.from(await r.arrayBuffer()));
 		const x = spawnSync(tar, ["-xzf", archive, "-C", tmp], { encoding: "utf8", windowsHide: true });
-		if (x.status !== 0) throw new Echec("archive illisible (" + tar + " : " + ((x.stderr || "").trim() || (x.error && x.error.message) || "code " + x.status) + ")");
+		if (x.status !== 0) throw new Echec("unreadable archive (" + tar + ": " + ((x.stderr || "").trim() || (x.error && x.error.message) || "code " + x.status) + ")");
 		const source = path.join(tmp, NOM);
-		if (!fs.existsSync(path.join(source, "cli", "outil.ts"))) throw new Echec("archive incomplète (cli/outil.ts absent)");
+		if (!fs.existsSync(path.join(source, "cli", "outil.ts"))) throw new Echec("incomplete archive (cli/outil.ts missing)");
 		fs.mkdirSync(path.dirname(dossier), { recursive: true });
 		// Remplacement de l'ancienne version, avec quelques essais (un antivirus peut lire encore les fichiers).
 		for (let i = 0; ; i++) {
@@ -164,9 +165,9 @@ async function principal() {
 	const cli = path.join(dossier, "cli");
 	const version = (() => { try { return fs.readFileSync(path.join(dossier, "VERSION"), "utf8").trim(); } catch { return "?"; } })();
 	const direct = 'node "' + path.join(cli, "outil.ts") + '"';
-	console.log("outil " + version + " installé : " + dossier);
+	console.log("vaevia " + version + " installed: " + dossier);
 	if (win) {
-		if (process.env.VAEVIA_OUTIL_SANS_PATH === "1") console.log("PATH inchangé (VAEVIA_OUTIL_SANS_PATH=1).");
+		if (process.env.VAEVIA_OUTIL_SANS_PATH === "1") console.log("PATH unchanged (VAEVIA_OUTIL_SANS_PATH=1).");
 		else {
 			const f = path.join(os.tmpdir(), NOM + "-path-" + process.pid + ".ps1");
 			fs.writeFileSync(f, PATH_WINDOWS);
@@ -174,31 +175,39 @@ async function principal() {
 				const p = spawnSync(path.join(systeme, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", f],
 					{ encoding: "utf8", windowsHide: true, env: { ...process.env, VAEVIA_CLI: cli } });
 				const sortie = (p.stdout || "").trim();
-				if (p.status !== 0 || !/^(ajoute|deja)$/m.test(sortie)) console.log("PATH de l'utilisateur non modifié (" + ((p.stderr || "").trim().split(/\\r?\\n/)[0] || "code " + p.status) + ") : ajouter " + cli + " à la main.");
-				else console.log(/ajoute/.test(sortie) ? "Ajouté au PATH de l'utilisateur : les terminaux ouverts désormais trouvent « outil » (cmd, PowerShell, Git Bash)." : "Déjà dans le PATH de l'utilisateur.");
+				if (p.status !== 0 || !/^(ajoute|deja)$/m.test(sortie)) console.log("user PATH not changed (" + ((p.stderr || "").trim().split(/\\r?\\n/)[0] || "code " + p.status) + "): add " + cli + " by hand.");
+				else console.log(/ajoute/.test(sortie) ? "Added to the user PATH: terminals opened from now on find « vaevia » (cmd, PowerShell, Git Bash)." : "Already on the user PATH.");
 			} finally { fs.rmSync(f, { force: true }); }
 		}
 	} else {
 		const bin = process.env.VAEVIA_OUTIL_BIN || path.join(os.homedir(), ".local", "bin");
 		fs.mkdirSync(bin, { recursive: true });
-		const lanceur = path.join(bin, "outil");
-		if (fs.existsSync(lanceur) && !fs.readFileSync(lanceur, "utf8").includes(MARQUE)) throw new Echec(lanceur + " existe déjà et n'est pas de vaevia-outil : rien n'est remplacé ; lancer « " + direct + " ».");
+		// Deux lanceurs : « vaevia » (30/11/2026) et « outil » (ancien nom, encore accepté).
+		const lanceur = path.join(bin, "vaevia");
 		const q = s => "'" + s.replace(/'/g, "'\\\\''") + "'";
-		fs.writeFileSync(lanceur, "#!/bin/sh\\n# " + MARQUE + " (" + SERVEUR + ")\\nexec node " + q(path.join(cli, "outil.ts")) + ' "$@"\\n', { mode: 0o755 });
-		fs.chmodSync(lanceur, 0o755);
+		for (const nom of ["vaevia", "outil"]) {
+			const l = path.join(bin, nom);
+			if (fs.existsSync(l) && !fs.readFileSync(l, "utf8").includes(MARQUE)) throw new Echec(l + " already exists and is not from vaevia-outil: nothing replaced; run « " + direct + " ».");
+		}
+		for (const nom of ["vaevia", "outil"]) {
+			const l = path.join(bin, nom);
+			fs.writeFileSync(l, "#!/bin/sh\\n# " + MARQUE + " (" + SERVEUR + ")\\nexec node " + q(path.join(cli, "outil.ts")) + ' "$@"\\n', { mode: 0o755 });
+			fs.chmodSync(l, 0o755);
+		}
 		const dansPath = (process.env.PATH || "").split(":").includes(bin);
-		console.log("Lanceur : " + lanceur + (dansPath ? " (dans le PATH)." : " ; " + bin + " n'est pas dans le PATH : ajouter export PATH=\\"" + bin + ":$PATH\\" au profil du shell."));
+		console.log("Launcher: " + lanceur + " (and outil, former name)" + (dansPath ? " (on the PATH)." : "; " + bin + " is not on the PATH: add export PATH=\\"" + bin + ":$PATH\\" to the shell profile."));
 	}
-	console.log("Dans ce terminal (son PATH n'a pas changé) : " + direct + " methode");
-	console.log("Serveur : " + SERVEUR);
+	console.log("In this terminal (its PATH has not changed): " + direct + " method");
+	console.log("Server: " + SERVEUR);
 }
-principal().catch(e => { console.error("outil : " + (e instanceof Echec ? e.message : "échec de l'installation : " + (e && e.message || e))); process.exitCode = 1; });
+principal().catch(e => { console.error("vaevia: " + (e instanceof Echec ? e.message : "installation failed: " + (e && e.message || e))); process.exitCode = 1; });
 `;
 }
 
 // Routeur : true si la requête est servie. Hôte principal, GET ou HEAD.
 export function servirOutil(url: string, version: string, req: IncomingMessage, res: ServerResponse, seg: string[]): boolean {
-	if (seg[0] !== "outil" || seg.length > 2) return false;
+	// /vaevia (30/11/2026) et /outil (ancien nom : les phrases déjà données le citent) : les mêmes routes.
+	if ((seg[0] !== "outil" && seg[0] !== "vaevia") || seg.length > 2) return false;
 	const m = req.method || "GET";
 	if (m !== "GET" && m !== "HEAD") return false;
 	const u = origineServeur(url, req);

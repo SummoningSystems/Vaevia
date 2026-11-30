@@ -1,8 +1,8 @@
-// CLI « outil » : publier en une commande (étape 3.5, docs/etape3-5-prise-en-main.md § 4), et l'envoi d'un build et
-// d'une note qu'elle partage avec « outil export envoyer » et « outil notes envoyer » (étape 2).
-//   outil publier [--si-change] [--sans-notes] [--json]
-// Étape 3.7 (G2), publication par une CI : jeton « publieur » dans OUTIL_JETON ; --sans-notes (un publieur n'écrit pas
-// de notes), --si-change (rien n'est envoyé si data.json est identique à celui du dernier build : sortie 0, « inchangé »).
+// CLI « vaevia » : publier en une commande (étape 3.5, docs/etape3-5-prise-en-main.md § 4), et l'envoi d'un build et
+// d'une note qu'elle partage avec « vaevia export send » et « vaevia notes send » (étape 2).
+//   vaevia publish [--if-changed] [--no-notes] [--json]
+// Étape 3.7 (G2), publication par une CI : jeton « publieur » dans OUTIL_JETON ; --no-notes (un publieur n'écrit pas
+// de notes), --if-changed (rien n'est envoyé si data.json est identique à celui du dernier build : sortie 0, « inchangé »).
 // Lit « publier » dans .outil.json : { "exporteur": ["node", "tools/site-retours/export.mjs", "--out={data}"],
 // "notes": "tools/site-retours" }. Étapes : notes (absentes envoyées, identiques sautées, différentes en
 // avertissement, jamais remplacées) ; exporteur (sans shell, dans le dossier de .outil.json, {data} = data.json du
@@ -62,7 +62,7 @@ export async function envoyerNote(ctx: Contexte, cfg: Config, jeton: string, n: 
 	try { return await requete(ctx, cfg, jeton, "PUT", `/notes/${encodeURIComponent(n.nom)}${remplacer ? "?remplacer=1" : ""}`, n.brut); }
 	catch (e) {
 		if (e instanceof ErreurCli && e.sortie === CODES.conflit) e.message = `${n.nom} existe déjà sur le serveur (rien n'a été écrit) : une note envoyée ne se remplace pas ; ` +
-			`prendre un autre nom (ex. ${n.nom.replace(/^(notes_\d{4}-\d{2}-\d{2})(_[a-z0-9-]+)?\.json$/, "$1_2.json")}). --remplacer : seulement sur décision explicite d'un humain.`;
+			`prendre un autre nom (ex. ${n.nom.replace(/^(notes_\d{4}-\d{2}-\d{2})(_[a-z0-9-]+)?\.json$/, "$1_2.json")}). --replace : seulement sur décision explicite d'un humain.`;
 		throw e;
 	}
 }
@@ -85,7 +85,7 @@ export async function synchroniserNotes(ctx: Contexte, cfg: Config, jeton: strin
 		const distante = await requete(ctx, cfg, jeton, "GET", `/notes/${encodeURIComponent(n.nom)}`);
 		if (isDeepStrictEqual(distante, n.valeur)) { bilan.identiques.push(n.nom); continue; }
 		bilan.differentes.push(n.nom);
-		ctx.stderr(`attention : ${n.nom} diffère de la version du serveur : non remplacée. Pour la remplacer : outil notes envoyer ${n.fichier} --remplacer, sur décision d'un humain`);
+		ctx.stderr(`attention : ${n.nom} diffère de la version du serveur : non remplacée. Pour la remplacer : vaevia notes send ${n.fichier} --replace, sur décision d'un humain`);
 	}
 	return bilan;
 }
@@ -112,18 +112,18 @@ export function lireConfigPublier(ctx: Contexte, chemin: string, v: unknown): Co
 	}
 	return { exporteur, notes };
 }
-const MARCHE_A_SUIVRE = (chemin: string) => `pas d'exporteur : « publier.exporteur » manque dans ${chemin}. Marche à suivre : écrire l'exporteur du projet (METHODE.md § 4, lisible par « outil methode »), ` +
+const MARCHE_A_SUIVRE = (chemin: string) => `pas d'exporteur : « publier.exporteur » manque dans ${chemin}. Marche à suivre : écrire l'exporteur du projet (METHODE.md § 4, lisible par « vaevia method »), ` +
 	`qui écrit data.json au chemin reçu à la place de {data}, puis ajouter à ${path.basename(chemin)} : "publier": { "exporteur": ["node", "tools/site-retours/export.mjs", "--out={data}"], "notes": "tools/site-retours" } ` +
-	"(chemins de ton projet), et relancer « outil publier ». En attendant : outil notes envoyer <notes_….json>, puis outil export envoyer <data.json>.";
+	"(chemins de ton projet), et relancer « vaevia publish ». En attendant : vaevia notes send <notes_….json>, puis vaevia export send <data.json>.";
 
 // --- Exporteur ---------------------------------------------------------------------------------------------------------
 // Programme de l'exporteur, tel qu'il sera lancé. Sous Windows, un .cmd ou un .bat ne se lance que par un shell, que
 // publier n'utilise jamais : refusé avant tout envoi (y compris « npm », qui se résout en npm.cmd).
-// Étape 3.10 : un nom nu (« godot ») enregistré sur ce poste par « outil executable » passe avant le PATH ; .outil.json
+// Étape 3.10 : un nom nu (« godot ») enregistré sur ce poste par « vaevia executable » passe avant le PATH ; .outil.json
 // reste le même sur tous les postes.
 export function programmeExporteur(ctx: Contexte, exporteur: string[], dossier: string, cfg?: Pick<Config, "serveur" | "projet">): string {
 	const nom = exporteur[0];
-	const refus = (p: string) => erreur(`exporteur refusé : « ${coupe(p, 200)} » est un script .cmd ou .bat, qui ne se lance que par un shell (jamais utilisé par outil publier). ` +
+	const refus = (p: string) => erreur(`exporteur refusé : « ${coupe(p, 200)} » est un script .cmd ou .bat, qui ne se lance que par un shell (jamais utilisé par vaevia publish). ` +
 		"Lancer node, ou un .exe : par ex. [\"node\", \"tools/site-retours/export.mjs\", \"--out={data}\"].", { code: "exporteur_refuse" });
 	if (process.platform === "win32" && estScriptWindows(nom)) throw refus(nom);
 	const enregistre = cfg && NOM_EXECUTABLE.test(nom) ? resoudreExecutable(ctx, cfg, nom, dossier) : null;
@@ -137,7 +137,7 @@ export function programmeExporteur(ctx: Contexte, exporteur: string[], dossier: 
 export function lancerExporteur(ctx: Contexte, programme: string, args: string[], dossier: string, delaiMs = DELAI_EXPORTEUR_MS): Promise<void> {
 	return new Promise((ok, ko) => {
 		// Sans OUTIL_JETON, quelle que soit la casse de son nom sous Windows (« Outil_Jeton » : envEnfant).
-		const env = envEnfant(ctx.env, { retirer: ["OUTIL_JETON"] });
+		const env = envEnfant(ctx.env, { retirer: ["OUTIL_JETON", "VAEVIA_TOKEN"] });
 		let fin = "", delaiDepasse = false;
 		const tampons = { out: "", err: "" };
 		const recevoir = (k: "out" | "err") => (morceau: string) => {
@@ -157,8 +157,8 @@ export function lancerExporteur(ctx: Contexte, programme: string, args: string[]
 			clearTimeout(minuterie);
 			const code = (e as NodeJS.ErrnoException).code;
 			ko(erreur(code === "ENOENT" || code === "EINVAL"
-				? `exporteur introuvable : « ${coupe(programme, 200)} » (ni relatif au dossier de .outil.json, ni enregistré par « outil executable », ni dans le PATH${process.platform === "win32" ? " ; un .cmd ou .bat est refusé : lancer node ou un .exe" : ""}). ` +
-					`Un logiciel installé ailleurs (moteur, application) : demander son chemin à l'humain, puis « outil executable ${/^[a-z0-9][a-z0-9._-]{0,39}$/.test(programme) ? programme : "<nom>"} <chemin> » (METHODE § 4, « Logiciel à lancer »)`
+				? `exporteur introuvable : « ${coupe(programme, 200)} » (ni relatif au dossier de .outil.json, ni enregistré par « vaevia executable », ni dans le PATH${process.platform === "win32" ? " ; un .cmd ou .bat est refusé : lancer node ou un .exe" : ""}). ` +
+					`Un logiciel installé ailleurs (moteur, application) : demander son chemin à l'humain, puis « vaevia executable ${/^[a-z0-9][a-z0-9._-]{0,39}$/.test(programme) ? programme : "<nom>"} <chemin> » (METHODE § 4, « Logiciel à lancer »)`
 				: `exporteur non lancé (${coupe(programme, 200)}) : ${e.message}`, { code: "exporteur_introuvable" }));
 		});
 		p.on("close", (code, signal) => {
@@ -166,16 +166,16 @@ export function lancerExporteur(ctx: Contexte, programme: string, args: string[]
 			for (const k of ["out", "err"] as const) if (tampons[k]) ctx.stderr("exporteur : " + masquerJetons(tampons[k]));
 			const sortie = fin.trim() ? `\nfin de sa sortie :\n${fin.trim().split(/\r?\n/).slice(-30).join("\n")}` : " (aucune sortie)";
 			if (delaiDepasse) return ko(erreur(`exporteur arrêté au bout de ${Math.round(delaiMs / 60000)} min (délai dépassé) : rien n'a été envoyé.${sortie}`, { code: "exporteur_delai" }));
-			if (code !== 0) return ko(erreur(`l'exporteur a échoué (code ${code ?? signal}) : rien n'a été envoyé ; le corriger, puis relancer outil publier.${sortie}`, { code: "exporteur_echec", sortieExporteur: code }));
+			if (code !== 0) return ko(erreur(`l'exporteur a échoué (code ${code ?? signal}) : rien n'a été envoyé ; le corriger, puis relancer vaevia publish.${sortie}`, { code: "exporteur_echec", sortieExporteur: code }));
 			ok();
 		});
 	});
 }
 
-// --- outil publier -----------------------------------------------------------------------------------------------------
+// --- vaevia publish -----------------------------------------------------------------------------------------------------
 export type ResultatPublier = ResultatBuild & { serveur: string; projet: string; notes: BilanNotes | null; exporteur: { commande: string[]; dossier: string; data: string }; inchange?: boolean };
 export type OptionsPublier = { siChange?: boolean; sansNotes?: boolean };
-// Le cœur de « outil publier », réutilisable (outil installer, § 3 étape 8 ; la veille via l'agent).
+// Le cœur de « vaevia publish », réutilisable (vaevia install, § 3 étape 8 ; la veille via l'agent).
 export async function publier(ctx: Contexte, o: OptionsPublier = {}): Promise<ResultatPublier> {
 	const cfg = chargerConfig(ctx);
 	const conf = lireConfigPublier(ctx, cfg.chemin, lireFichierConfig(cfg.chemin).publier);
@@ -194,7 +194,7 @@ export async function publier(ctx: Contexte, o: OptionsPublier = {}): Promise<Re
 	await lancerExporteur(ctx, programme, commande.slice(1), dossier);
 	if (!fs.existsSync(data)) throw erreur(`l'exporteur s'est terminé sans écrire ${data}${conf.exporteur.some(a => a.includes("{data}")) ? "" : " (aucun argument ne contient {data} : c'est par lui que l'exporteur reçoit le chemin de data.json)"} : rien n'a été envoyé`, { code: "data_absent" });
 	const { brut } = lireJsonFichier(data, "data.json");
-	// 3. Envoi, sauf --si-change et données identiques à celles du dernier build.
+	// 3. Envoi, sauf --if-changed et données identiques à celles du dernier build.
 	if (o.siChange) {
 		const dernier = (await requete(ctx, cfg, jeton, "GET", "/builds")).dernier;
 		const sha = reglesChangements.empreinteDonnees(JSON.parse(brut.toString("utf8")));
@@ -206,15 +206,15 @@ export async function publier(ctx: Contexte, o: OptionsPublier = {}): Promise<Re
 
 export const COMMANDES_PUBLIER: Commande[] = [
 	{
-		nom: "publier", usage: "outil publier [--si-change] [--sans-notes] [--json]",
+		nom: "publier", usage: "vaevia publish [--if-changed] [--no-notes] [--json]",
 		resume: "publie le Wiki en une commande : notes du dossier « publier.notes », exporteur « publier.exporteur » de .outil.json, envoi de data.json, adresse du Wiki",
 		detail: "Configuration dans .outil.json : \"publier\": { \"exporteur\": [\"node\", \"tools/site-retours/export.mjs\", \"--out={data}\"], \"notes\": \"tools/site-retours\" }. " +
-			"Notes (notes_*.json du dossier) : absentes du serveur envoyées, identiques sautées, différentes signalées sans remplacement (outil notes envoyer <f> --remplacer, sur décision d'un humain). " +
+			"Notes (notes_*.json du dossier) : absentes du serveur envoyées, identiques sautées, différentes signalées sans remplacement (vaevia notes send <f> --replace, sur décision d'un humain). " +
 			"Exporteur : lancé sans shell dans le dossier de .outil.json, {data} = chemin absolu de data.json dans le dossier de travail (hors du dépôt), 10 min au plus ; sa sortie passe sur stderr ; " +
-			"sous Windows, un .cmd ou .bat est refusé (lancer node ou un .exe). Code non nul, ou data.json absent ou illisible : sortie 1, rien n'est envoyé. Puis envoi comme « outil export envoyer ». " +
+			"sous Windows, un .cmd ou .bat est refusé (lancer node ou un .exe). Code non nul, ou data.json absent ou illisible : sortie 1, rien n'est envoyé. Puis envoi comme « vaevia export send ». " +
 			"Sans publier.exporteur : sortie 1 et la marche à suivre. Confiance : publier lance une commande écrite dans le dépôt (comme npm run) ; ne pas publier depuis un dépôt dont on n'a pas relu .outil.json. " +
-			"CI (jeton « publieur » dans OUTIL_JETON) : --sans-notes (pas d'envoi de notes) et --si-change (rien d'envoyé si data.json est identique au dernier build ; « inchangé », sortie 0). Exemples : docs/ci/.",
-		exemple: "outil publier --json\n  outil publier --si-change --sans-notes --json   (dans une CI)",
+			"CI (jeton « publieur » dans OUTIL_JETON) : --no-notes (pas d'envoi de notes) et --if-changed (rien d'envoyé si data.json est identique au dernier build ; « inchangé », sortie 0). Exemples : docs/ci/.",
+		exemple: "vaevia publish --json\n  vaevia publish --if-changed --no-notes --json   (dans une CI)",
 		options: { "si-change": "drapeau", "sans-notes": "drapeau" }, positionnels: [0, 0],
 		faire: async (ctx, _pos, opt) => {
 			const r = await publier(ctx, { siChange: !!opt["si-change"], sansNotes: !!opt["sans-notes"] });
@@ -222,7 +222,7 @@ export const COMMANDES_PUBLIER: Commande[] = [
 			if (r.inchange) { emettre(ctx, r, [`inchangé : data.json identique au build n° ${r.build}, rien d'envoyé`, `Wiki : ${r.page}`]); return CODES.ok; }
 			emettre(ctx, r, [
 				...(n ? [`notes (${n.dossier}) : ${n.envoyees.length} envoyée(s)${n.envoyees.length ? ` (${n.envoyees.join(", ")})` : ""}, ${n.identiques.length} déjà sur le serveur, ` +
-					`${n.differentes.length} différente(s) non remplacée(s)${n.differentes.length ? ` (${n.differentes.join(", ")})` : ""}`] : [opt["sans-notes"] ? "notes : --sans-notes, aucune note envoyée" : "notes : pas de « publier.notes », aucune note envoyée"]),
+					`${n.differentes.length} différente(s) non remplacée(s)${n.differentes.length ? ` (${n.differentes.join(", ")})` : ""}`] : [opt["sans-notes"] ? "notes : --no-notes, aucune note envoyée" : "notes : pas de « publier.notes », aucune note envoyée"]),
 				`exporteur : data.json écrit (${r.exporteur.data})`,
 				...lignesBuild(r),
 				`Wiki : ${r.page}`,

@@ -2,7 +2,7 @@
 // (Git Bash sous Windows). Le parcours complet (apt, image, Caddy interne, mode http, arrêt, relance) a été rejoué le
 // 27/11/2026 dans une Ubuntu 24.04 branchée sur le Docker du poste : voir docs/acces-distant.md, « Ce qui est vérifié ».
 //   - syntaxe ; fins de ligne LF (bash lit mal un CR) ; bit exécutable dans Git ;
-//   - --aide (0), option inconnue, --port et --mode invalides (2), sans rien écrire (pas de .env créé).
+//   - --help et --aide (0), option inconnue, --port et --mode invalides (2), sans rien écrire (pas de .env créé).
 // Lancement : WDD_TESTS_TMP=<dossier hors dépôt> node --test "outils/test/*.test.ts"
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -47,20 +47,24 @@ describe("installeur Ubuntu : installer-ubuntu.sh", { skip: BASH ? false : "bash
 		if (g.status === 0 && g.stdout.trim()) assert.match(g.stdout, /^100755 /, "mode 100755");
 	});
 
-	test("--aide : 0, les trois modes et les commandes", () => {
-		const r = lancer(["--aide"]);
-		assert.equal(r.status, 0, r.stderr);
-		for (const m of ["interne", "internet", "http", "--mettre-a-jour", "--reconnecter", "--domaine-pages", "Il faut Internet"]) assert.ok(r.stdout.includes(m), m);
-		assert.ok(!r.stdout.includes("set -euo"), "l'aide s'arrête avant le code");
+	test("--help (et --aide, ancien nom) : 0, les trois modes et les commandes, en anglais", () => {
+		for (const o of ["--help", "--aide"]) {
+			const r = lancer([o]);
+			assert.equal(r.status, 0, r.stderr);
+			for (const m of ["internal", "internet", "http", "--update", "--reconnect", "--pages-domain", "--yes", "Internet is needed", "French option names"]) assert.ok(r.stdout.includes(m), o + " : " + m);
+			assert.ok(!r.stdout.includes("set -euo"), "l'aide s'arrête avant le code");
+		}
 	});
 
 	test("usage (2) sans rien écrire : option inconnue, --port, --mode", () => {
 		for (const [args, motif] of [
-			[["--truc"], /option inconnue : --truc/],
-			[["--port", "0"], /--port : un nombre/],
-			[["--port", "abc"], /--port : un nombre/],
-			[["--mode", "nuage"], /--mode : interne, internet ou http/],
-			[["--mode"], /--mode demande une valeur/],
+			[["--truc"], /unknown option: --truc/],
+			[["--port", "0"], /--port: a number/],
+			[["--port", "abc"], /--port: a number/],
+			[["--mode", "nuage"], /--mode: internal, internet or http/],
+			[["--mode"], /--mode needs a value/],
+			[["--domain"], /--domain needs a value/],
+			[["--domaine"], /--domaine needs a value/],
 		] as [string[], RegExp][]) {
 			const r = lancer(args);
 			assert.equal(r.status, 2, args.join(" ") + " : " + r.stderr);

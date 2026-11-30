@@ -1,5 +1,5 @@
 // Autoriser un poste (étape 3.5, docs/etape3-5-prise-en-main.md § 2.2) : #/appairage/<code>, ouvert par la CLI
-// (outil brancher, outil installer) par GET /appairage?code=…, ou #/appairage pour taper le code.
+// (vaevia connect, vaevia install) par GET /appairage?code=…, ou #/appairage pour taper le code.
 // - Le code est validé ici avant tout appel : un code inconnu compte dans la limite du serveur (10 par session et par
 //   minute, 429 au-delà), un code mal formé aussi.
 // - La demande est lue une fois. L'âge et l'expiration avancent sur place, sans relire le serveur ; après Autoriser ou
@@ -71,7 +71,7 @@ export function vueAppairage(racine, app, brut) {
 	}
 	const expire = () => etatFinal("expire", [
 		h("p", null, h("strong", null, "Code expiré ou déjà utilisé.")),
-		h("p", null, "Relance ", h("code", null, "outil brancher"), " (ou ", h("code", null, "outil installer"), ") dans ton terminal pour obtenir un nouveau code.")], true);
+		h("p", null, "Relance ", h("code", null, "vaevia connect"), " (ou ", h("code", null, "vaevia install"), ") dans ton terminal pour obtenir un nouveau code.")], true);
 
 	function dessiner(a) {
 		const msg = zoneMessage();
@@ -154,7 +154,7 @@ export function vueAppairage(racine, app, brut) {
 		poser(titre(),
 			h("p", { class: "code-appairage", dataset: { role: "code-appairage" } }, a.code),
 			h("p", { class: "avertissement-code" }, "Vérifie que c'est le code affiché par ton terminal ou ton agent. N'autorise que si tu viens de lancer ",
-				h("code", null, "outil brancher"), " ou ", h("code", null, "outil installer"), " toi-même."),
+				h("code", null, "vaevia connect"), " ou ", h("code", null, "vaevia install"), " toi-même."),
 			a.meme_ip === false ? h("div", { class: "bandeau alerte", role: "note", dataset: { role: "avertissement-ip" } },
 				h("p", null, h("strong", null, "La demande vient d'une autre machine que ton navigateur.")),
 				h("p", null, "Si tu n'as rien lancé sur une autre machine, refuse.")) : null,

@@ -1,4 +1,4 @@
-// Étape 3.6, CLI : « outil apercu » (docs/etape3-6-wiki-ui.md § A.1) et l'avertissement « image écrite comme du
+// Étape 3.6, CLI : « vaevia preview » (docs/etape3-6-wiki-ui.md § A.1) et l'avertissement « image écrite comme du
 // texte » du build, contre un vrai serveur de test. Faux navigateur (OUTIL_TEST_APERCU : fichier des captures
 // demandées, ou « aucun ») ; vrai lancement d'un faux programme (copie de node) pour vérifier que le navigateur ne
 // reçoit ni le jeton ni OUTIL_JETON, qu'un navigateur qui échoue ne fait pas échouer la commande et qu'un dossier
@@ -27,7 +27,7 @@ const PNG_1PX_TEST = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nG
 const EXEMPLES = path.join(RACINE, "site", "examples");
 const exemple = () => JSON.parse(fs.readFileSync(path.join(EXEMPLES, "data.json"), "utf8"));
 
-describe("CLI outil : apercu et avertissement d'image", () => {
+describe("CLI vaevia : apercu et avertissement d'image", () => {
 	let s: Serveur, tmp: string, u: string, env: Record<string, string>, code: string, agent: string, captures: string;
 	before(async () => {
 		tmp = dossierTemp("cli-apercu");
@@ -49,7 +49,7 @@ describe("CLI outil : apercu et avertissement d'image", () => {
 
 	test("sans build : sortie 1, publier d'abord", async () => {
 		const r = await outil(["apercu", "--json"], { OUTIL_TEST_APERCU: captures });
-		assert.equal(r.code, 1, r.stderr); assert.equal(r.json.erreur.code, "sans_build"); assert.match(r.stderr, /outil publier/);
+		assert.equal(r.code, 1, r.stderr); assert.equal(r.json.erreur.code, "sans_build"); assert.match(r.stderr, /vaevia publish/);
 	});
 
 	test("build : une valeur de champ en chemin d'image donne un avertissement regroupé (pas une erreur) ; l'exemple n'en donne pas", async () => {
@@ -112,17 +112,17 @@ describe("CLI outil : apercu et avertissement d'image", () => {
 		assert.match(h.stdout, /regarder chaque capture/); assert.match(h.stdout, /retours y sont indisponibles/);
 	});
 
-	test("apercu --ancre : l'onglet dans l'URL et dans le nom des captures ; ancre invalide : usage ; --dossier dans le dépôt : refusé", async () => {
+	test("apercu --anchor : l'onglet dans l'URL et dans le nom des captures ; ancre invalide : usage ; --dir dans le dépôt : refusé", async () => {
 		fs.rmSync(captures, { force: true });
-		const r = await outil(["apercu", "--ancre", "#plantes--tomate", "--json"], { OUTIL_TEST_APERCU: captures });
+		const r = await outil(["apercu", "--anchor", "#plantes--tomate", "--json"], { OUTIL_TEST_APERCU: captures });
 		assert.equal(r.code, 0, r.stderr);
 		assert.ok(r.json.captures.every((c: any) => path.basename(c.chemin).startsWith(`apercu-${r.json.build}-plantes--tomate-`)));
 		assert.ok(fs.readFileSync(captures, "utf8").trim().split("\n").every(l => JSON.parse(l).url.endsWith(".html#plantes--tomate")));
-		for (const a of ["../x", "a b", "A", "x\"onload", ""]) assert.equal((await outil(["apercu", "--ancre", a], { OUTIL_TEST_APERCU: captures })).code, 2, a);
-		const dedans = await outil(["apercu", "--dossier", path.join(code, "captures")], { OUTIL_TEST_APERCU: captures });
+		for (const a of ["../x", "a b", "A", "x\"onload", ""]) assert.equal((await outil(["apercu", "--anchor", a], { OUTIL_TEST_APERCU: captures })).code, 2, a);
+		const dedans = await outil(["apercu", "--dir", path.join(code, "captures")], { OUTIL_TEST_APERCU: captures });
 		assert.equal(dedans.code, 2); assert.match(dedans.stderr, /hors du dépôt/);
 		assert.ok(!fs.existsSync(path.join(code, "captures")));
-		const ailleurs = await outil(["apercu", "--dossier", path.join(tmp, "ailleurs"), "--json"], { OUTIL_TEST_APERCU: captures });
+		const ailleurs = await outil(["apercu", "--dir", path.join(tmp, "ailleurs"), "--json"], { OUTIL_TEST_APERCU: captures });
 		assert.equal(ailleurs.code, 0, ailleurs.stderr); assert.equal(ailleurs.json.dossier, path.join(tmp, "ailleurs"));
 	});
 
@@ -155,13 +155,13 @@ describe("CLI outil : apercu et avertissement d'image", () => {
 		sansJeton(r.stdout + r.stderr);
 	});
 
-	test("--dossier choisi par l'humain : un dossier « profil-navigateur » déjà là n'est pas touché ; seul le profil créé par l'appel est retiré", async () => {
+	test("--dir choisi par l'humain : un dossier « profil-navigateur » déjà là n'est pas touché ; seul le profil créé par l'appel est retiré", async () => {
 		const perso = path.join(tmp, "dossier-perso"), notes = path.join(perso, "profil-navigateur", "mes-notes.txt");
 		fs.mkdirSync(path.dirname(notes), { recursive: true }); fs.writeFileSync(notes, "à garder");
 		const faux = path.join(tmp, process.platform === "win32" ? "faux-navigateur-2.exe" : "faux-navigateur-2");
 		try { fs.linkSync(process.execPath, faux); } catch { fs.copyFileSync(process.execPath, faux); }
 		// Navigateur qui échoue (copie de node), par la commande.
-		const r = await outil(["apercu", "--dossier", perso, "--json"], { OUTIL_NAVIGATEUR: faux });
+		const r = await outil(["apercu", "--dir", perso, "--json"], { OUTIL_NAVIGATEUR: faux });
 		assert.equal(r.code, 0, r.stderr); assert.match(r.stderr, /captures impossibles/);
 		assert.equal(fs.readFileSync(notes, "utf8"), "à garder");
 		assert.deepEqual(fs.readdirSync(perso).filter(f => f.startsWith("profil-navigateur")), ["profil-navigateur"]);
@@ -229,13 +229,13 @@ describe("CLI outil : apercu et avertissement d'image", () => {
 	test("aide : apercu listée après publier, avec un exemple", async () => {
 		const r = await outil(["aide", "--json"]);
 		const noms = r.json.commandes.map((c: any) => c.commande);
-		assert.equal(noms[noms.indexOf("publier") + 1], "apercu");
+		assert.equal(noms[noms.indexOf("publish") + 1], "preview");
 		const a = await outil(["aide", "apercu"]);
-		assert.equal(a.code, 0); assert.match(a.stdout, /outil apercu \[--ancre ID\] \[--dossier D\]/); assert.match(a.stdout, /exemple : outil apercu --json/);
+		assert.equal(a.code, 0); assert.match(a.stdout, /vaevia preview \[--anchor ID\] \[--dir D\]/); assert.match(a.stdout, /example: vaevia preview --json/);
 	});
 });
 
-describe("CLI outil : apercu avec un hôte des pages séparé (WDD_URL_PAGES)", () => {
+describe("CLI vaevia : apercu avec un hôte des pages séparé (WDD_URL_PAGES)", () => {
 	let s: Serveur, tmp: string, u: string, env: Record<string, string>, code: string, agent: string;
 	before(async () => {
 		tmp = dossierTemp("cli-apercu-pages");
@@ -290,7 +290,7 @@ describe("CLI outil : apercu avec un hôte des pages séparé (WDD_URL_PAGES)", 
 // section masquée comme un onglet fermé du gabarit) ; une redirection (meta refresh, que la CSP ne couvre pas) vers un
 // fichier du poste ou le réseau est bloquée par le protocole, et sa capture retirée.
 const NAVIGATEUR = trouverNavigateur(process.env as Record<string, string>, process.cwd());
-describe("CLI outil : apercu avec un vrai navigateur (page piégée)", { skip: NAVIGATEUR ? false : "aucun navigateur (Edge ou Chrome) sur ce poste" }, () => {
+describe("CLI vaevia : apercu avec un vrai navigateur (page piégée)", { skip: NAVIGATEUR ? false : "aucun navigateur (Edge ou Chrome) sur ce poste" }, () => {
 	let tmp: string, tempNavigateur: string, env: Record<string, string>, faux: http.Server, port: number;
 	const recues: string[] = [];
 	before(async () => {

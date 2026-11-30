@@ -145,7 +145,7 @@ export function vueMembres(racine, app) {
 				try { await ecrire("DELETE", base + "/forge"); remplacer(secretForge); mForge.dire("Webhook retiré.", "succes"); chargerForge(); } catch (err) { mForge.dire(err.message, "erreur"); }
 			} } }, "Retirer") : null;
 			remplacer(blocForge,
-				h("p", { class: "aide" }, "La forge (GitHub, Gitea, Forgejo, GitLab) envoie ses push ici. Un « T-12 » dans le message d'un commit attache ce commit au ticket T-12, comme « outil tickets commit ». Rien n'est fermé : la fermeture reste un geste humain, « fixes T-12 » compris."),
+				h("p", { class: "aide" }, "La forge (GitHub, Gitea, Forgejo, GitLab) envoie ses push ici. Un « T-12 » dans le message d'un commit attache ce commit au ticket T-12, comme « vaevia tickets commit ». Rien n'est fermé : la fermeture reste un geste humain, « fixes T-12 » compris."),
 				h("p", { dataset: { role: "forge-etat" } }, f.actif ? [`Adresse : `, h("code", null, f.url), `. Dernier envoi : ${f.dernier ? date(f.dernier) + " (" + f.dernier_resultat + ")" : "aucun"}.`] : "Aucun webhook pour l'instant."),
 				mForge, secretForge, h("div", { class: "actions" }, creer, retirer));
 		} catch (err) { remplacer(blocForge, h("p", { class: "message erreur" }, err.message)); }

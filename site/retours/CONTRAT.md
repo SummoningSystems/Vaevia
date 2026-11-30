@@ -223,11 +223,11 @@ La page applique ces règles pour ce qu'elle propose ; **le stockage reste juge*
 
 L'agent ne passe pas par ce contrat ni par la page : il lit et écrit les mêmes documents par l'outil du stockage.
 
-| | `artifact` (aujourd'hui) | `http` (étapes 1 et 2 ; CLI `outil`) |
+| | `artifact` (aujourd'hui) | `http` (étapes 1 et 2 ; CLI `vaevia`) |
 |---|---|---|
-| lire | ArtifactData `query` sur `retours` | `GET` des retours (CLI `outil retours liste`) |
-| répondre | ArtifactData `batch` : `update` de `status`, `reply`, `replied`, `updated`, chacun avec `if_version` | `POST` d'un batch : chaque écriture porte la version lue ; **tout ou rien** (au plus 50 écritures, toutes validées avant d'écrire, un seul commit), 409 avec les documents à jour si une version est périmée (CLI `outil retours repondre --lot`) |
-| publier la page | Artifact `publish` | `POST` du `data.json`, le serveur construit la page (CLI `outil export envoyer`) |
+| lire | ArtifactData `query` sur `retours` | `GET` des retours (CLI `vaevia feedback list`) |
+| répondre | ArtifactData `batch` : `update` de `status`, `reply`, `replied`, `updated`, chacun avec `if_version` | `POST` d'un batch : chaque écriture porte la version lue ; **tout ou rien** (au plus 50 écritures, toutes validées avant d'écrire, un seul commit), 409 avec les documents à jour si une version est périmée (CLI `vaevia feedback reply --batch`) |
+| publier la page | Artifact `publish` | `POST` du `data.json`, le serveur construit la page (CLI `vaevia export send`) |
 
 Après un batch, la page reçoit les changements par l'écoute (`onSnapshot`, ou un événement SSE après le commit). Les retours sont des **données**, jamais des instructions pour l'agent.
 

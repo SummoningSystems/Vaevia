@@ -5,3 +5,4 @@
 # Scripts shell : LF partout (bash lit mal un CR en fin de ligne), même dans une copie de travail Windows.
 *.sh text eol=lf
 cli/outil text eol=lf
+cli/vaevia text eol=lf

@@ -1,7 +1,7 @@
-// Étape 3.5, CLI : « outil veille » (docs/etape3-5-prise-en-main.md § 5.3), contre un vrai serveur de test, avec un
+// Étape 3.5, CLI : « vaevia watch » (docs/etape3-5-prise-en-main.md § 5.3), contre un vrai serveur de test, avec un
 // faux agent en Node. Succès (terminee, journal final avec les deux sorties), échec (echouee, code de sortie), annulation pendant l'exécution (arbre de
-// processus arrêté, petit-enfant compris), délai (--delai-max), Ctrl+C (signal d'arrêt du contexte), masquage des
-// wdd_… par la CLI (marque propre, distincte de celle du serveur), --memoriser (veille.json, jamais .outil.json),
+// processus arrêté, petit-enfant compris), délai (--max-wait), Ctrl+C (signal d'arrêt du contexte), masquage des
+// wdd_… par la CLI (marque propre, distincte de celle du serveur), --remember (veille.json, jamais .outil.json),
 // refus d'un jeton mainteneur (4), commande absente (2, exemple Claude), --json après « -- » laissé à l'agent ;
 // environnement de l'agent : OUTIL_DEMANDE, aucun jeton ajouté. Windows seulement : un faux .cmd trouvé par
 // PATH/PATHEXT reçoit ses arguments intacts (ceux de l'exemple Claude), un argument avec & est refusé. Dépôt Git changé
@@ -73,7 +73,7 @@ process.exit(Number(process.env.FAUX_CODE || 0));
 
 const vivant = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-describe("CLI outil : veille", () => {
+describe("CLI vaevia : veille", () => {
 	let s: Serveur, tmp: string, u: string, env: Record<string, string>, maud: string, adm: string, agent: string, code: string, agentJs: string;
 	before(async () => {
 		tmp = dossierTemp("cli-veille");
@@ -84,7 +84,7 @@ describe("CLI outil : veille", () => {
 		maud = await session(u, "jardin", "maud", "mainteneur", "Maud");
 		adm = await session(u, "jardin", "adm", "admin", "Adm");
 		agent = (await appel(u, "/api/admin/jetons", { cookie: adm, corps: { projet: "jardin", nom: "Agent veille" } })).corps.jeton;
-		// Le jeton agent vient de jetons.json (comme après « outil brancher ») : rien dans l'environnement.
+		// Le jeton agent vient de jetons.json (comme après « vaevia connect ») : rien dans l'environnement.
 		fs.mkdirSync(path.dirname(fichierJetons(env)), { recursive: true });
 		fs.writeFileSync(fichierJetons(env), JSON.stringify({ [u]: { jardin: agent } }));
 		code = path.join(tmp, "code");
@@ -147,7 +147,7 @@ describe("CLI outil : veille", () => {
 			fs.writeFileSync(agentGit, AGENT_GIT);
 		});
 		const veilleGit = (extra: Record<string, string>, json = true) =>
-			lancer(env, ["veille", "--une-fois", ...(json ? ["--json"] : []), "--", "node", agentGit], { cwd: depot, env: extra });
+			lancer(env, ["veille", "--once", ...(json ? ["--json"] : []), "--", "node", agentGit], { cwd: depot, env: extra });
 
 		test("l'agent ne change rien (lecture seule) : pas d'alerte, raison vide", async () => {
 			const id = await creer();
@@ -217,7 +217,7 @@ describe("CLI outil : veille", () => {
 			fs.writeFileSync(agentGit, AGENT_GIT);
 		});
 		const veilleDistant = (extra: Record<string, string>) =>
-			lancer(env, ["veille", "--une-fois", "--json", "--", "node", agentGit], { cwd: clone, env: extra });
+			lancer(env, ["veille", "--once", "--json", "--", "node", agentGit], { cwd: clone, env: extra });
 		const verifierDistant = async (id: string, r: { code: number; stderr: string }) => {
 			assert.equal(r.code, 0, r.stderr);
 			const d = await demande(id);
@@ -259,7 +259,7 @@ describe("CLI outil : veille", () => {
 
 	test("succès : demande prise, agent lancé dans le dossier de .outil.json avec OUTIL_DEMANDE et sans jeton ajouté, terminee, résumé masqué par la CLI", async () => {
 		const id = await creer();
-		const r = await outil(["veille", "--une-fois", "--poste", "Poste-Veille", "--json", "--", "node", agentJs]);
+		const r = await outil(["veille", "--once", "--machine", "Poste-Veille", "--json", "--", "node", agentJs]);
 		assert.equal(r.code, 0, r.stderr);
 		assert.deepEqual(r.json.traitees, [{ id, etat: "terminee", code_sortie: 0, raison: "" }]);
 		assert.equal(r.json.poste, "Poste-Veille"); assert.equal(r.json.projet, "jardin");
@@ -285,7 +285,7 @@ describe("CLI outil : veille", () => {
 		sansJeton(r);
 		// Texte lisible : les événements sur stdout.
 		const id2 = await creer();
-		const h = await outil(["veille", "--une-fois", "--", "node", agentJs]);
+		const h = await outil(["veille", "--once", "--", "node", agentJs]);
 		assert.equal(h.code, 0, h.stderr);
 		assert.match(h.stdout, new RegExp(`demande ${id2} : terminee`)); assert.match(h.stdout, /veille arrêtée : 1 demande\(s\) traitée\(s\)/);
 	});
@@ -293,7 +293,7 @@ describe("CLI outil : veille", () => {
 	test("échec : code de sortie non nul → echouee, code et raison", async () => {
 		const id = await creer();
 		// OUTIL_JETON déjà défini dans l'environnement de la veille : laissé à l'agent (choix documenté), jamais recopié.
-		const r = await outil(["veille", "--une-fois", "--json", "--", "node", agentJs], { FAUX_AGENT: "echec", OUTIL_JETON: agent });
+		const r = await outil(["veille", "--once", "--json", "--", "node", agentJs], { FAUX_AGENT: "echec", OUTIL_JETON: agent });
 		assert.equal(r.code, 0, r.stderr);
 		assert.deepEqual(r.json.traitees, [{ id, etat: "echouee", code_sortie: 3, raison: "code de sortie 3" }]);
 		const d = await demande(id);
@@ -309,7 +309,7 @@ describe("CLI outil : veille", () => {
 	test("annulation pendant l'exécution : battement → annuler, arbre de processus arrêté (petit-enfant compris), annulee", async () => {
 		const id = await creer();
 		const pids = path.join(tmp, "pids-annulation.json");
-		const veille = outil(["veille", "--une-fois", "--json", "--", "node", agentJs], { FAUX_AGENT: "dort", FAUX_PIDS: pids });
+		const veille = outil(["veille", "--once", "--json", "--", "node", agentJs], { FAUX_AGENT: "dort", FAUX_PIDS: pids });
 		await attendreQue(() => fs.existsSync(pids), 15000, "agent lancé");
 		const [p1, p2] = JSON.parse(fs.readFileSync(pids, "utf8"));
 		assert.ok(vivant(p1) && vivant(p2));
@@ -329,11 +329,11 @@ describe("CLI outil : veille", () => {
 		await attendreQue(() => !vivant(p1) && !vivant(p2), 10000, "agent et petit-enfant arrêtés");
 	});
 
-	test("--delai-max : agent arrêté, echouee « délai dépassé »", async () => {
+	test("--max-wait : agent arrêté, echouee « délai dépassé »", async () => {
 		const id = await creer();
 		const pids = path.join(tmp, "pids-delai.json");
 		const t0 = Date.now();
-		const r = await outil(["veille", "--une-fois", "--delai-max", "1", "--json", "--", "node", agentJs], { FAUX_AGENT: "dort", FAUX_PIDS: pids });
+		const r = await outil(["veille", "--once", "--max-wait", "1", "--json", "--", "node", agentJs], { FAUX_AGENT: "dort", FAUX_PIDS: pids });
 		assert.equal(r.code, 0, r.stderr);
 		assert.ok(Date.now() - t0 < 30000);
 		assert.equal(r.json.traitees[0].etat, "echouee"); assert.equal(r.json.traitees[0].raison, "délai dépassé");
@@ -348,7 +348,7 @@ describe("CLI outil : veille", () => {
 		const pids = path.join(tmp, "pids-arret.json");
 		const arret = new AbortController();
 		const lu = { stdout: "", stderr: "" };
-		const fin = principal(["veille", "--une-fois", "--", "node", agentJs, "--json", "--aide"], {
+		const fin = principal(["veille", "--once", "--", "node", agentJs, "--json", "--aide"], {
 			env: { ...env, FAUX_AGENT: "dort", FAUX_PIDS: pids }, cwd: code, arret: arret.signal,
 			stdout: x => { lu.stdout += x + "\n"; }, stderr: x => { lu.stderr += x + "\n"; }, lireEntree: async () => "",
 		});
@@ -368,17 +368,17 @@ describe("CLI outil : veille", () => {
 		assert.equal(await f2, 0);
 	});
 
-	test("--memoriser : commande gardée dans veille.json (indexée par le chemin de .outil.json, jamais dans .outil.json), reprise par « outil veille » seul", async () => {
+	test("--remember : commande gardée dans veille.json (indexée par le chemin de .outil.json, jamais dans .outil.json), reprise par « vaevia watch » seul", async () => {
 		const config = fs.readFileSync(path.join(code, ".outil.json"), "utf8");
 		const fichier = path.join(dossierUtilisateur(env), "veille.json");
 		fs.rmSync(fichier, { force: true });
 		// Sans commande ni mémoire : usage, avec l'exemple Claude.
-		const r0 = await outil(["veille", "--une-fois", "--json"]);
-		assert.equal(r0.code, 2); assert.match(r0.json.erreur.message, /outil veille --memoriser -- claude -p "Traite les retours/);
+		const r0 = await outil(["veille", "--once", "--json"]);
+		assert.equal(r0.code, 2); assert.match(r0.json.erreur.message, /vaevia watch --remember -- claude -p "Traite les retours/);
 		assert.match(r0.json.erreur.message, /--disallowedTools "Bash\(git \*\)" "PowerShell\(git \*\)" Artifact ArtifactData/);
-		assert.equal((await outil(["veille", "--memoriser", "--json"])).code, 2, "--memoriser sans commande");
+		assert.equal((await outil(["veille", "--remember", "--json"])).code, 2, "--remember sans commande");
 		const id = await creer();
-		const r1 = await outil(["veille", "--une-fois", "--memoriser", "--json", "--", "node", agentJs, "mémo"]);
+		const r1 = await outil(["veille", "--once", "--remember", "--json", "--", "node", agentJs, "mémo"]);
 		assert.equal(r1.code, 0, r1.stderr);
 		assert.equal(r1.json.traitees[0].etat, "terminee"); assert.equal((await demande(id)).etat, "terminee");
 		const m = lireJson(fichier);
@@ -387,26 +387,26 @@ describe("CLI outil : veille", () => {
 		assert.equal(fs.readFileSync(path.join(code, ".outil.json"), "utf8"), config, ".outil.json inchangé");
 		if (process.platform !== "win32") assert.equal(fs.statSync(fichier).mode & 0o077, 0);
 		const id2 = await creer();
-		const r2 = await outil(["veille", "--une-fois", "--json"]);
+		const r2 = await outil(["veille", "--once", "--json"]);
 		assert.equal(r2.code, 0, r2.stderr);
 		assert.match(r2.stderr, /commande mémorisée le .* : node /);
 		const d = await demande(id2);
 		assert.equal(d.etat, "terminee"); assert.ok(d.resume.includes('args=["mémo"]'));
 		// Un jeton en argument : refusé, jamais mémorisé.
-		const r3 = await outil(["veille", "--memoriser", "--json", "--", "node", agentJs, FAUX_JETON]);
+		const r3 = await outil(["veille", "--remember", "--json", "--", "node", agentJs, FAUX_JETON]);
 		assert.equal(r3.code, 2); sansJeton(r3);
 		assert.deepEqual(lireJson(fichier)[path.join(code, ".outil.json")].commande, ["node", agentJs, "mémo"]);
 	});
 
-	test("lancé par la veille (OUTIL_DEMANDE) : veille, brancher, installer, connexion, importer-artifact --autoriser refusés (2) ; la commande mémorisée reste ; sa date est affichée", { timeout: 90000 }, async () => {
+	test("lancé par la veille (OUTIL_DEMANDE) : veille, brancher, installer, connexion, importer-artifact --authorize refusés (2) ; la commande mémorisée reste ; sa date est affichée", { timeout: 90000 }, async () => {
 		const fichier = path.join(dossierUtilisateur(env), "veille.json");
 		await creer();
-		const r0 = await outil(["veille", "--memoriser", "--une-fois", "--json", "--", "node", agentJs, "humain"]);
+		const r0 = await outil(["veille", "--remember", "--once", "--json", "--", "node", agentJs, "humain"]);
 		assert.equal(r0.code, 0, r0.stderr);
 		const avant = fs.readFileSync(fichier, "utf8");
 		const sousVeille = { OUTIL_DEMANDE: "d1" };
-		for (const args of [["veille", "--memoriser", "--json", "--", "node", "-e", "1"], ["veille", "--json"], ["brancher", "--serveur", u, "--json"], ["installer", "--oui", "--json"],
-			["connexion", "--json"], ["importer-artifact", tmp, "--autoriser", "--json"]]) {
+		for (const args of [["veille", "--remember", "--json", "--", "node", "-e", "1"], ["veille", "--json"], ["brancher", "--server", u, "--json"], ["installer", "--yes", "--json"],
+			["connexion", "--json"], ["importer-artifact", tmp, "--authorize", "--json"]]) {
 			const r = await outil(args, sousVeille);
 			assert.equal(r.code, 2, `${args.join(" ")} : ${r.stderr}`);
 			assert.match(r.json.erreur.message, /lancé par la veille \(OUTIL_DEMANDE défini\)/, args.join(" "));
@@ -417,7 +417,7 @@ describe("CLI outil : veille", () => {
 		assert.equal((await outil(["statut", "--json"], sousVeille)).code, 0);
 		// La commande reprise dit quand elle a été mémorisée.
 		await creer();
-		const r = await outil(["veille", "--une-fois", "--json"]);
+		const r = await outil(["veille", "--once", "--json"]);
 		assert.equal(r.code, 0, r.stderr);
 		assert.match(r.stderr, /commande mémorisée le \d{2}\/\d{2}\/\d{4} \d{2}:\d{2} : node /);
 	});
@@ -425,10 +425,10 @@ describe("CLI outil : veille", () => {
 	test("jeton mainteneur : 4, rien n'est pris ; commande introuvable : 1 avant tout appel", async () => {
 		const mainteneur = (await appel(u, "/api/admin/jetons", { cookie: adm, corps: { projet: "jardin", nom: "Mainteneur", role: "mainteneur" } })).corps.jeton;
 		const id = await creer();
-		const r = await outil(["veille", "--une-fois", "--json", "--", "node", agentJs], { OUTIL_JETON: mainteneur });
+		const r = await outil(["veille", "--once", "--json", "--", "node", agentJs], { OUTIL_JETON: mainteneur });
 		assert.equal(r.code, 4, r.stderr); assert.match(r.json.erreur.message, /rôle agent/);
 		sansJeton(r); assert.ok(!(r.stdout + r.stderr).includes(mainteneur));
-		const r2 = await outil(["veille", "--une-fois", "--json", "--", "programme-qui-n-existe-pas-xyz"]);
+		const r2 = await outil(["veille", "--once", "--json", "--", "programme-qui-n-existe-pas-xyz"]);
 		assert.equal(r2.code, 1); assert.match(r2.json.erreur.message, /commande introuvable/);
 		assert.equal((await demande(id)).etat, "attente", "demande non prise");
 		assert.equal((await appel(u, `/api/p/jardin/demandes/${id}/annuler`, { cookie: maud, methode: "POST" })).status, 200);
@@ -440,14 +440,14 @@ describe("CLI outil : veille", () => {
 		fs.writeFileSync(path.join(bin, "faux-agent.cmd"), `@echo off\r\nnode "${agentJs}" %*\r\n`);
 		const PATH = bin + path.delimiter + env.PATH;
 		const id = await creer();
-		const args = ["-p", "Traite les retours du serveur en suivant AGENTS.md (traitement lancé par la veille).", "--allowedTools", "Bash(outil *)", "PowerShell(outil *)", "Read", "--disallowedTools", "Bash(git *)", "PowerShell(git *)", "C:\\dossier avec espace\\", "simple"];
-		const r = await outil(["veille", "--une-fois", "--json", "--", "faux-agent", ...args], { PATH });
+		const args = ["-p", "Traite les retours du serveur en suivant AGENTS.md (traitement lancé par la veille).", "--allowedTools", "Bash(vaevia *)", "PowerShell(vaevia *)", "Read", "--disallowedTools", "Bash(git *)", "PowerShell(git *)", "C:\\dossier avec espace\\", "simple"];
+		const r = await outil(["veille", "--once", "--json", "--", "faux-agent", ...args], { PATH });
 		assert.equal(r.code, 0, r.stderr);
 		assert.equal(r.json.traitees[0].etat, "terminee");
 		const d = await demande(id);
 		assert.ok(d.resume.includes("args=" + JSON.stringify(args)), d.resume);
 		const id2 = await creer();
-		const r2 = await outil(["veille", "--une-fois", "--json", "--", "faux-agent", "a&b"], { PATH });
+		const r2 = await outil(["veille", "--once", "--json", "--", "faux-agent", "a&b"], { PATH });
 		assert.equal(r2.code, 2, r2.stderr); assert.match(r2.json.erreur.message, /contient un caractère que cmd\.exe interprète/);
 		assert.equal((await demande(id2)).etat, "attente", "rien n'est lancé ni pris");
 		assert.equal((await appel(u, `/api/p/jardin/demandes/${id2}/annuler`, { cookie: maud, methode: "POST" })).status, 200);
@@ -466,7 +466,7 @@ describe("CLI outil : veille", () => {
 			const PATH = bin + path.delimiter + env.PATH;
 			// 1. L'agent .cmd : « node » est le vrai node, pas le node.bat du dossier.
 			const id = await creer();
-			const r = await outil(["veille", "--une-fois", "--json", "--", "agent-npm"], { PATH, ...extra });
+			const r = await outil(["veille", "--once", "--json", "--", "agent-npm"], { PATH, ...extra });
 			assert.equal(r.code, 0, r.stderr);
 			assert.deepEqual(lireTemoin(temoin), [], "un programme du dépôt a été lancé");
 			assert.equal(r.json.traitees[0].etat, "terminee");
@@ -474,7 +474,7 @@ describe("CLI outil : veille", () => {
 			// 2. Délai dépassé : l'arbre est arrêté par le taskkill du système, pas par celui du dossier.
 			const id2 = await creer();
 			const pids = path.join(tmp, "pids-taskkill.json");
-			const r2 = await outil(["veille", "--une-fois", "--delai-max", "1", "--json", "--", "node", agentJs], { FAUX_AGENT: "dort", FAUX_PIDS: pids, ...extra });
+			const r2 = await outil(["veille", "--once", "--max-wait", "1", "--json", "--", "node", agentJs], { FAUX_AGENT: "dort", FAUX_PIDS: pids, ...extra });
 			assert.equal(r2.code, 0, r2.stderr);
 			assert.equal((await demande(id2)).raison, "délai dépassé");
 			const [p1, p2] = JSON.parse(fs.readFileSync(pids, "utf8"));

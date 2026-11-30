@@ -1,6 +1,6 @@
 // Webhook entrant de la forge (étape 3.9, I3 ; docs/etape3-9-sections-1-a-6.md, lot 5). La forge du code (GitHub, Gitea
 // ou Forgejo, GitLab) envoie ses « push » à POST /api/forge/<projet> ; un « T-12 » dans le message d'un commit attache ce
-// commit au ticket T-12 (même écriture que « outil tickets commit »). Rien n'est jamais fermé ni passé en revue : la
+// commit au ticket T-12 (même écriture que « vaevia tickets commit »). Rien n'est jamais fermé ni passé en revue : la
 // fermeture reste un geste humain, et « fixes T-12 » ne fait rien de plus qu'« T-12 ». Le message est une donnée.
 // Authentification : un secret par projet, tiré par le serveur, montré une fois à sa création. GitHub : en-tête
 // X-Hub-Signature-256 (HMAC-SHA256 du corps) ; Gitea, Forgejo : X-Gitea-Signature, X-Forgejo-Signature (même HMAC, hex) ;

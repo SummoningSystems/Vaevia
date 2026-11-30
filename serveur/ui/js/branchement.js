@@ -7,7 +7,7 @@
 import { h, copier } from "./dom.js";
 
 export function phraseBranchement(url, projet) {
-	return `Branche ce dépôt sur le serveur de retours ${url} (projet ${projet}) avec la CLI outil : lance outil methode et suis le § 0 (si outil manque : ${url}/outil).`;
+	return `Connect this repo to the feedback server ${url} (project ${projet}) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: ${url}/vaevia).`;
 }
 
 const CLE = "wdd-branchement-replie";
@@ -46,7 +46,7 @@ export function blocBranchement(p, app) {
 		h("p", null, "Dis à ton agent de code (Claude Code, Codex…), ouvert dans le dossier du dépôt :"),
 		texte,
 		h("div", { class: "actions" }, bouton, etat),
-		h("p", { class: "aide" }, "Il faut la CLI « outil » dans le PATH du poste du code : l'installeur Windows (installer.cmd) l'y ajoute."));
+		h("p", { class: "aide" }, "Il faut la CLI « vaevia » dans le PATH du poste du code : l'installeur Windows (installer.cmd) l'y ajoute."));
 	bloc.open = !replies().has(p.id);
 	bloc.addEventListener("toggle", () => retenir(p.id, !bloc.open));
 	return bloc;

@@ -1,15 +1,15 @@
-// CLI « outil » : brancher un dépôt de code en une commande (étape 3.5, docs/etape3-5-prise-en-main.md § 3).
-//   outil installer [--serveur URL] [--projet P] [--agent claude] [--oui] [--sans-publier] [--attendre]
-//                   [--sans-navigateur] [--poste NOM] [--delai S] [--json]
+// CLI « vaevia » : brancher un dépôt de code en une commande (étape 3.5, docs/etape3-5-prise-en-main.md § 3).
+//   vaevia install [--server URL] [--project P] [--agent claude] [--yes] [--no-publish] [--wait]
+//                   [--no-browser] [--machine NOM] [--timeout S] [--json]
 // Depuis le dépôt du code. Étapes : dépôt (racine Git, refus du dépôt de l'outil) ; connexion (jeton déjà enregistré
-// qui répond à /session, sinon « outil brancher », en deux temps sans terminal) ; type de projet (constat) ; AGENTS.md
+// qui répond à /session, sinon « vaevia connect », en deux temps sans terminal) ; type de projet (constat) ; AGENTS.md
 // (bloc <!-- outil:debut --> … <!-- outil:fin --> du gabarit methode/AGENTS.md) ; Claude Code (raccourci copié dans
 // .claude/skills/site-retours-outil/SKILL.md, bloc « @AGENTS.md » dans CLAUDE.md) ; ancien site de retours
 // (tools/site-retours/ : publier.notes, publier.exporteur) ; .outil.json créé ou complété, sans perdre de clé ;
-// première publication (« outil publier ») ; résumé (Wiki, fichiers à commiter, ce qui reste à faire, veille).
+// première publication (« vaevia publish ») ; résumé (Wiki, fichiers à commiter, ce qui reste à faire, veille).
 // Idempotente : relancée, elle dit ce qui est déjà fait et ne refait rien. Aucune opération Git d'écriture : Git ne sert
 // qu'à lire (rev-parse, status --no-optional-locks). Une modification d'un fichier EXISTANT demande une question O/N
-// dans un terminal ; sans terminal et sans --oui, elle est sautée et listée « à faire : relancer avec --oui ». Créer un
+// dans un terminal ; sans terminal et sans --yes, elle est sautée et listée « à faire : relancer avec --yes ». Créer un
 // fichier absent ne demande rien.
 import fs from "node:fs";
 import path from "node:path";
@@ -39,11 +39,11 @@ const CLES_CONNUES = ["serveur", "projet", "publier"];
 const LIGNE_VERIFIER = /^- vérifier sans écrire\b.*$/m;
 const A_COMPLETER = "<à compléter par l'agent";
 export const MESSAGE_ANCIEN_SITE = "Ses retours peuvent être repris : avec Claude, demande « reprends les retours de l'ancien site claude.ai » ; " +
-	"ailleurs, exporte-les puis `outil importer-artifact <dossier> --autoriser`.";
+	"ailleurs, exporte-les puis `vaevia import-artifact <dossier> --authorize`.";
 
 // --- Git (lecture seulement, par execFile) -------------------------------------------------------------------------
 // git est résolu dans le PATH (programmeGit) : par son nom seul, Windows le chercherait d'abord dans le dossier courant,
-// le dépôt, avant toute question et même avec --sans-publier.
+// le dépôt, avant toute question et même avec --no-publish.
 function git(env: Env, cwd: string, args: string[]): Promise<{ ok: boolean; sortie: string }> {
 	const programme = programmeGit(env);
 	return new Promise((ok, ko) => execFile(programme, ["--no-optional-locks", ...args], { cwd, encoding: "utf8", windowsHide: true, timeout: 30000, maxBuffer: 4 * 1024 * 1024, env: envEnfant(env) }, (e, sortie) => {
@@ -54,7 +54,7 @@ function git(env: Env, cwd: string, args: string[]): Promise<{ ok: boolean; sort
 async function racineDepot(env: Env, cwd: string): Promise<string> {
 	const r = await git(env, cwd, ["rev-parse", "--show-toplevel"]);
 	const top = r.sortie.trim();
-	if (!r.ok || !top) throw erreur(`${cwd} n'est pas dans un dépôt Git : lancer « outil installer » depuis le dépôt du projet ; un dossier de documents de design seuls (projet sans code) devient un dépôt par git init, avec l'accord de l'humain (METHODE § 0) ; rien n'a été fait`, { code: "hors_depot" });
+	if (!r.ok || !top) throw erreur(`${cwd} n'est pas dans un dépôt Git : lancer « vaevia install » depuis le dépôt du projet ; un dossier de documents de design seuls (projet sans code) devient un dépôt par git init, avec l'accord de l'humain (METHODE § 0) ; rien n'a été fait`, { code: "hors_depot" });
 	try { return fs.realpathSync.native(path.resolve(top)); } catch { return path.resolve(top); }
 }
 // Fichiers gérés par l'installeur que Git voit modifiés ou non suivis (git status, sans verrou ni écriture de l'index).
@@ -150,7 +150,7 @@ export function typeProjet(racine: string): string {
 	return "autre";
 }
 
-// --- outil installer -------------------------------------------------------------------------------------------------
+// --- vaevia install -------------------------------------------------------------------------------------------------
 export type ActionFichier = "cree" | "ajoute" | "remplace" | "complete" | "inchange" | "saute" | "refuse" | "mal-forme";
 export type BilanFichier = { fichier: string; action: ActionFichier; detail?: string };
 export type Publication = { etat: "publie" | "deja" | "saute" | "sans_exporteur" | "echec"; build?: number; page?: string; resume?: string; message?: string; code?: string };
@@ -168,7 +168,7 @@ export async function installer(ctx: Contexte, o: OptionsInstaller): Promise<Res
 	// 1. Dépôt.
 	const racine = await racineDepot(ctx.env, ctx.cwd);
 	if (fs.existsSync(path.join(racine, "serveur", "src", "principal.ts")) && fs.existsSync(path.join(racine, "methode", "METHODE.md")))
-		throw erreur(`${racine} est le dépôt de l'outil lui-même : « outil installer » se lance depuis le dépôt du CODE d'un projet (rien n'a été fait)`, { code: "depot_outil" });
+		throw erreur(`${racine} est le dépôt de l'outil lui-même : « vaevia install » se lance depuis le dépôt du CODE d'un projet (rien n'a été fait)`, { code: "depot_outil" });
 	const ctxR: Contexte = { ...ctx, cwd: racine };
 	const cheminConfig = path.join(racine, FICHIER_CONFIG);
 	const trouve = chercherConfig(racine);
@@ -186,27 +186,27 @@ export async function installer(ctx: Contexte, o: OptionsInstaller): Promise<Res
 	const serveurDonne = o.serveur ?? existant?.serveur;
 	let serveurConnu = serveurDonne ? normaliserServeur(serveurDonne) : undefined;
 	let projetConnu = o.projet ?? existant?.projet;
-	if (projetConnu !== undefined && !ID_PROJET.test(projetConnu)) throw usage("--projet : [a-z0-9-]{1,40}");
+	if (projetConnu !== undefined && !ID_PROJET.test(projetConnu)) throw usage("--project : [a-z0-9-]{1,40}");
 	if (existant && serveurConnu && projetConnu && ((existant.serveur && normaliserServeur(existant.serveur) !== serveurConnu) || (existant.projet && existant.projet !== projetConnu)))
 		throw usage(MESSAGE_AUTRE_PROJET(cheminConfig, existant.projet, existant.serveur));
 	// Relance après le premier temps : l'appairage gardé dans appairages.json pour ce dépôt (encore valable ; à défaut,
 	// expiré, pour un nouveau code au même endroit) donne le serveur et le projet qui manquent. Il passe AVANT installation.json, qui
-	// peut désigner un autre serveur (§ 7.4 : serveur temporaire passé par --serveur au premier temps) ; sans --projet,
+	// peut désigner un autre serveur (§ 7.4 : serveur temporaire passé par --server au premier temps) ; sans --project,
 	// il est repris quel que soit le projet demandé au premier temps.
 	// Seulement ceux demandés depuis CE dépôt : un appairage en attente d'un autre dépôt n'est jamais repris (un premier
 	// appel ailleurs y attendrait 90 s le clic d'un autre code, avec un autre projet).
 	const enCours = appairagesEnCours(ctx.env, "permanent").filter(c => c.depot !== null && path.resolve(c.depot) === path.resolve(racine)
 		&& (!serveurConnu || c.serveur === serveurConnu) && (projetConnu === undefined || c.projet === projetConnu));
 	const candidats = enCours.some(c => c.valable) ? enCours.filter(c => c.valable) : enCours;
-	if (candidats.length > 1) throw usage(`plusieurs appairages en cours (${candidats.map(c => `${c.projet ?? "projet à choisir"} sur ${c.serveur}`).join(" ; ")}) : préciser --serveur et --projet`);
+	if (candidats.length > 1) throw usage(`plusieurs appairages en cours (${candidats.map(c => `${c.projet ?? "projet à choisir"} sur ${c.serveur}`).join(" ; ")}) : préciser --server et --project`);
 	const garde = candidats[0] ?? null;
 	if (garde) { serveurConnu ??= garde.serveur; if (projetConnu === undefined && garde.projet) projetConnu = garde.projet; }
 	if (!serveurConnu) { const i = serveurInstallation(ctx.env); if (i) serveurConnu = i.serveur; }
-	// La commande à relancer, avec ce qui est résolu et les options données (une relance « --oui » seule perdrait
-	// --serveur, --projet, --agent et --sans-publier).
-	const relancer = (sv: string | undefined, pj: string | undefined) => ["outil installer", ...(sv ? ["--serveur", sv] : []), ...(pj ? ["--projet", pj] : []),
-		...(o.agent ? ["--agent", o.agent] : []), ...(o.sansPublier ? ["--sans-publier"] : []), ...(o.poste !== undefined ? ["--poste", citer(o.poste)] : []),
-		...(o.sansNavigateur ? ["--sans-navigateur"] : []), "--oui"].join(" ");
+	// La commande à relancer, avec ce qui est résolu et les options données (une relance « --yes » seule perdrait
+	// --server, --project, --agent et --no-publish).
+	const relancer = (sv: string | undefined, pj: string | undefined) => ["vaevia install", ...(sv ? ["--server", sv] : []), ...(pj ? ["--project", pj] : []),
+		...(o.agent ? ["--agent", o.agent] : []), ...(o.sansPublier ? ["--no-publish"] : []), ...(o.poste !== undefined ? ["--machine", citer(o.poste)] : []),
+		...(o.sansNavigateur ? ["--no-browser"] : []), "--yes"].join(" ");
 	let relance = relancer(serveurConnu, projetConnu);
 	let connexion: ResultatInstaller["connexion"] | null = null;
 	let serveur = serveurConnu ?? "", projet = projetConnu ?? "";
@@ -220,9 +220,9 @@ export async function installer(ctx: Contexte, o: OptionsInstaller): Promise<Res
 		}
 	}
 	if (!connexion) {
-		// .outil.json n'est pas écrit par brancher (ecrireConfig: false) : il l'est à l'étape 7, avec question ou --oui.
+		// .outil.json n'est pas écrit par brancher (ecrireConfig: false) : il l'est à l'étape 7, avec question ou --yes.
 		const base = { serveur: serveurConnu, projet: projetConnu, poste: o.poste, sansNavigateur: o.sansNavigateur, delai: o.delai, relance, relanceSans: relance, ecrireConfig: false };
-		// Un appairage gardé → attendre le clic (comme « outil brancher --attendre ») ; expiré entre-temps : nouveau code
+		// Un appairage gardé → attendre le clic (comme « vaevia connect --wait ») ; expiré entre-temps : nouveau code
 		// au même endroit.
 		let r: Awaited<ReturnType<typeof brancher>>;
 		try { r = await brancher(ctxR, { ...base, attendre: o.attendre || !!garde }); }
@@ -242,7 +242,7 @@ export async function installer(ctx: Contexte, o: OptionsInstaller): Promise<Res
 	const type = typeProjet(racine);
 	const fichiers: BilanFichier[] = [];
 	// Écriture d'un fichier : absent (ou créé dans cette exécution) → écrit ; existant → question dans un terminal,
-	// sauté sans terminal et sans --oui.
+	// sauté sans terminal et sans --yes.
 	// Un lien ou une jonction sur le chemin (AGENTS.md, .claude, .claude/skills…) : jamais suivi, ni lu ni écrit ; refusé
 	// et listé (commun.ts, lienSurLeChemin).
 	const refusLien = (rel: string): boolean => {
@@ -256,7 +256,7 @@ export async function installer(ctx: Contexte, o: OptionsInstaller): Promise<Res
 		const f = path.join(racine, rel);
 		if (action === "inchange") { fichiers.push({ fichier: rel, action }); return; }
 		if (avant && !(await permis(ctx, o.oui, `${rel} : ${LIBELLES[action]}`))) {
-			fichiers.push({ fichier: rel, action: "saute", detail: `${LIBELLES[action]} : sauté (${ctx.terminal ? "refusé" : "sans terminal ni --oui"})` });
+			fichiers.push({ fichier: rel, action: "saute", detail: `${LIBELLES[action]} : sauté (${ctx.terminal ? "refusé" : "sans terminal ni --yes"})` });
 			return;
 		}
 		ecrireTexte(f, norm, avant);
@@ -322,8 +322,8 @@ export async function installer(ctx: Contexte, o: OptionsInstaller): Promise<Res
 	let publication: Publication;
 	const configSautee = fichiers.some(f => f.fichier === FICHIER_CONFIG && f.action === "saute");
 	const effectif = fs.existsSync(cheminConfig) ? lireFichierConfig(cheminConfig) : null;
-	if (o.sansPublier) publication = { etat: "saute", message: "--sans-publier : pas de publication (outil publier pour publier)" };
-	else if (!effectif?.serveur || !effectif.projet) publication = { etat: "saute", message: `${FICHIER_CONFIG} sans serveur ou sans projet (modification sautée) : pas de publication ; relancer « ${relance} », puis outil publier` };
+	if (o.sansPublier) publication = { etat: "saute", message: "--no-publish : pas de publication (vaevia publish pour publier)" };
+	else if (!effectif?.serveur || !effectif.projet) publication = { etat: "saute", message: `${FICHIER_CONFIG} sans serveur ou sans projet (modification sautée) : pas de publication ; relancer « ${relance} », puis vaevia publish` };
 	else {
 		let exporteur: string[] | null = null;
 		try { exporteur = lireConfigPublier(ctxR, cheminConfig, effectif.publier).exporteur; }
@@ -335,9 +335,9 @@ export async function installer(ctx: Contexte, o: OptionsInstaller): Promise<Res
 			// sont déjà écrits, le résumé doit sortir.
 			try {
 				const dernier = (await requete(ctxR, cfg, jetonPour(ctxR, cfg), "GET", "/builds")).dernier;
-				if (dernier && typeof dernier === "object") publication = { etat: "deja", build: Number(dernier.build), page, message: `Wiki déjà publié (build n° ${dernier.build} du ${dateLocale(dernier.date)}) : « outil publier » pour republier` };
+				if (dernier && typeof dernier === "object") publication = { etat: "deja", build: Number(dernier.build), page, message: `Wiki déjà publié (build n° ${dernier.build} du ${dateLocale(dernier.date)}) : « vaevia publish » pour republier` };
 				else {
-					ctx.stderr("première publication : outil publier");
+					ctx.stderr("première publication : vaevia publish");
 					const r = await publier(ctxR);
 					publication = { etat: "publie", build: r.build, page: r.page, resume: r.resume };
 				}
@@ -351,7 +351,7 @@ export async function installer(ctx: Contexte, o: OptionsInstaller): Promise<Res
 
 	// 9. Résumé.
 	for (const f of fichiers) {
-		if (f.action === "saute") aFaire.push(`${f.fichier} : modification sautée : relancer avec --oui (« ${relance} »)`);
+		if (f.action === "saute") aFaire.push(`${f.fichier} : modification sautée : relancer avec --yes (« ${relance} »)`);
 		if (f.action === "refuse") aFaire.push(`${f.fichier} : ${f.detail}`);
 		if (f.action === "mal-forme") aFaire.push(`${f.fichier} : bloc ${DEBUT} … ${FIN} mal formé, à corriger à la main, puis relancer`);
 	}
@@ -359,13 +359,13 @@ export async function installer(ctx: Contexte, o: OptionsInstaller): Promise<Res
 	if (agents && agents.norm.match(LIGNE_VERIFIER)?.[0].includes(A_COMPLETER))
 		aFaire.push("AGENTS.md : remplir la ligne « vérifier sans écrire dans les données » (commandes de test du projet, sans effet sur ses données)");
 	if (publication.etat === "sans_exporteur" && !configSautee)
-		aFaire.push(`écrire l'exporteur du projet (${type}) : METHODE.md § 4 (« outil methode »), le déclarer dans « publier.exporteur » de .outil.json, puis « outil publier »`);
-	if (publication.etat === "echec") aFaire.push("corriger l'exporteur (« publier.exporteur » de .outil.json, gardé) d'après sa sortie, puis « outil publier »");
+		aFaire.push(`écrire l'exporteur du projet (${type}) : METHODE.md § 4 (« vaevia method »), le déclarer dans « publier.exporteur » de .outil.json, puis « vaevia publish »`);
+	if (publication.etat === "echec") aFaire.push("corriger l'exporteur (« publier.exporteur » de .outil.json, gardé) d'après sa sortie, puis « vaevia publish »");
 	if (ancienSite) aFaire.push(`reprendre les retours de l'ancien site claude.ai (si l'humain le demande) : ${MESSAGE_ANCIEN_SITE}`);
 	const geres = ["AGENTS.md", FICHIER_CONFIG, ...(claude ? ["CLAUDE.md", SKILL_CLAUDE] : [])];
 	const vus = await aCommiter(ctx.env, racine, geres);
 	const commiter = vus ?? fichiers.filter(f => ["cree", "ajoute", "remplace", "complete"].includes(f.action)).map(f => f.fichier);
-	const veille = claude ? COMMANDE_VEILLE_CLAUDE : "outil veille --memoriser -- <commande de ton agent> (outil aide veille)";
+	const veille = claude ? COMMANDE_VEILLE_CLAUDE : "vaevia watch --remember -- <commande de ton agent> (vaevia help watch)";
 	return { etat: "installe", depot: racine, type, serveur, projet, page, connexion, fichiers, ancienSite, publication, aCommiter: commiter, aFaire, veille, veilleVerifier: VEILLE_VERIFIER, avertissements };
 }
 
@@ -383,7 +383,7 @@ const LIBELLES_FAIT: Record<ActionFichier, string> = {
 	inchange: "déjà à jour", saute: "sauté", refuse: "refusé", "mal-forme": "bloc mal formé, non modifié",
 };
 // Question O/N avant la modification d'un fichier existant : dans un terminal seulement (Entrée = oui) ; sans terminal,
-// non (la modification est listée à faire) ; --oui : oui sans question.
+// non (la modification est listée à faire) ; --yes : oui sans question.
 async function permis(ctx: Contexte, oui: boolean, quoi: string): Promise<boolean> {
 	if (oui) return true;
 	if (!ctx.terminal) return false;
@@ -393,17 +393,17 @@ async function permis(ctx: Contexte, oui: boolean, quoi: string): Promise<boolea
 
 export const COMMANDES_INSTALLER: Commande[] = [
 	{
-		nom: "installer", usage: "outil installer [--serveur URL] [--projet P] [--agent claude] [--oui] [--sans-publier] [--attendre] [--sans-navigateur] [--poste NOM] [--delai S] [--json]",
+		nom: "installer", usage: "vaevia install [--server URL] [--project P] [--agent claude] [--yes] [--no-publish] [--wait] [--no-browser] [--machine NOM] [--timeout S] [--json]",
 		resume: "branche le dépôt du code en une commande : connexion (appairage), AGENTS.md, raccourci Claude, ancien site de retours, .outil.json, première publication ; idempotente, aucune opération Git",
-		detail: "Depuis le dépôt du code (racine : git rev-parse --show-toplevel ; refuse le dépôt de l'outil). Connexion : un jeton déjà enregistré qui répond, sinon « outil brancher » ; " +
-			"sans terminal, la commande s'arrête sur le code (sortie 0, etat « attente ») sans rien écrire d'autre : montrer ce code à l'humain, attendre qu'il dise avoir cliqué « Autoriser », puis relancer la commande affichée (« relance » : --serveur, --projet et les options du premier appel, plus --oui), qui attend le clic et continue ; « outil installer --oui » seul reprend aussi l'appairage en cours de ce dépôt. " +
+		detail: "Depuis le dépôt du code (racine : git rev-parse --show-toplevel ; refuse le dépôt de l'outil). Connexion : un jeton déjà enregistré qui répond, sinon « vaevia connect » ; " +
+			"sans terminal, la commande s'arrête sur le code (sortie 0, etat « attente ») sans rien écrire d'autre : montrer ce code à l'humain, attendre qu'il dise avoir cliqué « Autoriser », puis relancer la commande affichée (« relance » : --server, --project et les options du premier appel, plus --yes), qui attend le clic et continue ; « vaevia install --yes » seul reprend aussi l'appairage en cours de ce dépôt. " +
 			`AGENTS.md : bloc ${DEBUT} … ${FIN} créé, ajouté à la fin ou remplacé (la ligne « vérifier sans écrire », une fois remplie, est gardée). ` +
 			`Claude Code (--agent claude, ou CLAUDE.md ou .claude/ présent) : raccourci copié dans ${SKILL_CLAUDE}, bloc « @AGENTS.md » dans CLAUDE.md. ` +
 			`Ancien site (${ANCIEN_SITE}/) : publier.notes (notes_*.json) et publier.exporteur (export.mjs) dans .outil.json. .outil.json créé ou complété, clés existantes gardées, jamais de jeton. ` +
-			"Première publication par « outil publier » (sauf --sans-publier, sans exporteur, ou déjà publiée) ; un échec est rapporté (sortie 1) et la clé reste, à corriger. " +
-			"Questions : dans un terminal, une question O/N (Entrée = oui) avant chaque modification d'un fichier EXISTANT ; sans terminal et sans --oui, ces modifications sont sautées et listées « relancer avec --oui ». " +
+			"Première publication par « vaevia publish » (sauf --no-publish, sans exporteur, ou déjà publiée) ; un échec est rapporté (sortie 1) et la clé reste, à corriger. " +
+			"Questions : dans un terminal, une question O/N (Entrée = oui) avant chaque modification d'un fichier EXISTANT ; sans terminal et sans --yes, ces modifications sont sautées et listées « relancer avec --yes ». " +
 			"Créer un fichier absent ne demande rien. Aucune opération Git d'écriture : le résumé liste les fichiers à commiter, ce qui reste à faire et la commande de veille.",
-		exemple: "outil installer --serveur http://127.0.0.1:8080 --projet jardin --oui\n  outil installer --serveur http://127.0.0.1:8080 --projet jardin --oui   (la relance affichée, après le clic)",
+		exemple: "vaevia install --server http://127.0.0.1:8080 --project jardin --yes\n  vaevia install --server http://127.0.0.1:8080 --project jardin --yes   (la relance affichée, après le clic)",
 		options: { serveur: "valeur", projet: "valeur", agent: "valeur", oui: "drapeau", "sans-publier": "drapeau", attendre: "drapeau", "sans-navigateur": "drapeau", poste: "valeur", delai: "valeur" }, positionnels: [0, 0], refuseeSousVeille: () => true,
 		faire: async (ctx, _pos, opt) => {
 			const r = await installer(ctx, {

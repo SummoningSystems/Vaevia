@@ -48,7 +48,7 @@ Mettre à jour : un nouveau paquet décompressé à la place de l'ancien, puis `
 - [ ] HTTPS devant le serveur, avec une autorité interne ; certificat racine installé sur les postes.
 - [ ] Notifications : aucune, ou vers une messagerie interne seulement (`WDD_NOTIF_LOCALES=1`).
 - [ ] Sauvegarde : dossier sur un autre disque (`WDD_SAUVEGARDE`), et restauration essayée une fois (`installer.cmd -Restaurer`).
-- [ ] Agent : celui autorisé par la sécurité. Ses outils sont bornés par la commande de veille (`outil veille --memoriser`), et le profil sans code (« textes ») est le seul permis si le code est sensible.
+- [ ] Agent : celui autorisé par la sécurité. Ses outils sont bornés par la commande de veille (`vaevia watch --remember`), et le profil sans code (« textes ») est le seul permis si le code est sensible.
 - [ ] Clone du dépôt de design (`/git/<projet>.git`) : jetons « clone » donnés au cas par cas ; le dépôt contient les ids des auteurs de retours.
 
 ## Ce qui n'est pas vérifié

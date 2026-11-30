@@ -1,9 +1,9 @@
-// CLI « outil » : aperçu du Wiki (étape 3.6, docs/etape3-6-wiki-ui.md § A.1). L'agent voit enfin le Wiki qu'il
+// CLI « vaevia » : aperçu du Wiki (étape 3.6, docs/etape3-6-wiki-ui.md § A.1). L'agent voit enfin le Wiki qu'il
 // publie : le dernier build est téléchargé par l'API (GET /api/p/<projet>/builds/<n>/page : la page servie à ce jeton,
 // bandeau compris, et sa CSP ; jeton dans l'en-tête Authorization seulement, jamais dans une URL ni dans un argument de
 // processus), écrit dans le dossier de travail, puis capturé par Edge ou Chrome sans fenêtre. Même chemin dans les
 // deux modes du serveur (un seul hôte, ou WDD_URL_PAGES).
-//   outil apercu [--ancre ID] [--dossier D] [--json]
+//   vaevia preview [--anchor ID] [--dir D] [--json]
 // Ouvert en file://, le fichier n'a plus l'en-tête CSP du serveur, qui est la défense de fond contre une injection dans
 // le build : il la reprend donc en <meta http-equiv> en tête de <head> (cspApercu : sans frame-ancestors, ignoré en
 // méta, et sans 'self', qui viserait ici les fichiers du poste). La CSP ne couvre pas la navigation du document
@@ -153,10 +153,10 @@ export function poserCsp(page: string, csp: unknown): string {
 // ni le jeton (il n'est jamais dans un argument) ni OUTIL_JETON.
 export const argumentsNavigateur = (profil: string) => ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
 	"--hide-scrollbars", "--mute-audio", "--remote-debugging-pipe", `--user-data-dir=${profil}`, "about:blank"];
-export const envNavigateur = (env: Env) => envEnfant(env, { retirer: ["OUTIL_JETON"] });
+export const envNavigateur = (env: Env) => envEnfant(env, { retirer: ["OUTIL_JETON", "VAEVIA_TOKEN"] });
 
 // Profil du navigateur : un dossier neuf créé par l'appel lui-même dans <dossier> (profil-navigateur-XXXXXX), seul
-// retiré à la fin ; un dossier déjà présent (--dossier choisi par l'humain) n'est jamais touché.
+// retiré à la fin ; un dossier déjà présent (--dir choisi par l'humain) n'est jamais touché.
 export async function capturerAvecNavigateur(ctx: Contexte, navigateur: string, url: string, sorties: { capture: Capture; chemin: string }[], dossier: string): Promise<Controle[]> {
 	const profil = fs.mkdtempSync(path.join(dossier, "profil-navigateur-"));
 	const enfant = spawn(navigateur, argumentsNavigateur(profil),
@@ -217,7 +217,7 @@ export async function capturerAvecNavigateur(ctx: Contexte, navigateur: string, 
 	}
 }
 
-// --- outil apercu -------------------------------------------------------------------------------------------------------
+// --- vaevia preview -------------------------------------------------------------------------------------------------------
 export type ResultatApercu = {
 	build: number; page: string; html: string; dossier: string; navigateur: string | null;
 	captures: { nom: string; chemin: string; largeur: number; theme: "clair" | "sombre" }[]; controles: Controle[]; avertissements: string[];
@@ -226,7 +226,7 @@ async function telechargerPage(ctx: Contexte): Promise<{ build: number; page: st
 	const cfg = chargerConfig(ctx), jeton = jetonPour(ctx, cfg);
 	const b = await requete(ctx, cfg, jeton, "GET", "/builds");
 	const build = Number(b?.dernier?.build) || 0;
-	if (!build) throw erreur("aucun build sur le serveur : publier d'abord (outil publier), puis relancer outil apercu", { code: "sans_build" });
+	if (!build) throw erreur("aucun build sur le serveur : publier d'abord (vaevia publish), puis relancer vaevia preview", { code: "sans_build" });
 	// Le Wiki de ce build tel que le serveur le sert à ce jeton (bandeau compris) et sa CSP, par l'API de l'hôte
 	// principal : en JSON, dans les deux modes du serveur.
 	let p: any;
@@ -234,7 +234,7 @@ async function telechargerPage(ctx: Contexte): Promise<{ build: number; page: st
 		if (e instanceof ErreurCli && e.details.statut === 404 && /route inconnue/.test(e.message))
 			throw erreur("aperçu impossible : le serveur ne connaît pas encore GET /api/p/<projet>/builds/<n>/page (serveur plus ancien que la CLI : le mettre à jour). " +
 				"Ce n'est pas bloquant : continuer sans aperçu, et dire à l'humain de regarder le Wiki lui-même", { statut: 404, code: "apercu_indisponible" });
-		if (e instanceof ErreurCli && e.details.statut === 404) throw erreur("le dernier build n'est plus sur le serveur : relancer outil apercu, ou publier d'abord (outil publier)", { statut: 404, code: "sans_build" });
+		if (e instanceof ErreurCli && e.details.statut === 404) throw erreur("le dernier build n'est plus sur le serveur : relancer vaevia preview, ou publier d'abord (vaevia publish)", { statut: 404, code: "sans_build" });
 		throw e;
 	}
 	if (typeof p.html !== "string" || p.build !== build)
@@ -246,7 +246,7 @@ const dedans = (a: string, b: string) => { const r = path.relative(a, b); return
 export async function apercu(ctx: Contexte, o: { ancre?: string; dossier?: string } = {}): Promise<ResultatApercu> {
 	const t = await telechargerPage(ctx);
 	const dossier = o.dossier ? path.resolve(ctx.cwd, o.dossier) : path.join(dossierTravail(ctx.env, t.projet), "apercu");
-	if (dedans(t.depot, dossier)) throw usage(`--dossier ${dossier} est dans le dépôt du code : l'aperçu (page et captures) reste hors du dépôt (dossier de travail par défaut)`);
+	if (dedans(t.depot, dossier)) throw usage(`--dir ${dossier} est dans le dépôt du code : l'aperçu (page et captures) reste hors du dépôt (dossier de travail par défaut)`);
 	fs.mkdirSync(dossier, { recursive: true });
 	const base = `apercu-${t.build}${o.ancre ? "-" + o.ancre : ""}`;
 	const html = path.join(dossier, `apercu-${t.build}.html`);
@@ -287,19 +287,19 @@ export async function apercu(ctx: Contexte, o: { ancre?: string; dossier?: strin
 
 export const COMMANDES_APERCU: Commande[] = [
 	{
-		nom: "apercu", usage: "outil apercu [--ancre ID] [--dossier D] [--json]",
+		nom: "apercu", usage: "vaevia preview [--anchor ID] [--dir D] [--json]",
 		resume: "aperçu du Wiki : télécharge le dernier build dans le dossier de travail et en prend trois captures PNG (bureau 1280 px, sombre, 390 px) avec Edge ou Chrome sans fenêtre ; chemins affichés",
-		detail: "Chaque capture montre le haut du Wiki, ou de l'onglet ou de la fiche donnés par --ancre. À regarder une à une (outil Read de l'agent, ou une visionneuse) : textes lisibles dans les deux thèmes, images visibles, rien qui déborde à 390 px. " +
-			"--ancre : l'onglet ou la fiche à montrer (« objets », « objets--epee », sans #). --dossier : un autre dossier hors du dépôt (défaut : <travail>/apercu). " +
+		detail: "Chaque capture montre le haut du Wiki, ou de l'onglet ou de la fiche donnés par --anchor. À regarder une à une (outil Read de l'agent, ou une visionneuse) : textes lisibles dans les deux thèmes, images visibles, rien qui déborde à 390 px. " +
+			"--anchor : l'onglet ou la fiche à montrer (« objets », « objets--epee », sans #). --dir : un autre dossier hors du dépôt (défaut : <travail>/apercu). " +
 			"Navigateur : OUTIL_NAVIGATEUR (chemin absolu), sinon Edge puis Chrome aux chemins habituels, sinon le PATH. " +
 			"Contrôles relevés dans le Wiki entier (images toutes chargées d'abord, même hors du premier écran) : défilement horizontal, images cassées ou jamais chargées, texte cassé (undefined, NaN, [object Object]) ; chacun donne un avertissement. " +
 			"Les retours sont indisponibles dans l'aperçu (Wiki ouvert hors du serveur) : c'est attendu. Sans navigateur : sortie 0, un avertissement et le chemin du HTML. " +
 			"Le jeton ne part que dans l'en-tête de la requête ; le navigateur ne voit que le fichier local, sous la CSP du serveur reprise en <meta> (ni script non haché, ni réseau, ni autre fichier du poste) ; toute requête hors du fichier est refusée, et une capture prise après une redirection est retirée (avertissement). Avec --json : { build, page, html, dossier, navigateur, captures: [{ nom, chemin, largeur, theme }], controles, avertissements }.",
-		exemple: "outil apercu --json\n  outil apercu --ancre objets",
+		exemple: "vaevia preview --json\n  vaevia preview --anchor objets",
 		options: { ancre: "valeur", dossier: "valeur" }, positionnels: [0, 0],
 		faire: async (ctx, _pos, opt) => {
 			const ancre = opt.ancre === undefined ? undefined : String(opt.ancre).replace(/^#/, "");
-			if (ancre !== undefined && (!ANCRE.test(ancre) || ancre.length > 200)) throw usage(`--ancre : id d'onglet ou ancre de fiche (a-z, 0-9, tirets ; ex. objets, objets--epee), reçu « ${coupe(ancre, 60)} »`);
+			if (ancre !== undefined && (!ANCRE.test(ancre) || ancre.length > 200)) throw usage(`--anchor : id d'onglet ou ancre de fiche (a-z, 0-9, tirets ; ex. objets, objets--epee), reçu « ${coupe(ancre, 60)} »`);
 			const r = await apercu(ctx, { ancre, dossier: opt.dossier === undefined ? undefined : String(opt.dossier) });
 			for (const a of r.avertissements) ctx.stderr("attention : " + a);
 			const total = (k: "images" | "imagesCassees" | "texteCasse") => Math.max(0, ...r.controles.map(c => c[k]));

@@ -1,5 +1,5 @@
 // « Traiter les retours » depuis l'interface (étape 3.5, docs/etape3-5-prise-en-main.md § 5.2) : un membre crée une
-// demande, un agent en veille sur le poste du code (outil veille) la prend, lance l'agent configuré, envoie des
+// demande, un agent en veille sur le poste du code (vaevia watch) la prend, lance l'agent configuré, envoie des
 // battements, puis la termine. Tables « demandes » et « veilles » de outil.sqlite, hors de Git (états d'exploitation) ;
 // ce que le traitement produit (réponses, builds) passe par les routes habituelles, donc par Git.
 //   GET  /api/p/<p>/demandes                         membre (session ou Bearer)   → { veilleurs, active, recentes }
@@ -152,7 +152,7 @@ export async function routeDemandes(ctx: Contexte, req: IncomingMessage, res: Se
 	if (r0 !== "demandes" && r0 !== "veille") return false;
 	const db = ctx.base.db;
 	const session = () => { if (a.agent) throw refuse("réservé aux sessions de la méta-interface"); };
-	const agent = () => { if (!a.agent || a.role !== "agent") throw refuse("réservé à un jeton d'agent (rôle agent) : outil veille"); };
+	const agent = () => { if (!a.agent || a.role !== "agent") throw refuse("réservé à un jeton d'agent (rôle agent) : vaevia watch"); };
 	const corpsObjet = async (cles: string[]): Promise<Record<string, unknown>> => {
 		const c = await lireJson(req, MAX_CORPS_DEMANDE);
 		if (c === undefined) return {};

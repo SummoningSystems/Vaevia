@@ -1,6 +1,6 @@
 # Architecture
 
-> Vaevia, système de retours. La CLI s'appelle `outil`.
+> Vaevia, système de retours. La CLI s'appelle `vaevia`.
 
 ## 1. But
 
@@ -31,7 +31,7 @@ Chaque page et chaque élément dit **d'où il vient** (`origine` : `equipe`, `d
  │ agent (Claude, autre…)       │  HTTP/CLI  │ API  ── dépôt Git de design (seul écrivain)│
  │  ├ exporteur → data.json     ├───────────►│  │     design/ decisions/ notes/           │
  │  ├ captures → ecrans/        │            │  │     retours/ tickets/ site.json         │
- │  └ `outil` (CLI)             │◄───────────┤  ├ SQLite : comptes, jetons, index (cache)  │
+ │  └ `vaevia` (CLI)             │◄───────────┤  ├ SQLite : comptes, jetons, index (cache)  │
  └──────────────────────────────┘            │  ├ stockage des builds (data.json, images)│
                                              │  └ événements en direct (SSE)             │
    navigateur (équipe)                       │                                           │
@@ -46,12 +46,12 @@ Chaque page et chaque élément dit **d'où il vient** (`origine` : `equipe`, `d
 |---|---|
 | Page → base : `window.claude.use("db")`, `collection("retours")`, `add`, `update`, `delete`, `onSnapshot` | **Module retours** avec une interface de stockage. Adaptateurs : `artifact` (l'existant), `http` (le serveur), `memoire` (tests). Même contrat, mêmes champs, même cycle de statuts. |
 | Page → identité : `use("user")`, `id()`, `can("data.write")` | Le même contrat, servi par le serveur à partir de la session. |
-| Agent → base : ArtifactData `query`, `batch` (`if_version`), Artifact `publish` | **API HTTP + CLI `outil`**. Tout agent capable de lancer une commande shell s'en sert. |
+| Agent → base : ArtifactData `query`, `batch` (`if_version`), Artifact `publish` | **API HTTP + CLI `vaevia`**. Tout agent capable de lancer une commande shell s'en sert. |
 | Méthode : le skill Claude | **Un document de méthode** en Markdown pur, livré avec l'outil. Un skill ou une config d'agent n'en est qu'un raccourci. |
 
 ### 3.2 Où tourne l'agent
 
-Sur le **poste où se trouve le code**. L'exporteur appelle les vraies fonctions du projet (pour un jeu Godot : le moteur sans fenêtre ; pour une application : ses propres modules, une simulation logicielle), et une passe de captures peut piloter l'interface réelle : un serveur ne peut pas le faire à sa place. L'agent pousse ses sorties au serveur (`outil export envoyer`, `outil notes envoyer`). Des agents lancés par le serveur (tri planifié, travail sur les seules pages) viendront plus tard (feuille de route, étape 4).
+Sur le **poste où se trouve le code**. L'exporteur appelle les vraies fonctions du projet (pour un jeu Godot : le moteur sans fenêtre ; pour une application : ses propres modules, une simulation logicielle), et une passe de captures peut piloter l'interface réelle : un serveur ne peut pas le faire à sa place. L'agent pousse ses sorties au serveur (`vaevia export send`, `vaevia notes send`). Des agents lancés par le serveur (tri planifié, travail sur les seules pages) viendront plus tard (feuille de route, étape 4).
 
 ## 4. Le dépôt de design (un par projet, séparé du code)
 

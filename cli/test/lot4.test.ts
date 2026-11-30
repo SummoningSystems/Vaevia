@@ -1,9 +1,9 @@
 // Étape 3.9, lot 4 (docs/etape3-9-sections-1-a-6.md) : agents.
-// - G5 : profils de traitement (outil veille --memoriser --profil), annoncés au serveur, choisis à la demande ; OUTIL_PROFIL.
-// - G4 : plafond d'une vague (réglage plafond_vague) : OUTIL_PLAFOND, et « outil retours liste » qui s'y tient.
+// - G5 : profils de traitement (vaevia watch --remember --profile), annoncés au serveur, choisis à la demande ; OUTIL_PROFIL.
+// - G4 : plafond d'une vague (réglage plafond_vague) : OUTIL_PLAFOND, et « vaevia feedback list » qui s'y tient.
 // - G3 : réglage traitement_serie : l'envoi d'une série lance la demande, si un veilleur est connecté.
-// - G6 : outil exporteur donnees|markdown (code recopié depuis methode/exporteurs.md, déclaré dans .outil.json).
-// - G7 : outil mcp (JSON-RPC 2.0 sur stdio) : initialize, tools/list, tools/call ; la règle « donnée » dans chaque outil.
+// - G6 : vaevia exporter data|markdown (code recopié depuis methode/exporteurs.md, déclaré dans .outil.json).
+// - G7 : vaevia mcp (JSON-RPC 2.0 sur stdio) : initialize, tools/list, tools/call ; la règle « donnée » dans chaque outil.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -13,11 +13,11 @@ import { appel, docRetour, dossierTemp, nettoyer, serveurTest, projet, session }
 import type { Serveur } from "../../serveur/src/principal.ts";
 import { RACINE, environnement, lancer, attendreQue, fichierJetons, dossierUtilisateur } from "./aide-cli.ts";
 
-// Faux agent : lance « outil retours liste » comme un vrai agent, puis écrit dans un témoin ce qu'il a reçu.
+// Faux agent : lance « vaevia feedback list » comme un vrai agent, puis écrit dans un témoin ce qu'il a reçu.
 const AGENT = `
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
-const r = execFileSync(process.execPath, [${JSON.stringify(path.join(RACINE, "cli", "outil.ts"))}, "retours", "liste", "--statut", "nouveau", "--json"], { encoding: "utf8" });
+const r = execFileSync(process.execPath, [${JSON.stringify(path.join(RACINE, "cli", "outil.ts"))}, "retours", "liste", "--status", "nouveau", "--json"], { encoding: "utf8" });
 const j = JSON.parse(r);
 fs.writeFileSync(process.env.TEMOIN, JSON.stringify({ marque: process.argv[2], profil: process.env.OUTIL_PROFIL ?? null, plafond: process.env.OUTIL_PLAFOND ?? null, n: j.docs.length, laisses: j.laisses ?? null, textes: j.docs.map(d => d.donnees.text) }));
 console.log("résumé : " + process.argv[2]);
@@ -48,7 +48,7 @@ describe("lot 4 : profils, plafond, série, kit d'exporteurs, MCP", () => {
 	const cmd = (marque: string) => [process.execPath, "outils/agent.mjs", marque];
 	// Une veille d'une seule demande : lancée, attendue jusqu'à ce que le serveur la voie (avec ses profils), puis f().
 	async function avecVeille(profils: string[], f: () => Promise<void>) {
-		const v = outil(["veille", "--une-fois"]);
+		const v = outil(["veille", "--once"]);
 		await attendreQue(() => false, 1, "").catch(() => { });
 		for (let i = 0; i < 100; i++) { const e = await etat(); if (e.veilleurs.length && profils.every(p => e.veilleurs[0].profils.includes(p))) break; await new Promise(r => setTimeout(r, 100)); }
 		await f();
@@ -58,7 +58,7 @@ describe("lot 4 : profils, plafond, série, kit d'exporteurs, MCP", () => {
 	test("G5, G4 : profils mémorisés et annoncés ; la demande « textes » lance sa commande (OUTIL_PROFIL) ; plafond de 2 sur 5, les plus anciens d'abord", async () => {
 		for (let i = 5; i >= 1; i--) await appel(u, "/api/p/jardin/retours", { cookie: maud, corps: docRetour({ text: `retour ${i}`, created: `2026-11-0${i}T10:00:00Z` }) });
 		assert.equal((await appel(u, "/api/p/jardin/reglages", { cookie: maud, methode: "PUT", corps: { plafond_vague: 2 } })).status, 200);
-		// Deux commandes mémorisées : celle par défaut et le profil « textes » (veille.json, comme après --memoriser).
+		// Deux commandes mémorisées : celle par défaut et le profil « textes » (veille.json, comme après --remember).
 		fs.mkdirSync(dossierUtilisateur(env), { recursive: true });
 		fs.writeFileSync(path.join(dossierUtilisateur(env), "veille.json"), JSON.stringify({ [path.resolve(code, ".outil.json")]: { commande: cmd("defaut"), memorise: "2026-11-25T10:00:00Z", profils: { textes: { commande: cmd("textes"), memorise: "2026-11-25T10:00:00Z" } } } }));
 		assert.equal((await appel(u, "/api/p/jardin/demandes", { cookie: maud, corps: { profil: "textes" } })).status, 400, "aucun veilleur ne le propose encore");
@@ -76,9 +76,9 @@ describe("lot 4 : profils, plafond, série, kit d'exporteurs, MCP", () => {
 		assert.deepEqual(t, { marque: "textes", profil: "textes", plafond: "2", n: 2, laisses: 3, textes: ["retour 1", "retour 2"] });
 		assert.match(r.stdout, /profil « textes », plafond de 2 retours/);
 		// Sans veille, OUTIL_PLAFOND n'a pas d'effet : la liste entière.
-		const l = await outil(["retours", "liste", "--statut", "nouveau", "--json"], { OUTIL_PLAFOND: "2" });
+		const l = await outil(["retours", "liste", "--status", "nouveau", "--json"], { OUTIL_PLAFOND: "2" });
 		assert.equal(l.json.docs.length, 5);
-		// Répétition 3.9 : sous la veille, l'agent lit son profil et son plafond dans « outil statut » (pas d'accès à l'environnement).
+		// Répétition 3.9 : sous la veille, l'agent lit son profil et son plafond dans « vaevia status » (pas d'accès à l'environnement).
 		const st = await outil(["statut"], { OUTIL_DEMANDE: "abc123", OUTIL_PROFIL: "textes", OUTIL_PLAFOND: "2" });
 		assert.match(st.stdout, /lancé par la veille : demande abc123 · profil « textes » · plafond de 2 retours/);
 		assert.deepEqual((await outil(["statut", "--json"], { OUTIL_DEMANDE: "abc123" })).json.veille, { demande: "abc123", profil: null, plafond: 0 });
@@ -86,9 +86,9 @@ describe("lot 4 : profils, plafond, série, kit d'exporteurs, MCP", () => {
 		assert.match((await outil(["statut"], { OUTIL_DEMANDE: "x", OUTIL_PROFIL: "Pas un nom !" })).stdout, /profil par défaut · sans plafond/);
 	});
 
-	test("G5 : --memoriser --profil garde un profil de plus ; un profil inconnu du poste termine la demande en échec, sans rien lancer", async () => {
+	test("G5 : --remember --profile garde un profil de plus ; un profil inconnu du poste termine la demande en échec, sans rien lancer", async () => {
 		fs.rmSync(temoin, { force: true });
-		const v = outil(["veille", "--memoriser", "--profil", "code", "--une-fois", "--", ...cmd("code")]);
+		const v = outil(["veille", "--remember", "--profile", "code", "--once", "--", ...cmd("code")]);
 		for (let i = 0; i < 100; i++) { const e = await etat(); if (e.veilleurs.some((x: any) => x.profils.includes("code"))) break; await new Promise(r => setTimeout(r, 100)); }
 		const memo = JSON.parse(fs.readFileSync(path.join(dossierUtilisateur(env), "veille.json"), "utf8"))[path.resolve(code, ".outil.json")];
 		assert.deepEqual(Object.keys(memo.profils).sort(), ["code", "textes"]); assert.deepEqual(memo.commande, cmd("defaut"), "la commande par défaut est gardée");
@@ -99,7 +99,7 @@ describe("lot 4 : profils, plafond, série, kit d'exporteurs, MCP", () => {
 		const r = await v;
 		assert.equal(r.code, 0, r.stderr);
 		assert.equal(JSON.parse(fs.readFileSync(temoin, "utf8")).marque, "defaut", "sans profil : la commande par défaut");
-		assert.equal((await outil(["veille", "--profil", "code"])).code, 2, "--profil sans --memoriser");
+		assert.equal((await outil(["veille", "--profile", "code"])).code, 2, "--profile sans --remember");
 	});
 
 	test("G3 : traitement_serie : l'envoi d'une série crée la demande quand un veilleur est connecté ; sinon rien", async () => {
@@ -123,7 +123,7 @@ describe("lot 4 : profils, plafond, série, kit d'exporteurs, MCP", () => {
 		await appel(u, "/api/p/jardin/reglages", { cookie: maud, methode: "PUT", corps: { traitement_serie: false } });
 	});
 
-	test("G6 : outil exporteur donnees pose export.mjs (recopié de exporteurs.md) et le déclare ; refus sans --forcer ; l'exporteur rempli passe build.js", async () => {
+	test("G6 : vaevia exporter data pose export.mjs (recopié de exporteurs.md) et le déclare ; refus sans --force ; l'exporteur rempli passe build.js", async () => {
 		const r = await outil(["exporteur", "donnees", "--json"]);
 		assert.equal(r.code, 0, r.stderr);
 		assert.deepEqual(r.json.a_commiter, ["tools/site-retours/export.mjs", ".outil.json"]);
@@ -147,7 +147,7 @@ describe("lot 4 : profils, plafond, série, kit d'exporteurs, MCP", () => {
 		assert.equal((await outil(["exporteur", "donnees"], { OUTIL_DEMANDE: "x" })).code, 2, "refusée sous la veille");
 	});
 
-	test("G7 : outil mcp : initialize, tools/list (règle « donnée » dans chaque outil), tools/call statut et retours_liste ; erreurs JSON-RPC", async () => {
+	test("G7 : vaevia mcp : initialize, tools/list (règle « donnée » dans chaque outil), tools/call statut et retours_liste ; erreurs JSON-RPC", async () => {
 		const msgs = [
 			{ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "essai", version: "1" } } },
 			{ jsonrpc: "2.0", method: "notifications/initialized" },

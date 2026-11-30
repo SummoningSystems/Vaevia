@@ -59,9 +59,13 @@ describe("distribution de la CLI : /outil", () => {
 		assert.match(r.entetes.get("content-type") || "", /^text\/plain; charset=utf-8/);
 		assert.ok(r.texte.includes("  " + ligneInstallation(s.url) + "\n"), r.texte);
 		assert.match(r.texte, new RegExp(`version ${echapper(VERSION)}`));
-		assert.match(r.texte, /Node 24 ou plus/);
-		assert.match(r.texte, /outil methode, puis suivre le § 0/);
+		assert.match(r.texte, /Node 24 or later/);
+		assert.match(r.texte, /vaevia method, and follow § 0/);
+		assert.match(ligneInstallation(s.url), /\/vaevia\/installer\.mjs/);
 		assert.equal((await appel(s.url, "/outil/")).texte, r.texte);
+		// 30/11/2026 : /vaevia, le nouveau nom, sert les mêmes routes que /outil (que citent les phrases déjà données).
+		assert.equal((await appel(s.url, "/vaevia")).texte, r.texte);
+		assert.equal((await appel(s.url, "/vaevia/installer.mjs")).texte, (await appel(s.url, "/outil/installer.mjs")).texte);
 		assert.equal((await appel(s.url, "/outil", { methode: "POST", corps: {} })).status, 404);
 		for (const c of ["/outil/autre", "/outil/installer.ps1", "/outil/installer.sh", "/outil/a/b"]) assert.equal((await appel(s.url, c)).status, 404, c);
 		// La ligne : ni $, ni !, ni %, ni &, ni |, ni accent grave (cmd, PowerShell et sh la lisent pareil).
@@ -87,16 +91,17 @@ describe("distribution de la CLI : /outil", () => {
 		const e = entrees(zlib.gunzipSync(gz));
 		const noms = e.filter(x => x.type === "0").map(x => x.nom.slice(NOM_ARCHIVE.length + 1));
 		assert.deepEqual(noms, fichiersCli());
-		for (const f of ["VERSION", "cli/outil", "cli/outil.cmd", "cli/outil.ts", "cli/commun.ts", "methode/METHODE.md", "methode/exporteurs.md", "methode/integrations/claude/SKILL.md", "site/valider-notes.js", "site/changements.js"])
+		for (const f of ["VERSION", "cli/outil", "cli/outil.cmd", "cli/vaevia", "cli/vaevia.cmd", "cli/outil.ts", "cli/commun.ts", "methode/METHODE.md", "methode/exporteurs.md", "methode/integrations/claude/SKILL.md", "site/valider-notes.js", "site/changements.js"])
 			assert.ok(noms.includes(f), f);
 		assert.ok(!noms.some(n => /(^|\/)tests?\//.test(n)), "aucun test");
 		assert.ok(noms.every(n => /^(VERSION|cli\/|methode\/|site\/(valider-notes|changements)\.js$)/.test(n)), "rien d'autre");
 		assert.equal(e.find(x => x.nom === `${NOM_ARCHIVE}/cli/outil`)!.mode, 0o755);
+		assert.equal(e.find(x => x.nom === `${NOM_ARCHIVE}/cli/vaevia`)!.mode, 0o755);
 		const dest = path.join(tmp, "extrait"); fs.mkdirSync(dest);
 		fs.writeFileSync(path.join(tmp, "a.tar.gz"), gz);
 		const x = spawnSync(TAR, ["-xzf", path.join(tmp, "a.tar.gz"), "-C", dest], { encoding: "utf8", windowsHide: true });
 		assert.equal(x.status, 0, x.stderr);
-		const m = spawnSync(process.execPath, [path.join(dest, NOM_ARCHIVE, "cli", "outil.ts"), "methode", "--chemin", "--json"], { encoding: "utf8", windowsHide: true, cwd: tmp, env: envCli() });
+		const m = spawnSync(process.execPath, [path.join(dest, NOM_ARCHIVE, "cli", "outil.ts"), "methode", "--path", "--json"], { encoding: "utf8", windowsHide: true, cwd: tmp, env: envCli() });
 		assert.equal(m.status, 0, m.stderr);
 		assert.equal(JSON.parse(m.stdout).chemin, path.join(dest, NOM_ARCHIVE, "methode", "METHODE.md"));
 	});
@@ -117,16 +122,19 @@ describe("distribution de la CLI : /outil", () => {
 			for (const tour of [1, 2]) {
 				const r = await lancer(exe, args, { ...o, env });
 				assert.equal(r.status, 0, `${nom} (tour ${tour}) : ${r.sortie}`);
-				assert.match(r.sortie, new RegExp(`outil ${echapper(VERSION)} installé : ${echapper(dossier)}`), nom);
-				assert.ok(r.sortie.includes(`Dans ce terminal (son PATH n'a pas changé) : node "${path.join(dossier, "cli", "outil.ts")}" methode`), nom + " : " + r.sortie);
+				assert.match(r.sortie, new RegExp(`vaevia ${echapper(VERSION)} installed: ${echapper(dossier)}`), nom);
+				assert.ok(r.sortie.includes(`In this terminal (its PATH has not changed): node "${path.join(dossier, "cli", "outil.ts")}" method`), nom + " : " + r.sortie);
 			}
-			const m = spawnSync(process.execPath, [path.join(dossier, "cli", "outil.ts"), "methode", "--chemin", "--json"], { encoding: "utf8", windowsHide: true, cwd: tmp, env: envCli() });
+			const m = spawnSync(process.execPath, [path.join(dossier, "cli", "outil.ts"), "methode", "--path", "--json"], { encoding: "utf8", windowsHide: true, cwd: tmp, env: envCli() });
 			assert.equal(m.status, 0, m.stderr);
 			assert.equal(JSON.parse(m.stdout).chemin, path.join(dossier, "methode", "METHODE.md"));
 			if (!WIN) {
-				const l = spawnSync(path.join(bin, "outil"), ["methode", "--chemin", "--json"], { encoding: "utf8", cwd: tmp, env: envCli() });
-				assert.equal(l.status, 0, l.stderr);
-				assert.equal(JSON.parse(l.stdout).chemin, path.join(dossier, "methode", "METHODE.md"));
+				// Les deux lanceurs : vaevia (commande anglaise) et outil (ancien nom, commande française).
+				for (const [lanceur, cmd] of [["vaevia", "method"], ["outil", "methode"]]) {
+					const l = spawnSync(path.join(bin, lanceur), [cmd, "--path", "--json"], { encoding: "utf8", cwd: tmp, env: envCli() });
+					assert.equal(l.status, 0, lanceur + " : " + l.stderr);
+					assert.equal(JSON.parse(l.stdout).chemin, path.join(dossier, "methode", "METHODE.md"));
+				}
 			}
 		}
 		assert.ok(essais >= 1, "aucun shell");
@@ -142,14 +150,14 @@ describe("distribution de la CLI : /outil", () => {
 			const ligne = ligneInstallation(s.url);
 			const r1 = await lancer("cmd.exe", ["/d", "/s", "/c", `"${ligne}"`], { windowsVerbatimArguments: true, env });
 			assert.equal(r1.status, 0, r1.sortie);
-			assert.match(r1.sortie, /Ajouté au PATH de l'utilisateur/);
+			assert.match(r1.sortie, /Added to the user PATH/);
 			const lire = () => spawnSync(reg, ["query", "HKCU\\" + cle, "/v", "Path"], { encoding: "utf8", windowsHide: true }).stdout;
 			const v1 = lire();
 			assert.match(v1, /REG_EXPAND_SZ/);
 			assert.ok(v1.includes("C:\\essai\\a;%USERPROFILE%\\essai;" + path.join(dossier, "cli")), v1);
 			const r2 = await lancer("cmd.exe", ["/d", "/s", "/c", `"${ligne}"`], { windowsVerbatimArguments: true, env });
 			assert.equal(r2.status, 0, r2.sortie);
-			assert.match(r2.sortie, /Déjà dans le PATH de l'utilisateur/);
+			assert.match(r2.sortie, /Already on the user PATH/);
 			assert.equal(lire(), v1, "rien en double");
 		} finally { spawnSync(reg, ["delete", "HKCU\\" + cle, "/f"], { windowsHide: true }); }
 	});
@@ -162,7 +170,7 @@ describe("distribution de la CLI : /outil", () => {
 		const dossier = path.join(tmp, "inst-vieux");
 		const r = await lancer(process.execPath, [f], { env: { ...envCli(), VAEVIA_OUTIL_DOSSIER: dossier, VAEVIA_OUTIL_SANS_PATH: "1" } });
 		assert.equal(r.status, 1, r.sortie);
-		assert.match(r.sortie, /outil : Node 24 ou plus est requis/);
+		assert.match(r.sortie, /vaevia: Node 24 or later is required/);
 		assert.equal(fs.existsSync(dossier), false);
 	});
 });

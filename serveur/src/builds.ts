@@ -23,9 +23,9 @@ export function dernierBuild(racineProjets: string, projet: string): number {
 	return n;
 }
 
-// Dernier build (numéro, date de construction, poids de la page), ou null : pour « outil statut » (étape 2).
+// Dernier build (numéro, date de construction, poids de la page), ou null : pour « vaevia status » (étape 2).
 // Étape 3.7 (G2) : empreinte, celle des données reçues pour ce build sans la date d'export (site/changements.js,
-// empreinteDonnees) : « outil publier --si-change » ne republie pas des données identiques ; une CI qui tourne à chaque
+// empreinteDonnees) : « vaevia publish --if-changed » ne republie pas des données identiques ; une CI qui tourne à chaque
 // fusion ne crée pas un build par commit sans changement.
 const cacheEmpreintes = new Map<string, string>();
 export function infoDernierBuild(racineProjets: string, projet: string, site = ""): { build: number; date: string; octets: number; empreinte: string } | null {

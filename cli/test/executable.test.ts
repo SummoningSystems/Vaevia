@@ -1,8 +1,8 @@
-// Étape 3.10 (décision 3 de l'étape 3.6) : outil executable, chemins des logiciels à lancer, propres au poste.
+// Étape 3.10 (décision 3 de l'étape 3.6) : vaevia executable, chemins des logiciels à lancer, propres au poste.
 // - enregistrer, lire, lister, oublier ; fichier utilisateur, jamais le dépôt ; chemin inexistant refusé ;
 // - nom inconnu : code 1 et la marche à suivre (demander à l'humain, ou la dire sous la veille) ;
 // - sous la veille : lire permis, enregistrer et oublier refusés (usage, 2) ;
-// - outil publier lance le chemin enregistré quand publier.exporteur commence par ce nom ; outil statut le montre.
+// - vaevia publish lance le chemin enregistré quand publier.exporteur commence par ce nom ; vaevia status le montre.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -21,7 +21,7 @@ fs.writeFileSync(out, JSON.stringify({ title: "Jardin", generated: "2026-11-26T1
 console.log("export OK");
 `;
 
-describe("outil executable : logiciels à lancer, propres au poste", () => {
+describe("vaevia executable : logiciels à lancer, propres au poste", () => {
 	let s: Serveur, tmp: string, u: string, env: Record<string, string>, code: string, fichier: string;
 	before(async () => {
 		tmp = dossierTemp("cli-executable");
@@ -48,12 +48,12 @@ describe("outil executable : logiciels à lancer, propres au poste", () => {
 		assert.equal(r.code, 1);
 		assert.equal(r.json.erreur.code, "executable_inconnu");
 		assert.match(r.json.erreur.message, /demander à l'humain le chemin de moteur-local/);
-		assert.match(r.json.erreur.message, /outil executable moteur-local <chemin>/);
+		assert.match(r.json.erreur.message, /vaevia executable moteur-local <chemin>/);
 		assert.match(r.json.erreur.message, /Sous la veille, ne pas demander/);
 		const p = await outil(["publier"]);
 		assert.equal(p.code, 1);
-		assert.match(p.stderr, /ni enregistré par « outil executable »/);
-		assert.match(p.stderr, /outil executable moteur-local <chemin>/);
+		assert.match(p.stderr, /ni enregistré par « vaevia executable »/);
+		assert.match(p.stderr, /vaevia executable moteur-local <chemin>/);
 		const l = await outil(["executable"]);
 		assert.equal(l.code, 0);
 		assert.match(l.stdout, /aucun logiciel enregistré pour jardin/);
@@ -66,7 +66,7 @@ describe("outil executable : logiciels à lancer, propres au poste", () => {
 		assert.equal(r.code, 1);
 		assert.equal(r.json.erreur.code, "executable_introuvable");
 		assert.equal(fs.existsSync(fichier), false);
-		assert.equal((await outil(["executable", "--oublier"])).code, 2);
+		assert.equal((await outil(["executable", "--forget"])).code, 2);
 	});
 
 	test("enregistrer : fichier utilisateur (jamais le dépôt) ; lire rend le chemin seul ; statut le montre ; publier le lance", async () => {
@@ -102,7 +102,7 @@ describe("outil executable : logiciels à lancer, propres au poste", () => {
 		assert.equal(e.code, 2);
 		assert.match(e.stderr, /choix de l'humain/);
 		assert.match(e.stderr, /« À valider »/);
-		assert.equal((await outil(["executable", "moteur-local", "--oublier"], veille)).code, 2);
+		assert.equal((await outil(["executable", "moteur-local", "--forget"], veille)).code, 2);
 		assert.equal(fs.readFileSync(fichier, "utf8"), avant);
 	});
 
@@ -115,7 +115,7 @@ describe("outil executable : logiciels à lancer, propres au poste", () => {
 		assert.equal(r.code, 0);
 		assert.match(r.stderr, /n'existe plus/);
 		assert.notEqual(r.stdout.trim(), copie);
-		const o = await outil(["executable", "node", "--oublier"]);
+		const o = await outil(["executable", "node", "--forget"]);
 		assert.equal(o.code, 0);
 		assert.match(o.stdout, /node : oublié/);
 		assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(fichier, "utf8"))[u].jardin), ["moteur-local"]);
@@ -132,23 +132,23 @@ describe("méthode : logiciel à lancer (décision 3 de l'étape 3.6)", () => {
 		assert.match(quatre, /Ce n'est pas propre aux jeux/);
 		assert.match(quatre, /\*\*Mettre en place toi-même l'outil de capture\*\*[^\n]*captures-fenetre\.ps1/);
 		assert.match(quatre, /Tu n'installes ni ne télécharges aucun logiciel sans l'accord de l'humain/);
-		assert.match(quatre, /\*\*une question fermée\*\*[^\n]*outil executable godot <chemin>/);
+		assert.match(quatre, /\*\*une question fermée\*\*[^\n]*vaevia executable godot <chemin>/);
 		assert.match(quatre, /\*\*Sous la veille\*\*[^\n]*aucune question[^\n]*« À valider »/);
 		assert.doesNotMatch(methode, /Sans moyen de capturer \(moteur introuvable, pas d'affichage\) : les fiches sans image/);
 		const zero = methode.slice(methode.indexOf("## 0. Mise en place"), methode.indexOf("## 1. Principes"));
 		assert.match(zero, /Seule question permise : le chemin d'un logiciel à lancer/);
 		const veille = methode.slice(methode.indexOf("### 6.8 Lancé par la veille"), methode.indexOf("## 7. "));
 		assert.match(veille, /\*\*Logiciel introuvable\*\*[^\n]*enregistrer est refusé/);
-		assert.match(methode, /\| `outil executable \[<nom> \[<chemin>\]\]` \|/);
+		assert.match(methode, /\| `vaevia executable \[<nom> \[<chemin>\]\]` \|/);
 		assert.doesNotMatch(exporteurs, /Sans moyen de capturer \(moteur absent du `PATH`/);
-		assert.match(exporteurs, /\*\*Le logiciel à lancer\*\*[^\n]*outil executable <nom>/);
+		assert.match(exporteurs, /\*\*Le logiciel à lancer\*\*[^\n]*vaevia executable <nom>/);
 	});
 	test("exporteurs.md : la recette « Logiciel de bureau Windows » est un script PowerShell qui se lit sans erreur", { skip: process.platform !== "win32" }, () => {
 		const i = exporteurs.indexOf("`tools/site-retours/captures-fenetre.ps1`\n```powershell\n");
 		assert.ok(i > 0, "bloc captures-fenetre.ps1");
 		const debut = exporteurs.indexOf("\n", exporteurs.indexOf("```powershell", i)) + 1;
 		const code = exporteurs.slice(debut, exporteurs.indexOf("\n```", debut));
-		assert.match(code, /PrintWindow/); assert.match(code, /outil executable <nom>/);
+		assert.match(code, /PrintWindow/); assert.match(code, /vaevia executable <nom>/);
 		const tmp = dossierTemp("cli-fenetre");
 		try {
 			const f = path.join(tmp, "captures-fenetre.ps1");

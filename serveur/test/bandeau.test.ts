@@ -120,7 +120,7 @@ describe("bandeau du Wiki : un seul hôte", () => {
 	});
 
 	test("Wiki pas encore publié : bloc « Brancher un dépôt de code » et phrase mot pour mot pour un mainteneur ou un admin ; ni pour un contributeur, ni pour un jeton", async () => {
-		const phrase = `Branche ce dépôt sur le serveur de retours ${u} (projet verger) avec la CLI outil : lance outil methode et suis le § 0 (si outil manque : ${u}/outil).`;
+		const phrase = `Connect this repo to the feedback server ${u} (project verger) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: ${u}/vaevia).`;
 		const maudV = await session(u, "verger", "maud", "mainteneur", "Maud");
 		for (const c of [maudV, adm]) {
 			const p = await appel(u, "/p/verger/", { cookie: c });
@@ -135,11 +135,11 @@ describe("bandeau du Wiki : un seul hôte", () => {
 		const a = await appel(u, "/p/verger/", { bearer: jv });
 		assert.equal(a.status, 404); assert.ok(!a.texte.includes("Brancher un dépôt"), "jeton : pas de bloc");
 		// Même phrase que la méta-interface (branchement.js) et que la méthode (gabarit <URL>, <P>).
-		assert.equal(phraseBranchement("<URL>", "<P>"), "Branche ce dépôt sur le serveur de retours <URL> (projet <P>) avec la CLI outil : lance outil methode et suis le § 0 (si outil manque : <URL>/outil).");
+		assert.equal(phraseBranchement("<URL>", "<P>"), "Connect this repo to the feedback server <URL> (project <P>) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: <URL>/vaevia).");
 		assert.ok(fs.readFileSync(path.join(RACINE_OUTIL, "serveur", "ui", "js", "branchement.js"), "utf8").includes("`" + phraseBranchement("${url}", "${projet}") + "`"), "branchement.js");
 	});
 
-	test("GET /api/p/<p>/builds/<n>/page (outil apercu) : JSON (jamais text/html), page servie à l'appelant avec son bandeau, CSP calculée sur ce texte ; n invalide ou absent : 404", async () => {
+	test("GET /api/p/<p>/builds/<n>/page (vaevia preview) : JSON (jamais text/html), page servie à l'appelant avec son bandeau, CSP calculée sur ce texte ; n invalide ou absent : 404", async () => {
 		const n = (await appel(u, "/api/p/jardin/builds", { bearer: agentM })).corps.dernier.build;
 		const r = await appel(u, `/api/p/jardin/builds/${n}/page`, { bearer: agentM });
 		assert.equal(r.status, 200, r.texte);
@@ -230,7 +230,7 @@ describe("bandeau du Wiki : deux hôtes (WDD_URL_PAGES)", () => {
 		const maudV = await session(u, "verger", "maud", "mainteneur", "Maud");
 		const m = await appelHote(port, P, "/p/verger/", { cookie: await entrer(maudV, "verger") });
 		assert.equal(m.status, 404);
-		assert.ok(m.texte.includes(`<p id="phrase-branchement"><code>Branche ce dépôt sur le serveur de retours ${u} (projet verger) avec la CLI outil : lance outil methode et suis le § 0 (si outil manque : ${u}/outil).</code></p>`), m.texte);
+		assert.ok(m.texte.includes(`<p id="phrase-branchement"><code>Connect this repo to the feedback server ${u} (project verger) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: ${u}/vaevia).</code></p>`), m.texte);
 		assert.equal((await appelHote(port, H, "/p/jardin/", { cookie: camille })).status, 303);
 	});
 

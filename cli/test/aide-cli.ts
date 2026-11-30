@@ -1,4 +1,4 @@
-// Aides des tests de la CLI de l'étape 3.5 (brancher, importer-artifact --autoriser, publier, methode) : environnement
+// Aides des tests de la CLI de l'étape 3.5 (brancher, importer-artifact --authorize, publier, methode) : environnement
 // entièrement temporaire (APPDATA, LOCALAPPDATA, HOME, USERPROFILE, XDG_*), navigateur remplacé par un fichier
 // (OUTIL_TEST_NAVIGATEUR), CLI lancée en sous-processus (jamais un terminal) ou dans ce processus (terminal simulé).
 // Le vrai dossier utilisateur, l'installation locale réelle et le port 8080 ne sont jamais touchés.

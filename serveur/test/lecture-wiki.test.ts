@@ -46,7 +46,7 @@ describe("lecture du Wiki (étape 3.9, lot 1) : tickets des fiches, numéro de b
 		assert.equal(p.status, 200);
 		assert.ok(p.texte.includes(`<meta name="wdd-build" content="${b.corps.build}">`), "méta du numéro de build");
 		const a = await appel(u, `/api/p/jardin/builds/${b.corps.build}/page`, { cookie: maud });
-		assert.ok(a.corps.html.includes(`<meta name="wdd-build" content="${b.corps.build}">`), "même méta pour outil apercu");
+		assert.ok(a.corps.html.includes(`<meta name="wdd-build" content="${b.corps.build}">`), "même méta pour vaevia preview");
 		d.tabs[0].sections[0].items[0].statut = "fini";
 		const k = await appel(u, "/api/p/jardin/builds", { cookie: maud, brut: JSON.stringify(d), entetes: { "Content-Type": "application/json" } });
 		assert.equal(k.status, 422, k.texte);

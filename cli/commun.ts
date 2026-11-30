@@ -1,4 +1,4 @@
-// CLI « outil » : ce que les commandes partagent (étape 2, étendu à l'étape 3.5). Contexte d'exécution, erreurs et
+// CLI « vaevia » : ce que les commandes partagent (étape 2, étendu à l'étape 3.5). Contexte d'exécution, erreurs et
 // codes de sortie, configuration (.outil.json), fichiers utilisateur (jetons.json, appairages.json), HTTP, affichage,
 // et pour l'étape 3.5 : installation locale (installation.json), dossier de travail, recherche d'un programme dans le
 // PATH (avec PATHEXT sous Windows), arrêt d'un arbre de processus. Aucune dépendance ; jamais de shell.
@@ -50,10 +50,10 @@ export const droits = (m: string, details: Record<string, unknown> = {}) => new 
 
 // --- Contexte d'exécution (injectable pour les tests) ------------------------------------------------------------
 // terminal : un humain voit la sortie au fil de l'eau (stdin et stderr sont des terminaux). Absent : faux. Les
-// commandes en deux temps (brancher, importer-artifact --autoriser) en dépendent ; les tests le passent à la main.
+// commandes en deux temps (brancher, importer-artifact --authorize) en dépendent ; les tests le passent à la main.
 export type Env = Record<string, string | undefined>;
-// question : une réponse en clair à une question O/N (outil installer, dans un terminal) ; absente : lireEntree.
-// arret : signal d'arrêt (Ctrl+C) posé par le point d'entrée ; outil veille arrête alors l'agent et termine la demande.
+// question : une réponse en clair à une question O/N (vaevia install, dans un terminal) ; absente : lireEntree.
+// arret : signal d'arrêt (Ctrl+C) posé par le point d'entrée ; vaevia watch arrête alors l'agent et termine la demande.
 export type Contexte = { env: Env; cwd: string; json: boolean; stdout: (s: string) => void; stderr: (s: string) => void; lireEntree: (invite: string) => Promise<string>; terminal?: boolean;
 	question?: (invite: string) => Promise<string>; arret?: AbortSignal };
 
@@ -110,20 +110,20 @@ export function contientJeton(v: unknown, cle = ""): boolean {
 	if (v && typeof v === "object") return Object.entries(v).some(([k, x]) => contientJeton(x, k));
 	return false;
 }
-// Contenu de .outil.json : serveur et projet s'ils sont des textes ; « publier » tel quel (validé par outil publier) ;
+// Contenu de .outil.json : serveur et projet s'ils sont des textes ; « publier » tel quel (validé par vaevia publish) ;
 // « brut » : l'objet entier, pour compléter le fichier sans perdre de clé.
 export type FichierConfig = { serveur?: string; projet?: string; publier?: unknown; brut: Record<string, unknown> };
 export function lireFichierConfig(chemin: string): FichierConfig {
 	let o: unknown;
 	try { o = JSON.parse(fs.readFileSync(chemin, "utf8").replace(/^\uFEFF/, "")); } catch (e) { throw erreur(`${chemin} : JSON illisible (${(e as Error).message})`); }
 	if (!o || typeof o !== "object" || Array.isArray(o)) throw erreur(`${chemin} : objet { "serveur", "projet" } attendu`);
-	if (contientJeton(o)) throw erreur(`${chemin} contient un jeton : refusé. Ce fichier est commité avec le code ; retire le jeton (et révoque-le), puis utilise « outil connexion » ou OUTIL_JETON.`);
+	if (contientJeton(o)) throw erreur(`${chemin} contient un jeton : refusé. Ce fichier est commité avec le code ; retire le jeton (et révoque-le), puis utilise « vaevia login » ou OUTIL_JETON.`);
 	const c = o as Record<string, unknown>;
 	return { serveur: typeof c.serveur === "string" ? c.serveur : undefined, projet: typeof c.projet === "string" ? c.projet : undefined, publier: c.publier, brut: c };
 }
 export function chargerConfig(ctx: Contexte): Config {
 	const chemin = chercherConfig(ctx.cwd);
-	if (!chemin) throw erreur(`${FICHIER_CONFIG} introuvable (dossier courant et parents) : lancer « outil brancher --serveur <URL> » (ou « outil connexion --serveur <URL> --projet <projet> ») à la racine du dépôt du code`);
+	if (!chemin) throw erreur(`${FICHIER_CONFIG} introuvable (dossier courant et parents) : lancer « vaevia connect --server <URL> » (ou « vaevia login --server <URL> --project <projet> ») à la racine du dépôt du code`);
 	const c = lireFichierConfig(chemin);
 	if (!c.serveur) throw erreur(`${chemin} : « serveur » manquant`);
 	if (!c.projet || !ID_PROJET.test(c.projet)) throw erreur(`${chemin} : « projet » manquant ou invalide ([a-z0-9-]{1,40})`);
@@ -192,15 +192,17 @@ export function enregistrerJeton(fichier: string, serveur: string, projet: strin
 // exemple) ferait échouer l'en-tête HTTP, dont le message d'erreur recopie la valeur : refus avant, sans la citer.
 export const FORME_JETON = /^[\x21-\x7e]{1,500}$/;
 export function jetonPour(ctx: Contexte, cfg: Config): string {
-	const env = (ctx.env.OUTIL_JETON || "").trim();
+	// VAEVIA_TOKEN (30/11/2026), sinon OUTIL_JETON (ancien nom, encore lu).
+	const nomEnv = ctx.env.VAEVIA_TOKEN ? "VAEVIA_TOKEN" : "OUTIL_JETON";
+	const env = (ctx.env.VAEVIA_TOKEN || ctx.env.OUTIL_JETON || "").trim();
 	if (env) {
-		if (!FORME_JETON.test(env)) throw new ErreurCli(CODES.droits, "OUTIL_JETON n'a pas la forme d'un jeton (une seule ligne, sans espace ni caractère de contrôle ; valeur non affichée) : s'arrêter et demander à l'humain de le redéfinir");
+		if (!FORME_JETON.test(env)) throw new ErreurCli(CODES.droits, nomEnv + " n'a pas la forme d'un jeton (une seule ligne, sans espace ni caractère de contrôle ; valeur non affichée) : s'arrêter et demander à l'humain de le redéfinir");
 		return env;
 	}
 	const fichier = fichierJetons(ctx.env);
 	const j = lireJetons(fichier)[cfg.serveur]?.[cfg.projet];
-	if (!j) throw new ErreurCli(CODES.droits, `aucun jeton pour ${cfg.projet} sur ${cfg.serveur} : lancer « outil brancher » (un clic « Autoriser » dans le navigateur), ou « outil connexion » (jeton lu sur l'entrée standard), ou définir OUTIL_JETON`);
-	if (typeof j !== "string" || !FORME_JETON.test(j)) throw new ErreurCli(CODES.droits, `${fichier} : le jeton enregistré pour ${cfg.projet} sur ${cfg.serveur} n'a pas la bonne forme (valeur non affichée) : demander à l'humain de relancer « outil brancher » ou « outil connexion »`);
+	if (!j) throw new ErreurCli(CODES.droits, `aucun jeton pour ${cfg.projet} sur ${cfg.serveur} : lancer « vaevia connect » (un clic « Autoriser » dans le navigateur), ou « vaevia login » (jeton lu sur l'entrée standard), ou définir OUTIL_JETON`);
+	if (typeof j !== "string" || !FORME_JETON.test(j)) throw new ErreurCli(CODES.droits, `${fichier} : le jeton enregistré pour ${cfg.projet} sur ${cfg.serveur} n'a pas la bonne forme (valeur non affichée) : demander à l'humain de relancer « vaevia connect » ou « vaevia login »`);
 	return j;
 }
 // Tout ce qui ressemble à un jeton est masqué dans les messages d'erreur (argument en trop, URL, trace) : un jeton
@@ -370,7 +372,7 @@ export function erreurHttp(r: Reponse): ErreurCli {
 	const sortie = r.status === 409 ? CODES.conflit : r.status === 401 || r.status === 403 ? CODES.droits : CODES.erreur;
 	const details: Record<string, unknown> = { statut: r.status, code: c.code || "inconnu" };
 	for (const k of ["document", "index", "id", "erreurs"]) if (c[k] !== undefined) details[k] = c[k];
-	const explication = r.status === 401 ? " (jeton invalide ou révoqué : « outil brancher » ou « outil connexion » avec un nouveau jeton)" : "";
+	const explication = r.status === 401 ? " (jeton invalide ou révoqué : « vaevia connect » ou « vaevia login » avec un nouveau jeton)" : "";
 	return new ErreurCli(sortie, `${r.status} ${c.code || ""} : ${c.message || "erreur du serveur"}${explication}`.replace(/ {2,}/g, " "), details);
 }
 
@@ -392,7 +394,7 @@ export function lireJsonFichier(fichier: string, quoi: string): { brut: Buffer; 
 	try { texte = new TextDecoder("utf-8", { fatal: true }).decode(brut).replace(/^\uFEFF/, ""); } catch { throw erreur(`${fichier} : UTF-8 attendu`); }
 	try { return { brut: Buffer.from(texte, "utf8"), valeur: JSON.parse(texte) }; } catch (e) { throw erreur(`${fichier} : JSON invalide (${(e as Error).message})`); }
 }
-// Délai en secondes d'une option (--delai) : entier de 1 à max.
+// Délai en secondes d'une option (--timeout) : entier de 1 à max.
 export function secondesOption(v: unknown, nom: string, max: number): number {
 	if (!/^\d{1,6}$/.test(String(v)) || Number(v) < 1 || Number(v) > max) throw usage(`--${nom} : nombre de secondes, de 1 à ${max}`);
 	return Number(v);

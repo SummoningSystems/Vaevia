@@ -13,7 +13,7 @@ Par défaut, le serveur n'écoute que sur la machine qui le fait tourner. `-Rese
 - **Sur Internet :** rien d'autre. Caddy obtient et renouvelle seul les certificats (Let's Encrypt).
 - **Sur un réseau isolé :** une autorité interne (voir plus bas), et des noms résolus par le DNS interne ou par le fichier `hosts` de chaque poste.
 
-Sur Ubuntu, `./installer-ubuntu.sh --mode interne` (réseau local) ou `--mode internet` fait toutes les étapes ci-dessous (et installe Docker) : voir le README, « Installer le serveur d'équipe sur Ubuntu ». Les étapes restent utiles pour une autre machine ou pour comprendre ce qu'il règle.
+Sur Ubuntu, `./installer-ubuntu.sh --mode internal` (réseau local) ou `--mode internet` fait toutes les étapes ci-dessous (et installe Docker) : voir le README, « Installer le serveur d'équipe sur Ubuntu ». Les étapes restent utiles pour une autre machine ou pour comprendre ce qu'il règle.
 
 ## Étapes
 
@@ -40,7 +40,7 @@ Sur Ubuntu, `./installer-ubuntu.sh --mode interne` (réseau local) ou `--mode in
    docker compose exec wdd cat /donnees/lien-admin.txt
    ```
 
-4. **Pour un poste de développeur :** `outil brancher` avec `https://<WDD_DOMAINE>`. La phrase de branchement de l'écran du projet donne déjà la bonne adresse.
+4. **Pour un poste de développeur :** `vaevia connect` avec `https://<WDD_DOMAINE>`. La phrase de branchement de l'écran du projet donne déjà la bonne adresse.
 
 ## Réseau isolé (sans Internet)
 
@@ -53,7 +53,7 @@ docker compose -f docker-compose.yml -f docker-compose.https.yml exec caddy cat 
 Sur chaque poste de l'équipe :
 
 - **Navigateurs** : ils lisent le magasin du système. Windows : `certutil -user -addstore Root racine-caddy.crt` (ou double-clic sur le fichier, « Installer le certificat », magasin « Autorités de certification racines de confiance »). Firefox a son propre magasin (Paramètres, Certificats).
-- **CLI `outil` et agents** : Node ne lit pas ce magasin. Poser `NODE_EXTRA_CA_CERTS` sur le chemin du fichier, puis rouvrir le terminal et l'agent. Windows : `setx NODE_EXTRA_CA_CERTS C:\Outils\racine-caddy.crt` ; Linux, macOS : `export NODE_EXTRA_CA_CERTS=~/racine-caddy.crt` dans le profil du shell. Sans cela, `outil brancher` échoue sur une erreur de certificat.
+- **CLI `vaevia` et agents** : Node ne lit pas ce magasin. Poser `NODE_EXTRA_CA_CERTS` sur le chemin du fichier, puis rouvrir le terminal et l'agent. Windows : `setx NODE_EXTRA_CA_CERTS C:\Outils\racine-caddy.crt` ; Linux, macOS : `export NODE_EXTRA_CA_CERTS=~/racine-caddy.crt` dans le profil du shell. Sans cela, `vaevia connect` échoue sur une erreur de certificat.
 
 Ce fichier n'est pas secret : c'est la clé privée qui l'est, et elle reste dans le volume `wdd-caddy`. Pour un réseau qui a déjà sa propre autorité, remplacer `tls internal` par les chemins de son certificat et de sa clé (directive `tls <cert> <clé>` de Caddy). Les notifications vers une messagerie interne demandent en plus `WDD_NOTIF_LOCALES=1`.
 
@@ -77,5 +77,5 @@ Ce fichier n'est pas secret : c'est la clé privée qui l'est, et elle reste dan
 ## Ce qui est vérifié, et ce qui ne l'est pas
 
 - **Vérifié le 27/11/2026, sur le Docker d'un poste Windows (moteur Linux)** : les deux `Caddyfile` sont valides pour Caddy 2.8.4 (`caddy validate`). Avec `Caddyfile.interne`, la pile complète démarre, et un client Node qui a `NODE_EXTRA_CA_CERTS` sur la racine exportée vérifie le certificat : l'administration répond 200, l'hôte des pages 401 sans session, et le HTTP renvoie vers le HTTPS (308). Les suites du serveur et de la CLI passent aussi sous Linux (image `node:24`). `installer-ubuntu.sh` a été rejoué de bout en bout dans une Ubuntu 24.04 neuve branchée sur ce Docker : paquets, réglages, image, Caddy interne, certificat exporté (vérifié par Node), relance sans effet, passage en mode http et retour, arrêt, relance.
-- **Vérifié le 27/11/2026, mode `http` (défaut d'`installer-ubuntu.sh`) et CLI servie par le serveur** : installation neuve dans une Ubuntu 24.04 (utilisateur avec sudo), adresse `http://<IP>:<port>` ; depuis un poste Linux (image `node:24`) et depuis Windows (cmd, PowerShell 5.1 et 7), la ligne de `<URL>/outil` installe la CLI, qui trouve sa méthode. Le scénario Edge du Wiki passe en entier sur un nom autre que localhost, en contexte non sécurisé comme sur une IP du réseau (149 vérifications ; la copie de lien demande un vrai clic). Microsoft Defender laisse passer la ligne Node ; il bloquait « powershell … irm … | iex » (Trojan:Win32/Commando.B!ml), d'où le choix de Node.
+- **Vérifié le 27/11/2026, mode `http` (défaut d'`installer-ubuntu.sh`) et CLI servie par le serveur** : installation neuve dans une Ubuntu 24.04 (utilisateur avec sudo), adresse `http://<IP>:<port>` ; depuis un poste Linux (image `node:24`) et depuis Windows (cmd, PowerShell 5.1 et 7), la ligne de `<URL>/vaevia` installe la CLI, qui trouve sa méthode. Le scénario Edge du Wiki passe en entier sur un nom autre que localhost, en contexte non sécurisé comme sur une IP du réseau (149 vérifications ; la copie de lien demande un vrai clic). Microsoft Defender laisse passer la ligne Node ; il bloquait « powershell … irm … | iex » (Trojan:Win32/Commando.B!ml), d'où le choix de Node.
 - **Pas encore essayé** : un certificat Let's Encrypt réel, un vrai serveur Ubuntu (ni 22.04), un poste Windows avec la racine installée dans son magasin, le vrai PATH de l'utilisateur Windows (les tests passent par une clé de registre d'essai), un autre antivirus que Defender, et un vrai agent qui branche un dépôt sur un poste sans la CLI.

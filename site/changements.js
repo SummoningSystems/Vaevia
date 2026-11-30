@@ -103,7 +103,7 @@ function refsDeLaPage(data) {
 }
 
 // Empreinte des données d'un build, sans la date d'export (« generated », que l'exporteur réécrit à chaque passage) :
-// deux exports identiques sur le fond ont la même (étape 3.7, G2 : « outil publier --si-change »). SHA-256 du JSON
+// deux exports identiques sur le fond ont la même (étape 3.7, G2 : « vaevia publish --if-changed »). SHA-256 du JSON
 // (ordre des clés tel que lu : un même exporteur l'écrit toujours dans le même ordre). Node seulement.
 function empreinteDonnees(data) {
 	const crypto = require("crypto");

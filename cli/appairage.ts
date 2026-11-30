@@ -1,13 +1,13 @@
-// CLI « outil » : appairage d'un poste (étape 3.5, docs/etape3-5-prise-en-main.md § 2.3), sur le modèle de
+// CLI « vaevia » : appairage d'un poste (étape 3.5, docs/etape3-5-prise-en-main.md § 2.3), sur le modèle de
 // l'autorisation d'appareil (RFC 8628, « gh auth login ») : la CLI demande un appairage au serveur, l'humain clique
 // « Autoriser » dans son navigateur (où il a sa session), la CLI vient chercher le jeton. Personne ne voit le jeton.
-//   outil brancher [--serveur URL] [--projet P] [--role agent|mainteneur] [--poste NOM] [--sans-navigateur]
-//                  [--sans-attendre | --attendre] [--delai S]
+//   vaevia connect [--server URL] [--project P] [--role agent|maintainer] [--machine NOM] [--no-browser]
+//                  [--no-wait | --wait] [--timeout S]
 // En deux temps sans terminal (un agent ne voit la sortie qu'à la fin d'une commande) : le premier appel affiche le
 // code et sort (0, etat « attente ») ; le code d'appareil est gardé dans appairages.json (dossier utilisateur, à côté
-// de jetons.json, mêmes droits) ; « --attendre » reprend l'appairage et attend la livraison.
-// obtenirJeton() sert aussi à « importer-artifact --autoriser » (jeton ponctuel gardé en mémoire) et servira à
-// « outil installer » (§ 3). Le code d'appareil vaut un jeton tant que l'appairage n'est pas livré : il n'est jamais
+// de jetons.json, mêmes droits) ; « --wait » reprend l'appairage et attend la livraison.
+// obtenirJeton() sert aussi à « importer-artifact --authorize » (jeton ponctuel gardé en mémoire) et servira à
+// « vaevia install » (§ 3). Le code d'appareil vaut un jeton tant que l'appairage n'est pas livré : il n'est jamais
 // affiché, ni recopié dans un message.
 import fs from "node:fs";
 import path from "node:path";
@@ -29,7 +29,7 @@ export const ROLES_APPAIRAGE = ["agent", "mainteneur"] as const;
 export type RoleAppairage = typeof ROLES_APPAIRAGE[number];
 export type UsageAppairage = "permanent" | "ponctuel";
 export const DELAI_TERMINAL_S = 600;     // dans un terminal : 10 min, la durée de l'appairage
-export const DELAI_SANS_TERMINAL_S = 90; // --attendre sans terminal : tenir dans le délai d'une commande d'agent
+export const DELAI_SANS_TERMINAL_S = 90; // --wait sans terminal : tenir dans le délai d'une commande d'agent
 
 // Un appairage en cours, tel que gardé dans appairages.json.
 export type EntreeAppairage = { code_appareil: string; code: string; url: string; expire: string; intervalle: number; poste: string; role: RoleAppairage; usage: UsageAppairage; projet: string | null; cree: string; depot?: string };
@@ -47,7 +47,7 @@ export const urlAppairage = (serveur: string, code: string): string => {
 // un chiffre, sans caractère de contrôle, ni < ni >.
 export function validerPoste(v: unknown): string {
 	const s = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
-	if (!s || s.length > 60 || /[\u0000-\u001f\u007f<>\uFFFD]/.test(s) || !/[\p{L}\p{N}]/u.test(s)) throw usage("--poste : 1 à 60 caractères dont une lettre ou un chiffre, sans < ni >");
+	if (!s || s.length > 60 || /[\u0000-\u001f\u007f<>\uFFFD]/.test(s) || !/[\p{L}\p{N}]/u.test(s)) throw usage("--machine : 1 à 60 caractères dont une lettre ou un chiffre, sans < ni >");
 	return s;
 }
 export function posteParDefaut(): string {
@@ -130,7 +130,7 @@ type Demande = { serveur: string; projet: string | null; role: RoleAppairage; us
 async function demanderAppairage(ctx: Contexte, d: Demande): Promise<EntreeAppairage> {
 	const corps = { poste: d.poste, role: d.role, usage: d.usage, ...(d.projet ? { projet: d.projet } : {}) };
 	const r = await appelServeur(ctx, d.serveur, "POST", "/api/appairage", { corps: JSON.stringify(corps) });
-	if (r.status === 404) throw erreur(`${d.serveur} ne connaît pas l'appairage (serveur antérieur à l'étape 3.5, ou mauvaise adresse) : mettre le serveur à jour, ou utiliser « outil connexion »`, { statut: 404 });
+	if (r.status === 404) throw erreur(`${d.serveur} ne connaît pas l'appairage (serveur antérieur à l'étape 3.5, ou mauvaise adresse) : mettre le serveur à jour, ou utiliser « vaevia login »`, { statut: 404 });
 	if (r.status === 429) throw erreur(`429 : ${coupe(r.corps?.message || "trop d'appairages en cours", 200)}`, { statut: 429, code: r.corps?.code || "quota_exceeded" });
 	if (r.status !== 201) throw erreurHttp({ status: r.status, corps: r.corps ?? { message: r.texte.slice(0, 300) } });
 	const c = r.corps || {};
@@ -168,7 +168,7 @@ const erreurExpire = (entree: EntreeAppairage, relanceSans: string) =>
 
 // Interroge le serveur toutes les « intervalle » secondes jusqu'à la livraison, au refus, à l'expiration ou au délai.
 // Un slow_down (429) allonge l'intervalle d'autant (RFC 8628 § 3.5). Délai dépassé : l'entrée de appairages.json est
-// gardée (on peut relancer --attendre), et l'erreur porte etat « attente ».
+// gardée (on peut relancer --wait), et l'erreur porte etat « attente ».
 async function attendreLivraison(ctx: Contexte, d: Demande, entree: EntreeAppairage, delaiS: number, relance: string, relanceSans: string): Promise<Livraison> {
 	const base = entree.intervalle * 1000;
 	let pas = base;
@@ -216,8 +216,8 @@ export async function obtenirJeton(ctx: Contexte, p: ParametresAppairage): Promi
 	ctx.stderr(`Ouvre ${entree.url} et vérifie le code ${entree.code}`);
 	if (nouveau && !p.sansNavigateur) ouvrirNavigateur(ctx, entree.url);
 	if (!p.attendre && (p.sansAttendre || !ctx.terminal)) {
-		// « --attendre » n'est cité que si la relance le contient (outil installer relance par --oui).
-		ctx.stderr(`En attente du clic « Autoriser ». Rien d'autre n'est fait. ${/(^| )--attendre( |$)/.test(p.relance) ? "Relance avec --attendre après le clic" : "Relance après le clic"} : ${p.relance} (code valable jusqu'à ${dateLocale(entree.expire)}).`);
+		// « --wait » n'est cité que si la relance le contient (vaevia install relance par --yes).
+		ctx.stderr(`En attente du clic « Autoriser ». Rien d'autre n'est fait. ${/(^| )--wait( |$)/.test(p.relance) ? "Relance avec --wait après le clic" : "Relance après le clic"} : ${p.relance} (code valable jusqu'à ${dateLocale(entree.expire)}).`);
 		return { etat: "attente", entree };
 	}
 	const delai = p.delai ?? (ctx.terminal ? DELAI_TERMINAL_S : DELAI_SANS_TERMINAL_S);
@@ -231,27 +231,27 @@ export async function revoquerJeton(ctx: Contexte, serveur: string, projet: stri
 	catch { return false; }
 }
 
-// --- outil brancher ---------------------------------------------------------------------------------------------------
+// --- vaevia connect ---------------------------------------------------------------------------------------------------
 export type ResultatBrancher = { etat: "branche"; serveur: string; projet: string; role: string; nom: string; pour: { id: string; nom: string }; configuration: string; configurationCreee: boolean; fichierJetons: string };
 export type AttenteBrancher = { etat: "attente"; code: string; url: string; expire: string; relance: string };
-// relance, relanceSans : les commandes citées dans les messages (outil installer donne les siennes) ; sans elles, elles
-// sont construites ici avec le serveur et le projet résolus (une relance « nue » perdrait --serveur et --projet).
-// ecrireConfig : faux pour outil installer, qui écrit .outil.json lui-même (question O/N, --oui, BOM et CRLF gardés).
+// relance, relanceSans : les commandes citées dans les messages (vaevia install donne les siennes) ; sans elles, elles
+// sont construites ici avec le serveur et le projet résolus (une relance « nue » perdrait --server et --project).
+// ecrireConfig : faux pour vaevia install, qui écrit .outil.json lui-même (question O/N, --yes, BOM et CRLF gardés).
 export type OptionsBrancher = { serveur?: string; projet?: string; role?: string; poste?: string; sansNavigateur?: boolean; sansAttendre?: boolean; attendre?: boolean; delai?: number;
 	relance?: string; relanceSans?: string; ecrireConfig?: boolean };
 const citer = (a: string) => /[\s"]/.test(a) || !a ? JSON.stringify(a) : a;
-// Le cœur de « outil brancher », réutilisable (outil installer, § 3) : rend « attente » (code affiché, rien d'écrit
+// Le cœur de « vaevia connect », réutilisable (vaevia install, § 3) : rend « attente » (code affiché, rien d'écrit
 // d'autre que appairages.json) ou le résultat d'un branchement réussi (.outil.json écrit s'il manque, jeton enregistré).
 export async function brancher(ctx: Contexte, o: OptionsBrancher): Promise<AttenteBrancher | ResultatBrancher> {
-	if (o.attendre && o.sansAttendre) throw usage("--attendre ou --sans-attendre (un seul des deux)");
+	if (o.attendre && o.sansAttendre) throw usage("--wait ou --no-wait (un seul des deux)");
 	const ecrireConfig = o.ecrireConfig !== false;
 	const chemin = chercherConfig(ctx.cwd);
 	const existant = chemin ? lireFichierConfig(chemin) : null;
 	let serveurBrut = o.serveur ?? existant?.serveur;
 	let projetBrut = o.projet ?? existant?.projet;
-	// --attendre sans serveur ou sans projet connus (pas de .outil.json, options non répétées) : l'appairage en cours,
+	// --wait sans serveur ou sans projet connus (pas de .outil.json, options non répétées) : l'appairage en cours,
 	// s'il n'y en a qu'un qui convient. Il passe AVANT installation.json, qui peut désigner un autre serveur (serveur
-	// temporaire donné par --serveur au premier temps, sur un poste qui a l'installation locale). Les appairages encore
+	// temporaire donné par --server au premier temps, sur un poste qui a l'installation locale). Les appairages encore
 	// valables d'abord ; à défaut, un expiré (pour le dire), seulement sans installation locale.
 	let reprise = false;
 	if (o.attendre && (!serveurBrut || !projetBrut)) {
@@ -263,14 +263,14 @@ export async function brancher(ctx: Contexte, o: OptionsBrancher): Promise<Atten
 		// Plusieurs : ceux du serveur de l'installation locale, s'il y en a un (comportement d'avant).
 		if (l.length > 1 && inst) l = l.filter(c => c.serveur === inst.serveur).length === 1 ? l.filter(c => c.serveur === inst.serveur) : [];
 		if (l.length === 1) { serveurBrut = l[0].serveur; projetBrut = l[0].projet ?? undefined; reprise = true; }
-		else if (l.length > 1 && !sv) throw usage(`plusieurs appairages en cours (${l.map(c => `${c.projet ?? "projet à choisir"} sur ${c.serveur}`).join(" ; ")}) : préciser --serveur et --projet`);
+		else if (l.length > 1 && !sv) throw usage(`plusieurs appairages en cours (${l.map(c => `${c.projet ?? "projet à choisir"} sur ${c.serveur}`).join(" ; ")}) : préciser --server et --project`);
 	}
 	const installation = !serveurBrut ? serveurInstallation(ctx.env) : null;
 	serveurBrut ??= installation?.serveur;
-	if (!serveurBrut) throw usage(`aucun serveur : --serveur URL, ou un ${FICHIER_CONFIG} avec « serveur », ou l'installation locale (${fichierInstallation(ctx.env) || "installation.json"} introuvable)`);
+	if (!serveurBrut) throw usage(`aucun serveur : --server URL, ou un ${FICHIER_CONFIG} avec « serveur », ou l'installation locale (${fichierInstallation(ctx.env) || "installation.json"} introuvable)`);
 	const serveur = normaliserServeur(serveurBrut);
 	const projet = projetBrut ?? null;
-	if (projet !== null && !ID_PROJET.test(projet)) throw usage("--projet : [a-z0-9-]{1,40}");
+	if (projet !== null && !ID_PROJET.test(projet)) throw usage("--project : [a-z0-9-]{1,40}");
 	if (existant && ((existant.serveur && normaliserServeur(existant.serveur) !== serveur) || (existant.projet && existant.projet !== projet)))
 		throw usage(MESSAGE_AUTRE_PROJET(chemin!, existant.projet, existant.serveur));
 	const role = (o.role ?? "agent") as RoleAppairage;
@@ -283,8 +283,8 @@ export async function brancher(ctx: Contexte, o: OptionsBrancher): Promise<Atten
 	// jetons.json illisible : vu AVANT l'appairage (sinon le jeton serait créé à la livraison sans pouvoir être gardé).
 	const fichier = fichierJetons(ctx.env);
 	lireJetons(fichier);
-	const relanceSans = o.relanceSans ?? ["outil brancher", "--serveur", serveur, ...(projet ? ["--projet", projet] : []), ...(o.role ? ["--role", role] : []), ...(o.poste !== undefined ? ["--poste", citer(poste)] : [])].join(" ");
-	const relance = o.relance ?? relanceSans.replace(/^outil brancher/, "outil brancher --attendre");
+	const relanceSans = o.relanceSans ?? ["vaevia connect", "--server", serveur, ...(projet ? ["--project", projet] : []), ...(o.role ? ["--role", role] : []), ...(o.poste !== undefined ? ["--machine", citer(poste)] : [])].join(" ");
+	const relance = o.relance ?? relanceSans.replace(/^vaevia connect/, "vaevia connect --wait");
 	const source = o.serveur ? "" : existant?.serveur ? ` (lus dans ${chemin})` : installation ? ` (serveur de l'installation locale, ${installation.fichier})` : reprise ? " (appairage en cours)" : "";
 	// Toujours dire, AVANT tout envoi, à quel serveur on s'adresse (un .outil.json d'un dépôt cloné peut désigner
 	// n'importe quel serveur).
@@ -328,15 +328,15 @@ export async function brancher(ctx: Contexte, o: OptionsBrancher): Promise<Atten
 
 export const COMMANDES_APPAIRAGE: Commande[] = [
 	{
-		nom: "brancher", usage: "outil brancher [--serveur URL] [--projet P] [--role agent|mainteneur] [--poste NOM] [--sans-navigateur] [--sans-attendre | --attendre] [--delai S] [--json]",
+		nom: "brancher", usage: "vaevia connect [--server URL] [--project P] [--role agent|maintainer] [--machine NOM] [--no-browser] [--no-wait | --wait] [--timeout S] [--json]",
 		resume: "branche ce poste sur le serveur sans recopier de jeton : affiche un code, ouvre le navigateur ; un clic « Autoriser » d'un membre du projet, et le jeton est enregistré",
-		detail: "Serveur : --serveur, sinon .outil.json, sinon l'installation locale (installation.json de l'installeur). Projet : --projet, sinon .outil.json, sinon celui choisi dans le navigateur. " +
+		detail: "Serveur : --server, sinon .outil.json, sinon l'installation locale (installation.json de l'installeur). Projet : --project, sinon .outil.json, sinon celui choisi dans le navigateur. " +
 			"Avant tout envoi, le serveur et le projet visés sont écrits sur stderr, puis « Ouvre <serveur>/appairage?code=XXXX-XXXX et vérifie le code XXXX-XXXX ». " +
-			"Dans un terminal, la commande attend le clic (--delai, 600 s par défaut). Sans terminal (agent), ou avec --sans-attendre, elle sort tout de suite (code 0, etat « attente ») : " +
-			"montrer le code à l'humain, attendre qu'il dise avoir cliqué, puis relancer « outil brancher --attendre » (90 s par défaut sans terminal ; relançable tant que le code vaut, 10 min). " +
-			"Succès : .outil.json écrit s'il manque (sans jeton), jeton enregistré comme par « outil connexion ». Refus dans le navigateur : 4. Expiration ou délai dépassé : 1. " +
-			"Le jeton n'est jamais affiché ; ne jamais le chercher ni le lire. --role mainteneur : seulement si un mainteneur doit l'autoriser (import). Sans navigateur sur ce poste : « outil connexion ».",
-		exemple: "outil brancher --serveur http://127.0.0.1:8080 --projet jardin\n  outil brancher --attendre",
+			"Dans un terminal, la commande attend le clic (--timeout, 600 s par défaut). Sans terminal (agent), ou avec --no-wait, elle sort tout de suite (code 0, etat « attente ») : " +
+			"montrer le code à l'humain, attendre qu'il dise avoir cliqué, puis relancer « vaevia connect --wait » (90 s par défaut sans terminal ; relançable tant que le code vaut, 10 min). " +
+			"Succès : .outil.json écrit s'il manque (sans jeton), jeton enregistré comme par « vaevia login ». Refus dans le navigateur : 4. Expiration ou délai dépassé : 1. " +
+			"Le jeton n'est jamais affiché ; ne jamais le chercher ni le lire. --role mainteneur : seulement si un mainteneur doit l'autoriser (import). Sans navigateur sur ce poste : « vaevia login ».",
+		exemple: "vaevia connect --server http://127.0.0.1:8080 --project jardin\n  vaevia connect --wait",
 		options: { serveur: "valeur", projet: "valeur", role: "valeur", poste: "valeur", "sans-navigateur": "drapeau", "sans-attendre": "drapeau", attendre: "drapeau", delai: "valeur" }, positionnels: [0, 0], refuseeSousVeille: () => true,
 		faire: async (ctx, _pos, opt) => {
 			const r = await brancher(ctx, {

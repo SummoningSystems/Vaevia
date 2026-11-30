@@ -1,14 +1,14 @@
-// CLI « outil » : veille sur le poste du code (étape 3.5, docs/etape3-5-prise-en-main.md § 5.3). Un membre clique
+// CLI « vaevia » : veille sur le poste du code (étape 3.5, docs/etape3-5-prise-en-main.md § 5.3). Un membre clique
 // « Traiter les retours » dans la méta-interface ; la veille prend la demande, lance l'agent configuré par le
 // développeur, envoie des battements avec la fin de sa sortie (jetons masqués), l'arrête si la demande est annulée, puis
 // termine la demande (terminee, echouee, annulee) avec un résumé masqué (fin de la sortie standard ; en cas d'échec,
 // suivie de la fin de la sortie d'erreur) et une raison. L'état Git du dépôt (HEAD, dernier mouvement du reflog de HEAD,
 // toutes les refs, stashs) est relevé avant et après l'agent : s'il a changé, le résumé commence par une alerte et la
 // raison le dit ; si seules des refs distantes (refs/remotes, fetch ou push) ont changé, l'alerte le dit.
-//   outil veille [--poste NOM] [--delai-max S] [--une-fois] [--memoriser] [-- <commande> <args…>]
-// Jeton : celui du projet, de rôle agent (mainteneur ou absent : 4). Commande : ce qui suit « -- » ; avec --memoriser,
+//   vaevia watch [--machine NOM] [--max-wait S] [--once] [--remember] [-- <commande> <args…>]
+// Jeton : celui du projet, de rôle agent (mainteneur ou absent : 4). Commande : ce qui suit « -- » ; avec --remember,
 // gardée dans veille.json (dossier utilisateur, à côté de jetons.json), indexée par le chemin de .outil.json, et
-// reprise par « outil veille » seul. Elle ne vient JAMAIS de .outil.json : un commit suffirait sinon à faire lancer
+// reprise par « vaevia watch » seul. Elle ne vient JAMAIS de .outil.json : un commit suffirait sinon à faire lancer
 // n'importe quoi sur le poste à chaque clic.
 // Lancement : spawn sans shell, dans le dossier de .outil.json, entrée fermée, environnement courant plus
 // OUTIL_DEMANDE=<id>. Aucun jeton n'est ajouté à l'environnement de l'agent : il passe par « outil », qui lit
@@ -33,11 +33,11 @@ import { posteParDefaut, validerPoste } from "./appairage.ts";
 // interface refuse toute commande hors de sa liste), aucune commande git (par Bash comme par PowerShell : les règles
 // « allow » d'un .claude/settings.json de projet s'ajoutent à la liste blanche, les règles « deny » l'emportent), ni
 // Artifact.
-export const COMMANDE_VEILLE_CLAUDE = "outil veille --memoriser -- claude -p \"Traite les retours du serveur en suivant AGENTS.md (traitement lancé par la veille).\" " +
-	"--allowedTools \"Bash(outil *)\" \"PowerShell(outil *)\" Read Glob Grep Edit Write " +
+export const COMMANDE_VEILLE_CLAUDE = "vaevia watch --remember -- claude -p \"Traite les retours du serveur en suivant AGENTS.md (traitement lancé par la veille).\" " +
+	"--allowedTools \"Bash(vaevia *)\" \"PowerShell(vaevia *)\" Read Glob Grep Edit Write " +
 	"--disallowedTools \"Bash(git *)\" \"PowerShell(git *)\" Artifact ArtifactData";
 export const REGLE_SANS_HUMAIN = "Traitement sans humain (règle par défaut, METHODE.md « Lancé par la veille ») : lire et répondre aux retours, modifier les fichiers du projet, " +
-	"lancer « outil publier » ; interdits : toute commande git (commit, push, branche, stash…), ticket pris ou modifié, Artifact claude.ai. Les modifications restent dans la copie de travail, à relire avant de commiter.";
+	"lancer « vaevia publish » ; interdits : toute commande git (commit, push, branche, stash…), ticket pris ou modifié, Artifact claude.ai. Les modifications restent dans la copie de travail, à relire avant de commiter.";
 // Dépôt changé pendant le traitement (HEAD, reflog de HEAD, une ref locale ou un stash) : première ligne du résumé,
 // raison, ligne de la veille. Seules des refs distantes (refs/remotes/*) changées : un fetch (de l'IDE, du développeur)
 // ou un push vers un remote nommé ; un texte à part, pour ne pas parler d'un commit qui n'a pas eu lieu.
@@ -245,7 +245,7 @@ async function veiller(ctx: Contexte, v: Veille): Promise<Traitee[]> {
 		const plafond = Number.isInteger(demande.plafond) && demande.plafond > 0 ? demande.plafond : 0;
 		if (!lancement) {
 			// Profil demandé mais pas (ou plus) mémorisé sur ce poste : la demande se termine en échec, rien n'est lancé.
-			const raison = profil ? `profil « ${profil} » non mémorisé sur ce poste (outil veille --memoriser --profil ${profil} -- <commande>)` : "aucune commande par défaut sur ce poste (outil veille --memoriser -- <commande>)";
+			const raison = profil ? `profil « ${profil} » non mémorisé sur ce poste (vaevia watch --remember --profile ${profil} -- <commande>)` : "aucune commande par défaut sur ce poste (vaevia watch --remember -- <commande>)";
 			try { await requete(ctx, v.cfg, v.jeton, "POST", `/demandes/${encodeURIComponent(demande.id)}/terminer`, JSON.stringify({ etat: "echouee", resume: raison, code_sortie: null, raison: coupe(raison, MAX_RAISON) })); } catch { }
 			evt(`demande ${demande.id} : ${raison}`);
 			traitees.push({ id: demande.id, etat: "echouee", code_sortie: null, raison });
@@ -279,7 +279,7 @@ async function traiter(ctx: Contexte, v: Veille & { lancement: Lancement; profil
 			// NoDefaultCurrentDirectoryInExePath (envEnfant) : hérité de cmd.exe, PowerShell et des lanceurs .cmd que l'agent
 			// lance (claude.cmd de npm, outil.cmd), qui ne prennent alors plus le node.bat ou node.exe du dépôt.
 			// Étape 3.9 : OUTIL_PROFIL (G5, le nom du profil choisi) et OUTIL_PLAFOND (G4, retours au plus pour cette vague :
-			// « outil retours liste » s'y tient d'elle-même).
+			// « vaevia feedback list » s'y tient d'elle-même).
 			cwd: dossier, env: envEnfant(ctx.env, { poser: { OUTIL_DEMANDE: id, ...(v.profil ? { OUTIL_PROFIL: v.profil } : {}), ...(v.plafond ? { OUTIL_PLAFOND: String(v.plafond) } : {}) } }), stdio: ["ignore", "pipe", "pipe"],
 			windowsHide: true, windowsVerbatimArguments: v.lancement.verbatim, detached: !win,
 		});
@@ -357,33 +357,33 @@ async function traiter(ctx: Contexte, v: Veille & { lancement: Lancement; profil
 	return { id, etat, code_sortie: code, raison };
 }
 
-// --- outil veille -------------------------------------------------------------------------------------------------------
+// --- vaevia watch -------------------------------------------------------------------------------------------------------
 export const COMMANDES_VEILLE: Commande[] = [
 	{
-		nom: "veille", usage: "outil veille [--poste NOM] [--delai-max S] [--une-fois] [--memoriser [--profil NOM]] [-- <commande> <args…>] [--json]",
+		nom: "veille", usage: "vaevia watch [--machine NOM] [--max-wait S] [--once] [--remember [--profile NOM]] [-- <commande> <args…>] [--json]",
 		resume: "veille sur le poste du code : prend les demandes « Traiter les retours » de l'interface, lance l'agent donné après « -- » (ou mémorisé), suit et termine la demande",
-		detail: "Jeton du projet de rôle agent (outil brancher) ; un jeton mainteneur ou absent : 4. Commande : ce qui suit « -- » ; --memoriser la garde dans veille.json (fichier utilisateur, indexé par le chemin de .outil.json) " +
-			"et « outil veille » seul la reprend ; elle ne vient jamais de .outil.json. Boucle : interrogation toutes les 5 s, prise de la demande, lancement sans shell dans le dossier de .outil.json " +
+		detail: "Jeton du projet de rôle agent (vaevia connect) ; un jeton mainteneur ou absent : 4. Commande : ce qui suit « -- » ; --remember la garde dans veille.json (fichier utilisateur, indexé par le chemin de .outil.json) " +
+			"et « vaevia watch » seul la reprend ; elle ne vient jamais de .outil.json. Boucle : interrogation toutes les 5 s, prise de la demande, lancement sans shell dans le dossier de .outil.json " +
 			"(entrée fermée, environnement courant plus OUTIL_DEMANDE=<id>, aucun jeton ajouté ; OUTIL_JETON, s'il est déjà défini, est laissé), battement toutes les 15 s avec la fin de la sortie (jetons masqués), et un dernier à la fin de l'agent, avant terminer, " +
 			"annulation depuis l'interface : arrêt de l'arbre de processus ; fin : code 0 → terminee, sinon echouee ; résumé : les 4 000 derniers caractères de la sortie STANDARD, masqués (en cas d'échec, suivis de la fin de la sortie d'erreur), le journal des battements ayant les deux sorties. Dépôt Git : HEAD, dernier mouvement du reflog de HEAD, refs et stashs relevés avant et après l'agent ; s'ils ont changé, la demande se termine quand même, " +
 				`le résumé commence par « ${ALERTE_DEPOT} », la raison le dit et la veille l'affiche ; si seules des refs refs/remotes ont changé (fetch, push vers un remote nommé) : « ${ALERTE_DEPOT_DISTANT} ». ` +
-				"Un push vers une URL d'un commit déjà présent ne se voit pas localement : la protection reste la liste noire (« Bash(git *) », « PowerShell(git *) »). --delai-max (3 600 s) : arrêt, echouee « délai dépassé ». " +
-			"Profils (étape 3.9) : --memoriser --profil NOM -- <commande> garde une commande nommée de plus (NOM : [a-z0-9-]{1,30}, 10 au plus) ; la veille annonce ses profils au serveur, et « Traiter les retours » propose de choisir. Une demande d'un profil inconnu de ce poste se termine en échec, sans rien lancer. L'agent reçoit OUTIL_PROFIL (le profil) et OUTIL_PLAFOND (réglage plafond_vague du projet : « outil retours liste » ne donne pas plus de retours). " +
-			"Ctrl+C : arrêt de l'agent, echouee « veille arrêtée », sortie 0. --une-fois : une demande, puis s'arrête. Windows : PATH et PATHEXT ; .exe direct ; .cmd/.bat par cmd.exe, " +
+				"Un push vers une URL d'un commit déjà présent ne se voit pas localement : la protection reste la liste noire (« Bash(git *) », « PowerShell(git *) »). --max-wait (3 600 s) : arrêt, echouee « délai dépassé ». " +
+			"Profils (étape 3.9) : --remember --profile NOM -- <commande> garde une commande nommée de plus (NOM : [a-z0-9-]{1,30}, 10 au plus) ; la veille annonce ses profils au serveur, et « Traiter les retours » propose de choisir. Une demande d'un profil inconnu de ce poste se termine en échec, sans rien lancer. L'agent reçoit OUTIL_PROFIL (le profil) et OUTIL_PLAFOND (réglage plafond_vague du projet : « vaevia feedback list » ne donne pas plus de retours). " +
+			"Ctrl+C : arrêt de l'agent, echouee « veille arrêtée », sortie 0. --once : une demande, puis s'arrête. Windows : PATH et PATHEXT ; .exe direct ; .cmd/.bat par cmd.exe, " +
 			"un argument avec % ! ^ \" & | < > ou un retour à la ligne y est refusé. Une ligne par événement, à l'heure locale (sur stderr avec --json, qui rend { serveur, projet, poste, traitees } à la fin). " +
 			REGLE_SANS_HUMAIN,
-		exemple: COMMANDE_VEILLE_CLAUDE + "\n  outil veille",
+		exemple: COMMANDE_VEILLE_CLAUDE + "\n  vaevia watch",
 		options: { poste: "valeur", "delai-max": "valeur", "une-fois": "drapeau", memoriser: "drapeau", profil: "valeur" }, positionnels: [0, 0], apresTiret: true, refuseeSousVeille: () => true,
 		faire: async (ctx, _pos, opt) => {
 			const poste = opt.poste !== undefined ? validerPoste(opt.poste) : posteParDefaut();
 			const delaiMaxS = opt["delai-max"] !== undefined ? secondesOption(opt["delai-max"], "delai-max", 7 * 24 * 3600) : DELAI_MAX_S;
 			const cfg = chargerConfig(ctx);
 			const donnee = Array.isArray(opt["--"]) && (opt["--"] as string[]).length ? opt["--"] as string[] : null;
-			if (opt.memoriser && !donnee) throw usage(`--memoriser : la commande à garder suit « -- », par ex. :\n  ${COMMANDE_VEILLE_CLAUDE}`);
+			if (opt.memoriser && !donnee) throw usage(`--remember : la commande à garder suit « -- », par ex. :\n  ${COMMANDE_VEILLE_CLAUDE}`);
 			const profilOpt = opt.profil === undefined ? "" : String(opt.profil);
-			if (profilOpt && !opt.memoriser) throw usage("--profil s'emploie avec --memoriser : outil veille --memoriser --profil NOM -- <commande>");
-			if (profilOpt && !PROFIL.test(profilOpt)) throw usage("--profil : [a-z0-9-]{1,30}");
-			// Commandes : celle donnée après « -- » (sans --memoriser : la seule de cette veille), sinon les mémorisées
+			if (profilOpt && !opt.memoriser) throw usage("--profile s'emploie avec --remember : vaevia watch --remember --profile NOM -- <commande>");
+			if (profilOpt && !PROFIL.test(profilOpt)) throw usage("--profile : [a-z0-9-]{1,30}");
+			// Commandes : celle donnée après « -- » (sans --remember : la seule de cette veille), sinon les mémorisées
 			// (la commande par défaut et les profils ; une commande qui vient d'être mémorisée y est déjà).
 			const lancements = new Map<string, Lancement>();
 			let memorisee: Memo | null = null;
@@ -397,11 +397,11 @@ export const COMMANDES_VEILLE: Commande[] = [
 				if (avec.defaut) lancements.set("", preparerCommande(avec.defaut.commande, ctx.env, path.dirname(cfg.chemin)));
 				for (const [n, x] of Object.entries(avec.profils)) lancements.set(n, preparerCommande(x.commande, ctx.env, path.dirname(cfg.chemin)));
 			}
-			if (!lancements.size) throw usage(`aucune commande à lancer pour ${cfg.chemin} : la donner après « -- » (avec --memoriser pour la garder sur ce poste). Pour Claude Code :\n  ${COMMANDE_VEILLE_CLAUDE}\n${REGLE_SANS_HUMAIN}`);
+			if (!lancements.size) throw usage(`aucune commande à lancer pour ${cfg.chemin} : la donner après « -- » (avec --remember pour la garder sur ce poste). Pour Claude Code :\n  ${COMMANDE_VEILLE_CLAUDE}\n${REGLE_SANS_HUMAIN}`);
 			const lancement = lancements.get("") ?? [...lancements.values()][0];
 			const jeton = jetonPour(ctx, cfg);
 			const s = await requete(ctx, cfg, jeton, "GET", "/session");
-			if (s.role !== "agent") throw droits(`la veille demande un jeton de rôle agent pour ${cfg.projet} (celui-ci : ${s.role}) : brancher ce poste avec un jeton agent (« outil brancher »), sans OUTIL_JETON mainteneur`, { role: s.role });
+			if (s.role !== "agent") throw droits(`la veille demande un jeton de rôle agent pour ${cfg.projet} (celui-ci : ${s.role}) : brancher ce poste avec un jeton agent (« vaevia connect »), sans OUTIL_JETON mainteneur`, { role: s.role });
 			if (opt.memoriser && donnee) ctx.stderr(`commande${profilOpt ? ` du profil « ${profilOpt} »` : ""} mémorisée dans ${memoriser(ctx.env, cfg.chemin, donnee, profilOpt)} pour ${cfg.chemin}`);
 			// Ctrl+C : le signal du contexte (tests), sinon SIGINT de ce processus ; un second Ctrl+C sort tout de suite.
 			let surSigint: (() => void) | null = null;

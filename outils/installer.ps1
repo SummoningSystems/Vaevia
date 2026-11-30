@@ -1,7 +1,7 @@
 ﻿<#
 Installeur Windows du serveur (docs/etape3-5-prise-en-main.md, § 1.2), lancé par installer.cmd à la racine du dépôt :
-  installer.cmd [-Oui] [-Reseau] [-Donnees <dossier>] [-Port <n>]
-  installer.cmd -Arreter | -Demarrer | -Desinstaller | -Reconnecter | -Restaurer <dossier d'une sauvegarde>
+  installer.cmd [-Yes] [-Network] [-Data <dossier>] [-Port <n>]          (noms français acceptés : -Oui, -Reseau, -Donnees…)
+  installer.cmd -Stop | -Start | -Uninstall | -Reconnect | -Restore <dossier d'une sauvegarde>   (ou -Arreter, -Demarrer…)
   (dans PowerShell : & "<chemin>\installer.cmd" -Arreter ; dans cmd, sans « & »)
   installer.cmd -Essai -Donnees <dossier temporaire> -Etat <dossier temporaire> [-Port <n>] [-Profil <dossier>] [...]
 Windows PowerShell 5.1, sans module externe. Ce fichier est ENREGISTRÉ EN UTF-8 AVEC BOM : sans BOM, PowerShell 5.1 le
@@ -18,11 +18,11 @@ l'accueil), résumé (avec la phrase à dire à son agent pour brancher un dép�
   SHA-256 de la copie posée est retenue dans claude-skill.txt (dossier d'état) : -Desinstaller ne retire le fichier
   que s'il lui est identique. Jamais en -Essai, sauf avec -Profil <dossier> (tests), qui remplace %USERPROFILE% et ne
   peut pas mener au vrai %USERPROFILE%\.claude (profil réel lu par GetFolderPath, chemins réels : sinon code 2).
-  Cette copie personnelle porte le même nom que celle qu'« outil installer » pose dans chaque dépôt
+  Cette copie personnelle porte le même nom que celle qu'« vaevia install » pose dans chaque dépôt
   (.claude/skills/site-retours-outil) ; Claude Code prend la personnelle d'abord (documentation de Claude Code, non
   rejoué ici) : le résumé dit de relancer l'installeur après chaque mise à jour de l'outil.
 - État de l'installation : %LOCALAPPDATA%\Vaevia (installation.json = {outil, donnees, port, url}, sans
-  secret, lu par « outil brancher » ; serveur.log ; serveur.pid). Données par défaut : …\Vaevia\donnees.
+  secret, lu par « vaevia connect » ; serveur.log ; serveur.pid). Données par défaut : …\Vaevia\donnees.
   Un dossier de données existant d'ailleurs n'est jamais pris par défaut : -Donnees <dossier> pour s'en servir.
 - Serveur déjà lancé mais démarré avant la dernière modification de l'outil (serveur/src, serveur/ui, site) : il exécute
   l'ancien code ; l'installeur propose de le redémarrer (oui par défaut, donc aussi avec -Oui et -Essai).
@@ -47,19 +47,20 @@ code 1).
 #>
 [CmdletBinding(PositionalBinding = $false)]
 param(
-	[switch]$Arreter,
-	[switch]$Demarrer,
-	[switch]$Desinstaller,
-	[switch]$Reconnecter,
+	# Noms anglais (30/11/2026) : -Stop, -Start, -Uninstall, -Reconnect, -Restore, -Yes, -Test, -Network, -Data, -State, -Profile.
+	[Alias("Stop")][switch]$Arreter,
+	[Alias("Start")][switch]$Demarrer,
+	[Alias("Uninstall")][switch]$Desinstaller,
+	[Alias("Reconnect")][switch]$Reconnecter,
 	# Étape 3.7, A1 : dossier d'une sauvegarde (sauvegarde-AAAAMMJJ-HHMMSS) à restaurer.
-	[string]$Restaurer = '',
-	[switch]$Oui,
-	[switch]$Essai,
-	[switch]$Reseau,
-	[string]$Donnees = '',
-	[string]$Etat = '',
+	[Alias("Restore")][string]$Restaurer = '',
+	[Alias("Yes")][switch]$Oui,
+	[Alias("Test")][switch]$Essai,
+	[Alias("Network")][switch]$Reseau,
+	[Alias("Data")][string]$Donnees = '',
+	[Alias("State")][string]$Etat = '',
 	# -Essai seulement : dossier qui tient lieu de %USERPROFILE% pour le raccourci Claude Code (tests).
-	[string]$Profil = '',
+	[Alias("Profile")][string]$Profil = '',
 	# Chaîne, validée par le script : « -Port abc » est une erreur d'usage (code 2), pas une erreur de PowerShell.
 	[string]$Port = '',
 	# Tout le reste (option inconnue, argument en trop) : erreur d'usage.
@@ -316,7 +317,7 @@ function Copier-Skill([string]$cible) {
 }
 # Étape de l'installation : une ligne « ✓ » (posé, déjà à jour) ou « – » (sans objet, non demandé, laissé tel quel).
 # $script:SkillPresent : le chemin de la copie quand elle est celle de l'outil (posée, à jour ou mise à jour), pour la
-# ligne du résumé : même nom que la copie d'un dépôt (outil installer), elle passe avant elle dans Claude Code.
+# ligne du résumé : même nom que la copie d'un dépôt (vaevia install), elle passe avant elle dans Claude Code.
 $script:SkillPresent = ''
 function Poser-SkillClaude {
 	if ($Essai -and -not $Profil) { Ecrire-Etape 'sans' 'Raccourci Claude Code : sans objet (-Essai sans -Profil)'; return }
@@ -756,7 +757,7 @@ function Action-Installer {
 	# 6. CLI dans le PATH
 	if ($Essai) { Ecrire-Etape 'sans' 'CLI dans le PATH : sans objet (-Essai)' }
 	elseif (Cli-DansPath) { Ecrire-Etape 'ok' "CLI dans le PATH : $CLI déjà présent" }
-	elseif (Demander "Ajouter la CLI « outil » ($CLI) au PATH de l'utilisateur ?" $true) { Ajouter-CliPath; Ecrire-Etape 'ok' "CLI dans le PATH : $CLI ajouté (pour les nouveaux terminaux)" }
+	elseif (Demander "Ajouter la CLI « vaevia » ($CLI) au PATH de l'utilisateur ?" $true) { Ajouter-CliPath; Ecrire-Etape 'ok' "CLI dans le PATH : $CLI ajouté (pour les nouveaux terminaux)" }
 	else { Ecrire-Etape 'sans' 'CLI dans le PATH : non demandé' }
 
 	# 6 bis. Raccourci Claude Code (skill utilisateur ; jamais en -Essai sans -Profil)
@@ -800,9 +801,9 @@ function Action-Installer {
 	# de départ. L'id du projet vient de l'Administration ; l'écran du projet donne la phrase complète.
 	Write-Host ''
 	Write-Host 'Brancher un dépôt de code : crée le projet (Administration), puis dis à ton agent, ouvert dans ce dépôt :'
-	Ecrire-Info "« Branche ce dépôt sur le serveur de retours $url (projet <P>) avec la CLI outil : lance outil methode et suis le § 0 (si outil manque : $url/outil). »"
+	Ecrire-Info "« Connect this repo to the feedback server $url (project <P>) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: $url/vaevia). »"
 	Ecrire-Info "<P> : l'id du projet ; la phrase complète est sur l'écran du projet, bloc « Brancher un dépôt de code »."
-	Ecrire-Info "Il faut la CLI outil dans le PATH du poste ($CLI ; dans un nouveau terminal après l'installation)."
+	Ecrire-Info "Il faut la CLI vaevia dans le PATH du poste ($CLI ; dans un nouveau terminal après l'installation)."
 	if ($script:SkillPresent) {
 		Ecrire-Info "Raccourci Claude Code ($script:SkillPresent) : cette copie personnelle passe avant celle d'un dépôt branché (même nom, site-retours-outil) ; relance $LANCER après chaque mise à jour de l'outil pour la garder à jour."
 	}

@@ -1,7 +1,7 @@
-// Tests de la CLI « outil » (docs/etape2-cli-methode.md § 1) : un vrai serveur de test (comme serveur/test/), la CLI
+// Tests de la CLI « vaevia » (docs/etape2-cli-methode.md § 1) : un vrai serveur de test (comme serveur/test/), la CLI
 // lancée en sous-processus avec un HOME / APPDATA temporaire (fichier de jetons), un dossier de « dépôt du code » avec
 // .outil.json. Configuration et refus d'un jeton dans .outil.json, codes de sortie, lot tout ou rien, 409 → 3, heure
-// posée par la CLI, --json valide, notes, export, import ; retours liste sans --dossier : <travail>/retours.
+// posée par la CLI, --json valide, notes, export, import ; retours liste sans --dir : <travail>/retours.
 // Lancement : WDD_TESTS_TMP=<dossier hors dépôt> node --test "cli/test/*.test.ts"
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -19,7 +19,7 @@ const NB_COMMANDES = 28;
 
 type Resultat = { code: number; stdout: string; stderr: string; json: any };
 
-describe("CLI outil", () => {
+describe("CLI vaevia", () => {
 	let s: Serveur, tmp: string, donnees: string, u: string, depot: string, maison: string, code: string;
 	let adm: string, contrib: string, agent: string, mainteneur: string;
 	// Environnement explicite : aucun OUTIL_JETON hérité, APPDATA / HOME / XDG dans le dossier temporaire.
@@ -75,26 +75,26 @@ describe("CLI outil", () => {
 	test("aide : toutes les commandes, un exemple chacune ; aide d'une commande ; --json", async () => {
 		const r = await outil(["aide"]);
 		assert.equal(r.code, 0);
-		for (const c of ["connexion", "statut", "retours liste", "retours voir", "retours repondre", "export envoyer", "notes envoyer", "notes liste", "notes voir", "importer-artifact",
-			"tickets liste", "tickets voir", "tickets creer", "tickets prendre", "tickets rendre", "tickets revue", "tickets commit", "tickets critere"])
-			assert.ok(r.stdout.includes("outil " + c), c);
+		for (const c of ["login", "status", "feedback list", "feedback show", "feedback reply", "export send", "notes send", "notes list", "notes show", "import-artifact",
+			"tickets list", "tickets show", "tickets create", "tickets take", "tickets release", "tickets review", "tickets commit", "tickets criterion"])
+			assert.ok(r.stdout.includes("vaevia " + c), c);
 		// La phrase de départ d'un branchement (étape 3.5, 8.4), mot pour mot.
-		assert.ok(r.stdout.includes("« Branche ce dépôt sur le serveur de retours <URL> (projet <P>) avec la CLI outil : lance outil methode et suis le § 0 (si outil manque : <URL>/outil). »"), "phrase de départ dans l'aide");
+		assert.ok(r.stdout.includes("« Connect this repo to the feedback server <URL> (project <P>) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: <URL>/vaevia). »"), "phrase de départ dans l'aide");
 		const j = await outil(["aide", "--json"]);
 		assert.equal(j.json.commandes.length, NB_COMMANDES);
-		for (const c of j.json.commandes) assert.match(c.exemple, /^outil /, c.commande);
+		for (const c of j.json.commandes) assert.match(c.exemple, /^vaevia /, c.commande);
 		assert.deepEqual(j.json.codes, { ok: 0, erreur: 1, usage: 2, conflit: 3, droits: 4 });
 		const un = await outil(["aide", "retours", "repondre"]);
-		assert.equal(un.code, 0); assert.match(un.stdout, /exemple : outil retours repondre --lot/);
+		assert.equal(un.code, 0); assert.match(un.stdout, /example: vaevia feedback reply --batch/);
 		assert.equal((await outil(["retours", "liste", "--aide"])).code, 0);
 		const groupe = await outil(["aide", "notes", "--json"]);
-		assert.deepEqual(groupe.json.commandes.map((c: any) => c.commande), ["notes envoyer", "notes liste", "notes voir"]);
+		assert.deepEqual(groupe.json.commandes.map((c: any) => c.commande), ["notes send", "notes list", "notes show"]);
 	});
 
 	test("codes d'usage (2) : commande ou option inconnue, argument manquant ou en trop, valeur invalide", async () => {
 		for (const args of [["inconnue"], ["retours"], ["retours", "liste", "--bidon"], ["retours", "voir"], ["retours", "voir", "a", "b"],
-			["retours", "liste", "--statut", "termine"], ["retours", "repondre", "X1", "--statut", "fait", "--texte", "t"], ["retours", "repondre", "--lot", "a.json", "--statut", "fait"],
-			["notes", "envoyer", "mauvais-nom.json"], ["aide", "inexistante"], ["connexion", "--serveur", "ftp://x", "--projet", "p"]]) {
+			["retours", "liste", "--status", "termine"], ["retours", "repondre", "X1", "--status", "fait", "--text", "t"], ["retours", "repondre", "--batch", "a.json", "--status", "fait"],
+			["notes", "envoyer", "mauvais-nom.json"], ["aide", "inexistante"], ["connexion", "--server", "ftp://x", "--project", "p"]]) {
 			const r = await outil([...args, "--json"]);
 			assert.equal(r.code, 2, args.join(" ") + " : " + r.stderr);
 			assert.equal(r.json.erreur.sortie, 2);
@@ -108,13 +108,13 @@ describe("CLI outil", () => {
 		// Sans .outil.json ni options : usage.
 		assert.equal((await outil(["connexion"], { cwd: dossier })).code, 2);
 		// Jeton refusé par le serveur : 4, rien d'écrit.
-		const faux = await outil(["connexion", "--serveur", u + "/", "--projet", "jardin", "--json"], { cwd: dossier, entree: "wdd_faux\n" });
+		const faux = await outil(["connexion", "--server", u + "/", "--project", "jardin", "--json"], { cwd: dossier, entree: "wdd_faux\n" });
 		assert.equal(faux.code, 4); assert.equal(faux.json.erreur.statut, 401);
 		assert.ok(!fs.existsSync(path.join(dossier, ".outil.json")));
 		// Entrée vide : 1.
-		assert.equal((await outil(["connexion", "--serveur", u, "--projet", "jardin"], { cwd: dossier, entree: "" })).code, 1);
+		assert.equal((await outil(["connexion", "--server", u, "--project", "jardin"], { cwd: dossier, entree: "" })).code, 1);
 		// Bon jeton, avec BOM et CRLF (redirection d'un fichier écrit sous Windows).
-		const r = await outil(["connexion", "--serveur", u + "/", "--projet", "jardin", "--json"], { cwd: dossier, entree: "\uFEFF" + agent + "\r\n" });
+		const r = await outil(["connexion", "--server", u + "/", "--project", "jardin", "--json"], { cwd: dossier, entree: "\uFEFF" + agent + "\r\n" });
 		assert.equal(r.code, 0, r.stderr);
 		assert.equal(r.json.role, "agent"); assert.equal(r.json.configurationCreee, true);
 		const cfg = JSON.parse(fs.readFileSync(path.join(dossier, ".outil.json"), "utf8"));
@@ -129,7 +129,7 @@ describe("CLI outil", () => {
 		const st = await outil(["statut", "--json"], { cwd: dossier });
 		assert.equal(st.code, 0, st.stderr); assert.equal(st.json.role, "agent");
 		// Un .outil.json qui désigne un autre projet : usage (pas de réécriture silencieuse).
-		assert.equal((await outil(["connexion", "--projet", "autre"], { cwd: dossier, entree: agent })).code, 2);
+		assert.equal((await outil(["connexion", "--project", "autre"], { cwd: dossier, entree: agent })).code, 2);
 		// Relancée sans options : reprend .outil.json, ne le réécrit pas.
 		const again = await outil(["connexion", "--json"], { cwd: dossier, entree: agent });
 		assert.equal(again.code, 0); assert.equal(again.json.configurationCreee, false);
@@ -145,7 +145,7 @@ describe("CLI outil", () => {
 		const dossierAutre = path.join(tmp, "code-autre"); fs.mkdirSync(dossierAutre);
 		configurer(dossierAutre, { serveur: u, projet: "autre" });
 		const sans = await outil(["statut", "--json"], { cwd: dossierAutre });
-		assert.equal(sans.code, 4); assert.match(sans.json.erreur.message, /outil connexion/);
+		assert.equal(sans.code, 4); assert.match(sans.json.erreur.message, /vaevia login/);
 		// Jeton dans .outil.json : refusé, sous toute forme.
 		for (const contenu of [{ serveur: u, projet: "jardin", jeton: agent }, { serveur: u, projet: "jardin", auth: { token: "x" } }, { serveur: u, projet: "jardin", note: agent },
 			{ serveur: u, projet: "jardin", authorization: "Bearer " + agent }, { serveur: u, projet: "jardin", entetes: ["Authorization: Bearer " + agent] },
@@ -188,32 +188,32 @@ describe("CLI outil", () => {
 		assert.ok(h.stdout.includes(`dossier de travail : ${t.json.travail} (hors du dépôt`), h.stdout);
 	});
 
-	test("retours liste : --statut filtre vraiment, --dossier écrit {id, version, donnees} et retire les restes, voir", async () => {
+	test("retours liste : --status filtre vraiment, --dir écrit {id, version, donnees} et retire les restes, voir", async () => {
 		configurer();
 		const a = await nouveau({ ref: "liste-a" }), b = await nouveau({ ref: "liste-b" });
 		await appel(u, "/api/p/jardin/retours/batch", { bearer: agent, corps: { ecritures: [{ id: b, version: 1, champs: { status: "fait", reply: "ok", replied: new Date().toISOString(), updated: new Date().toISOString() } }] } });
 		const tous = await outil(["retours", "liste", "--json"], { env: { OUTIL_JETON: agent } });
-		const nv = await outil(["retours", "liste", "--statut", "nouveau,pris", "--json"], { env: { OUTIL_JETON: agent } });
+		const nv = await outil(["retours", "liste", "--status", "nouveau,pris", "--json"], { env: { OUTIL_JETON: agent } });
 		assert.equal(nv.code, 0);
 		assert.ok(tous.json.docs.some((d: any) => d.id === b));
 		assert.ok(nv.json.docs.some((d: any) => d.id === a));
-		assert.ok(!nv.json.docs.some((d: any) => d.id === b), "le filtre --statut est appliqué");
+		assert.ok(!nv.json.docs.some((d: any) => d.id === b), "le filtre --status est appliqué");
 		assert.ok(nv.json.docs.every((d: any) => ["nouveau", "pris"].includes(d.donnees.status)));
 		const travail = path.join(tmp, "travail", "retours");
-		const l1 = await outil(["retours", "liste", "--dossier", travail, "--json"], { env: { OUTIL_JETON: agent } });
+		const l1 = await outil(["retours", "liste", "--dir", travail, "--json"], { env: { OUTIL_JETON: agent } });
 		assert.equal(l1.json.ecrits, tous.json.docs.length);
 		const fb = JSON.parse(fs.readFileSync(path.join(travail, b + ".json"), "utf8"));
 		assert.deepEqual(Object.keys(fb), ["id", "version", "donnees"]);
 		assert.equal(fb.version, 2); assert.equal(fb.donnees.status, "fait");
 		fs.writeFileSync(path.join(travail, "a-moi.json"), "{}");
 		fs.writeFileSync(path.join(travail, "Notes.json"), "{\"x\":1}");
-		const l2 = await outil(["retours", "liste", "--statut", "nouveau", "--dossier", travail, "--json"], { env: { OUTIL_JETON: agent } });
+		const l2 = await outil(["retours", "liste", "--status", "nouveau", "--dir", travail, "--json"], { env: { OUTIL_JETON: agent } });
 		assert.ok(l2.json.retires >= 1);
 		assert.ok(!fs.existsSync(path.join(travail, b + ".json")), "reste d'une liste précédente retiré");
 		assert.ok(fs.existsSync(path.join(travail, a + ".json")));
 		assert.ok(fs.existsSync(path.join(travail, "a-moi.json")) && fs.existsSync(path.join(travail, "Notes.json")), "les autres fichiers ne sont pas touchés");
 		// Sortie lisible.
-		const h = await outil(["retours", "liste", "--statut", "nouveau"], { env: { OUTIL_JETON: agent } });
+		const h = await outil(["retours", "liste", "--status", "nouveau"], { env: { OUTIL_JETON: agent } });
 		assert.match(h.stdout, new RegExp(`${a}  v1  nouveau`));
 		// voir
 		const v = await outil(["retours", "voir", b, "--json"], { env: { OUTIL_JETON: agent } });
@@ -221,23 +221,23 @@ describe("CLI outil", () => {
 		assert.equal((await outil(["retours", "voir", "Inexistant1", "--json"], { env: { OUTIL_JETON: agent } })).code, 1);
 	});
 
-	test("retours liste sans --dossier : <travail>/retours (dossier de travail d'outil statut), chemin affiché ; --dossier n'y touche pas ; sans dossier de travail : la liste seule", async () => {
+	test("retours liste sans --dir : <travail>/retours (dossier de travail d'vaevia status), chemin affiché ; --dir n'y touche pas ; sans dossier de travail : la liste seule", async () => {
 		configurer();
 		const a = await nouveau({ ref: "liste-defaut" });
 		const ici = { OUTIL_JETON: agent, LOCALAPPDATA: path.join(tmp, "localappdata-liste"), XDG_CACHE_HOME: path.join(tmp, "cache-liste") };
 		const attendu = path.join(process.platform === "win32" ? path.join(ici.LOCALAPPDATA, "outil", "travail", "jardin") : path.join(ici.XDG_CACHE_HOME, "outil", "travail", "jardin"), "retours");
 		const st = await outil(["statut", "--json"], { env: ici });
-		assert.equal(path.join(st.json.travail, "retours"), attendu, "même dossier de travail qu'outil statut");
-		const l = await outil(["retours", "liste", "--statut", "nouveau", "--json"], { env: ici });
+		assert.equal(path.join(st.json.travail, "retours"), attendu, "même dossier de travail qu'vaevia status");
+		const l = await outil(["retours", "liste", "--status", "nouveau", "--json"], { env: ici });
 		assert.equal(l.code, 0, l.stderr);
 		assert.equal(l.json.dossier, attendu); assert.equal(l.json.ecrits, l.json.docs.length); assert.ok(l.json.docs.some((d: any) => d.id === a));
 		assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(attendu, a + ".json"), "utf8"))), ["id", "version", "donnees"]);
-		const h = await outil(["retours", "liste", "--statut", "nouveau"], { env: ici });
+		const h = await outil(["retours", "liste", "--status", "nouveau"], { env: ici });
 		assert.ok(h.stdout.includes(`fichier(s) écrit(s) dans ${attendu}`), h.stdout);
-		// --dossier explicite : comportement inchangé, le dossier par défaut n'est pas touché.
+		// --dir explicite : comportement inchangé, le dossier par défaut n'est pas touché.
 		const avant = fs.readdirSync(attendu).sort();
 		const autre = path.join(tmp, "travail-explicite");
-		const e = await outil(["retours", "liste", "--statut", "fait", "--dossier", autre, "--json"], { env: ici });
+		const e = await outil(["retours", "liste", "--status", "fait", "--dir", autre, "--json"], { env: ici });
 		assert.equal(e.json.dossier, autre);
 		assert.deepEqual(fs.readdirSync(attendu).sort(), avant);
 		// Windows sans LOCALAPPDATA : la liste seule, sortie 0, aucun fichier écrit (ailleurs, HOME suffit toujours).
@@ -253,7 +253,7 @@ describe("CLI outil", () => {
 		configurer();
 		const id = await nouveau({ ref: "repondre" });
 		const avant = Date.now();
-		const r = await outil(["retours", "repondre", id, "--statut", "fait", "--version", "1", "--texte", "Fait (J1) : 4 jours → 3 jours.", "--json"], { env: { OUTIL_JETON: agent } });
+		const r = await outil(["retours", "repondre", id, "--status", "fait", "--version", "1", "--text", "Fait (J1) : 4 jours → 3 jours.", "--json"], { env: { OUTIL_JETON: agent } });
 		const apres = Date.now();
 		assert.equal(r.code, 0, r.stderr);
 		const d = await doc(id);
@@ -267,24 +267,24 @@ describe("CLI outil", () => {
 		assert.deepEqual(r.json.versions, [{ id, version: 2 }]);
 		// Version périmée : 3, document à jour dans la sortie JSON, rien d'écrit.
 		const n = nbCommits(depot);
-		const c = await outil(["retours", "repondre", id, "--statut", "pris", "--version", "1", "--texte", "Pris.", "--json"], { env: { OUTIL_JETON: agent } });
+		const c = await outil(["retours", "repondre", id, "--status", "pris", "--version", "1", "--text", "Pris.", "--json"], { env: { OUTIL_JETON: agent } });
 		assert.equal(c.code, 3);
 		assert.equal(c.json.erreur.statut, 409); assert.equal(c.json.erreur.document.version, 2); assert.equal(c.json.erreur.document.id, id);
 		assert.equal(nbCommits(depot), n);
 		// Sans --json : le retour à jour est affiché.
-		const h = await outil(["retours", "repondre", id, "--statut", "pris", "--version", "1", "--texte", "Pris."], { env: { OUTIL_JETON: agent } });
+		const h = await outil(["retours", "repondre", id, "--status", "pris", "--version", "1", "--text", "Pris."], { env: { OUTIL_JETON: agent } });
 		assert.equal(h.code, 3); assert.match(h.stdout, /Retour à jour/); assert.match(h.stdout, /version 2/); assert.match(h.stderr, /conflit/);
 		// Texte depuis un fichier (plusieurs lignes, guillemets).
 		const f = path.join(tmp, "reponse.txt"); fs.writeFileSync(f, "Ligne 1 « citée ».\r\nLigne 2 \"x\".\r\n");
-		const tf = await outil(["retours", "repondre", id, "--statut", "question", "--version", "2", "--texte-fichier", f], { env: { OUTIL_JETON: agent } });
+		const tf = await outil(["retours", "repondre", id, "--status", "question", "--version", "2", "--text-file", f], { env: { OUTIL_JETON: agent } });
 		assert.equal(tf.code, 0, tf.stderr);
 		assert.equal((await doc(id)).donnees.reply, "Ligne 1 « citée ».\nLigne 2 \"x\".");
 		// Jeton mainteneur : pas le droit de répondre (403 → 4).
-		const m = await outil(["retours", "repondre", id, "--statut", "fait", "--version", "3", "--texte", "x", "--json"], { env: { OUTIL_JETON: mainteneur } });
+		const m = await outil(["retours", "repondre", id, "--status", "fait", "--version", "3", "--text", "x", "--json"], { env: { OUTIL_JETON: mainteneur } });
 		assert.equal(m.code, 4); assert.equal(m.json.erreur.statut, 403);
 	});
 
-	test("retours repondre --lot : validation locale avant envoi, tout ou rien, 409 → 3, un commit", async () => {
+	test("retours repondre --batch : validation locale avant envoi, tout ou rien, 409 → 3, un commit", async () => {
 		configurer();
 		const ids = [await nouveau({ ref: "lot-1" }), await nouveau({ ref: "lot-2" }), await nouveau({ ref: "lot-3" })];
 		const n0 = nbCommits(depot);
@@ -301,19 +301,19 @@ describe("CLI outil", () => {
 			[], { id: ids[0] },
 		];
 		for (const lot of mauvais) {
-			const r = await outil(["retours", "repondre", "--lot", ecrireJson("lot-mauvais.json", lot), "--json"], { env: { OUTIL_JETON: agent } });
+			const r = await outil(["retours", "repondre", "--batch", ecrireJson("lot-mauvais.json", lot), "--json"], { env: { OUTIL_JETON: agent } });
 			assert.equal(r.code, 1, JSON.stringify(lot).slice(0, 100));
 			assert.match(r.json.erreur.message, /avant envoi/);
 		}
 		const pasJson = path.join(tmp, "lot-casse.json"); fs.writeFileSync(pasJson, "[{");
-		assert.equal((await outil(["retours", "repondre", "--lot", pasJson], { env: { OUTIL_JETON: agent } })).code, 1);
+		assert.equal((await outil(["retours", "repondre", "--batch", pasJson], { env: { OUTIL_JETON: agent } })).code, 1);
 		assert.equal(nbCommits(depot), n0, "rien d'envoyé");
 		// Un lecteur précise le troisième entre la lecture et l'envoi : tout le lot est refusé (3), rien d'écrit.
 		const v3 = (await doc(ids[2])).version;
 		await appel(u, `/api/p/jardin/retours/${ids[2]}`, { cookie: contrib, methode: "PATCH", corps: { champs: { text: "Trop d'eau.\n\n— Précision : surtout en avril", status: "nouveau" }, version: v3 } });
 		const lot = ids.map(id => ({ id, version: 1, statut: "fait", texte: `Fait pour ${id}.` }));
 		const f = ecrireJson("lot.json", lot);
-		const c = await outil(["retours", "repondre", "--lot", f, "--json"], { env: { OUTIL_JETON: agent } });
+		const c = await outil(["retours", "repondre", "--batch", f, "--json"], { env: { OUTIL_JETON: agent } });
 		assert.equal(c.code, 3, c.stderr);
 		assert.equal(c.json.erreur.index, 2); assert.equal(c.json.erreur.id, ids[2]);
 		assert.equal(c.json.erreur.document.version, 2); assert.match(c.json.erreur.document.donnees.text, /surtout en avril/);
@@ -321,7 +321,7 @@ describe("CLI outil", () => {
 		assert.equal(nbCommits(depot), n0 + 1, "seulement la précision du lecteur");
 		// Version corrigée : un seul commit pour le lot.
 		lot[2].version = 2;
-		const ok = await outil(["retours", "repondre", "--lot", ecrireJson("lot.json", lot), "--json"], { env: { OUTIL_JETON: agent } });
+		const ok = await outil(["retours", "repondre", "--batch", ecrireJson("lot.json", lot), "--json"], { env: { OUTIL_JETON: agent } });
 		assert.equal(ok.code, 0, ok.stderr);
 		assert.equal(nbCommits(depot), n0 + 2);
 		assert.equal(git(depot, "log", "-1", "--format=%an|%s").trim(), "Agent CLI (pour adm)|batch : 3 retours");
@@ -330,11 +330,11 @@ describe("CLI outil", () => {
 		// Retour supprimé entre-temps : 404 → 1, avec l'id fautif.
 		const sup = await nouveau({ ref: "supprime" });
 		await appel(u, `/api/p/jardin/retours/${sup}?version=1`, { cookie: contrib, methode: "DELETE" });
-		const r404 = await outil(["retours", "repondre", "--lot", ecrireJson("lot404.json", [{ id: sup, version: 1, statut: "fait", texte: "x" }]), "--json"], { env: { OUTIL_JETON: agent } });
+		const r404 = await outil(["retours", "repondre", "--batch", ecrireJson("lot404.json", [{ id: sup, version: 1, statut: "fait", texte: "x" }]), "--json"], { env: { OUTIL_JETON: agent } });
 		assert.equal(r404.code, 1); assert.equal(r404.json.erreur.statut, 404); assert.equal(r404.json.erreur.id, sup);
 	});
 
-	test("notes envoyer / liste : validation locale (règles de build.js), 409 → 3, --remplacer", async () => {
+	test("notes envoyer / liste : validation locale (règles de build.js), 409 → 3, --replace", async () => {
 		configurer();
 		const n0 = nbCommits(depot);
 		const notes = JSON.parse(fs.readFileSync(path.join(EXEMPLES, "notes_exemple.json"), "utf8"));
@@ -352,7 +352,7 @@ describe("CLI outil", () => {
 		assert.equal(nbCommits(depot), n0 + 1);
 		const again = await outil(["notes", "envoyer", f, "--json"], { env: { OUTIL_JETON: agent } });
 		assert.equal(again.code, 3); assert.equal(again.json.erreur.statut, 409);
-		const idem = await outil(["notes", "envoyer", f, "--remplacer", "--json"], { env: { OUTIL_JETON: agent } });
+		const idem = await outil(["notes", "envoyer", f, "--replace", "--json"], { env: { OUTIL_JETON: agent } });
 		assert.equal(idem.code, 0); assert.equal(idem.json.inchange, true);
 		// Règle entre fichiers (vérifiée par le serveur) : un id déjà pris dans une autre série → 1.
 		const doublon = path.join(dir, "notes_2026-11-14.json");
@@ -466,7 +466,7 @@ describe("CLI outil", () => {
 		configurer();
 		const id = await nouveau({ ref: "par-lien" });
 		const w = await new Promise<number>((ok, ko) => {
-			const p = spawn(process.execPath, [path.join(lien, "outil.ts"), "retours", "repondre", id, "--statut", "fait", "--version", "1", "--texte", "via lien"], { cwd: code, env: { ...env, OUTIL_JETON: agent }, windowsHide: true });
+			const p = spawn(process.execPath, [path.join(lien, "outil.ts"), "retours", "repondre", id, "--status", "fait", "--version", "1", "--text", "via lien"], { cwd: code, env: { ...env, OUTIL_JETON: agent }, windowsHide: true });
 			p.on("error", ko); p.on("close", c => ok(c ?? -1)); p.stdin.end();
 		});
 		assert.equal(w, 0);
@@ -504,7 +504,7 @@ describe("CLI outil", () => {
 		try {
 			const dossier = path.join(tmp, "code-proxy"); fs.mkdirSync(dossier, { recursive: true });
 			configurer(dossier, { serveur: `http://127.0.0.1:${(faux.address() as any).port}`, projet: "jardin" });
-			for (const args of [["statut", "--json"], ["retours", "repondre", "--lot", ecrireJson("lot-proxy.json", [{ id: "Ab1", version: 1, statut: "fait", texte: "x" }]), "--json"]]) {
+			for (const args of [["statut", "--json"], ["retours", "repondre", "--batch", ecrireJson("lot-proxy.json", [{ id: "Ab1", version: 1, statut: "fait", texte: "x" }]), "--json"]]) {
 				const r = await outil(args, { cwd: dossier, env: { OUTIL_JETON: agent } });
 				assert.equal(r.code, 1, r.stderr);
 				assert.match(r.json.erreur.message, /réponse inattendue du serveur \(200, pas du JSON : text\/html\)/);
@@ -521,7 +521,7 @@ describe("CLI outil", () => {
 		assert.ok(r.stderr.includes(`connexion à jardin sur ${u} (serveur et projet lus dans ${path.join(dossier, ".outil.json")})`), r.stderr);
 		assert.ok(!r.stderr.includes(agent));
 		const aide = await outil(["aide", "importer-artifact"]);
-		assert.match(aide.stdout, /read -rs OUTIL_JETON/); assert.ok(!/OUTIL_JETON=</.test(aide.stdout), "pas de jeton sur la ligne de commande");
+		assert.match(aide.stdout, /read -rs VAEVIA_TOKEN/); assert.ok(!/(VAEVIA_TOKEN|OUTIL_JETON)=</.test(aide.stdout), "pas de jeton sur la ligne de commande");
 	});
 
 	test("notes voir : jalons, commits, ids, texte complet des points à valider ; notes liste : jalons déjà pris ; 409 : autre nom", async () => {
@@ -566,7 +566,7 @@ describe("CLI outil", () => {
 		const stj = await outil(["statut", "--json"], { env: { OUTIL_JETON: agent } });
 		assert.ok(!Number.isNaN(Date.parse(stj.json.build.date)) && stj.json.build.date.endsWith("Z"), "ISO gardé dans --json");
 		const id = await nouveau({ ref: "revision" });
-		const rep = await outil(["retours", "repondre", id, "--statut", "fait", "--version", "1", "--texte", "Fait."], { env: { OUTIL_JETON: agent } });
+		const rep = await outil(["retours", "repondre", id, "--status", "fait", "--version", "1", "--text", "Fait."], { env: { OUTIL_JETON: agent } });
 		assert.equal(rep.code, 0, rep.stderr);
 		assert.match(rep.stdout, /enregistré sur le serveur \(révision [0-9a-f]{10}\)/); assert.ok(!/commit/.test(rep.stdout));
 	});

@@ -1,11 +1,11 @@
 # Exporteurs
 
-Complément de `METHODE.md` (§ 4 et § 5). Le schéma complet de `data.json` est dans `site/SCHEMA.md` du dépôt de l'outil ; `site/build.js`, lancé par le serveur à chaque `outil export envoyer`, en est le juge.
+Complément de `METHODE.md` (§ 4 et § 5). Le schéma complet de `data.json` est dans `site/SCHEMA.md` du dépôt de l'outil ; `site/build.js`, lancé par le serveur à chaque `vaevia export send`, en est le juge.
 
 L'exporteur est le seul code propre au projet. Il vit **dans le dépôt du code**, par convention dans `tools/site-retours/` (un seul dossier pour tout le projet, tirets compris, même sous Godot : `res://tools/site-retours/` est valide). Il est commité. Il écrit `data.json` **hors du dépôt**, dans le dossier de travail de l'agent (chemin passé en argument), puis :
 
 ```
-outil export envoyer <dossier de travail>/data.json
+vaevia export send <dossier de travail>/data.json
 ```
 
 Le serveur lit les notes datées de son dépôt de design, construit le Wiki et répond par le numéro de build, le poids et l'URL. Une erreur de construction revient avec le message de `build.js` (code de sortie 1) : la corriger **dans l'exporteur**, jamais en retouchant `data.json` à la main.
@@ -25,17 +25,17 @@ Le serveur lit les notes datées de son dépôt de design, construit le Wiki et 
 
 Pour une pile absente ci-dessous (C++, Rust, Java, base de données, fichiers d'exigences) : même forme. Un petit programme dans `tools/site-retours/`, lancé depuis la racine du dépôt, qui lit ce que le logiciel lit (ou appelle ses propres modules) et écrit le JSON. Si le langage du projet ne sait pas écrire le JSON facilement, faire écrire au projet un fichier intermédiaire (CSV, configuration) et le convertir en Node ou en Python, sans recopier de valeur.
 
-## Kit de départ (`outil exporteur`)
+## Kit de départ (`vaevia exporter`)
 
 Deux exporteurs prêts à poser, le temps d'en écrire un propre au projet :
 
 ```
-outil exporteur donnees     # fichiers JSON ou CSV du projet
-outil exporteur markdown    # documents de design en Markdown (section Markdown, plus bas)
+vaevia exporter data     # fichiers JSON ou CSV du projet
+vaevia exporter markdown    # documents de design en Markdown (section Markdown, plus bas)
 ```
 
-- **Ce que fait la commande** : elle écrit l'exporteur dans `tools/site-retours/` (`export.mjs`, ou `export-md.mjs`), recopié depuis ce document. Si `.outil.json` n'a pas encore de `publier.exporteur`, elle le déclare. Un fichier déjà là n'est jamais remplacé sans `--forcer`.
-- **Ce qu'il reste à faire** : remplir les réglages en tête du fichier (`SOURCES`, ou `DOCS`, `SORTES`, `ORDRE`), choisir les champs utiles à la décision, puis publier (`outil publier`).
+- **Ce que fait la commande** : elle écrit l'exporteur dans `tools/site-retours/` (`export.mjs`, ou `export-md.mjs`), recopié depuis ce document. Si `.outil.json` n'a pas encore de `publier.exporteur`, elle le déclare. Un fichier déjà là n'est jamais remplacé sans `--force`.
+- **Ce qu'il reste à faire** : remplir les réglages en tête du fichier (`SOURCES`, ou `DOCS`, `SORTES`, `ORDRE`), choisir les champs utiles à la décision, puis publier (`vaevia publish`).
 - **Limite** : un exporteur générique lit des fichiers. Une valeur calculée par le jeu ou l'application (dégâts réels, seuil appliqué) demande un exporteur qui appelle les fonctions du projet (sections par moteur et par langage, plus bas). YAML : le convertir avec l'outil du projet, ou écrire l'exporteur dans la pile du projet, qui sait déjà le lire.
 
 L'exporteur « donnees » (vérifié avec `build.js` sur un JSON indexé, avec image et virgule décimale, et un CSV à « ; » avec une cellule entre guillemets) :
@@ -43,7 +43,7 @@ L'exporteur « donnees » (vérifié avec `build.js` sur un JSON indexé, avec i
 `tools/site-retours/export.mjs` (kit « donnees »)
 ```js
 // node tools/site-retours/export.mjs --out=<chemin du json hors dépôt>
-// Exporteur de départ (outil exporteur donnees) : des fichiers JSON ou CSV du projet → data.json du Wiki. À adapter :
+// Exporteur de départ (vaevia exporter data) : des fichiers JSON ou CSV du projet → data.json du Wiki. À adapter :
 // remplir SOURCES (un onglet par fichier), puis choisir les champs utiles à la décision (METHODE § 4, étape 1).
 import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -122,7 +122,7 @@ Si les éléments du projet ont une image (icône, sprite, portrait, capture d'�
 - **Image agrandie** (facultatif) : `image_grande`, une seconde URI `data:` plus grande (512 px au plus), montrée au clic sur l'image de la fiche. Sans elle, le clic montre l'image de la fiche. À garder pour ce qui se juge en grand (sprite, portrait, écran) : le Wiki entier reste sous 16 Mio.
 - **Image introuvable** : pas de champ `image`, la fiche reste lisible ; l'exporteur le dit dans son résumé (« 3 images introuvables »), sans échouer.
 - **Jamais le chemin écrit en texte** dans `fields` (`["Icône", "res://…png"]`) : le build le signale (« image écrite comme du texte : … »).
-- Vérifier le rendu : `outil apercu`, puis regarder les captures (`METHODE.md` § 4).
+- Vérifier le rendu : `vaevia preview`, puis regarder les captures (`METHODE.md` § 4).
 
 **Godot 4** (vérifié avec Godot 4.7 dans un projet sans `.godot/`, lancé par `-s`) :
 ```gdscript
@@ -381,7 +381,7 @@ L'onglet « Écrans » (`METHODE.md` § 4, étape 1) montre chaque écran ou int
 - **Données de démonstration seulement** : aucune capture sur une base réelle ni sur un compte réel. Une capture peut montrer une donnée personnelle ou un secret ; regarde-les avant d'envoyer.
 - **Poids** : WebP pour la grande image (60 à 100 Kio pour 1280 × 800), vignette de 6 à 10 Kio. Trente écrans font environ 3 Mio ; le Wiki entier reste sous 16 Mio.
 - **Deux temps** : le script de captures écrit `ecrans.json` dans le dossier de travail (hors du dépôt) ; l'exporteur le lit et ajoute l'onglet. Les captures se refont quand l'interface change, pas à chaque publication.
-- **Le logiciel à lancer** (moteur, exécutable de l'application, navigateur) : `outil executable <nom>` donne son chemin sur ce poste (enregistré, sinon le `PATH`). Introuvable : `METHODE.md` § 4, « Logiciel à lancer » (le chercher dans ce que dit le projet, mettre en place le script de capture, sinon demander le chemin à l'humain). Les fiches sans image ne viennent qu'en dernier, quand l'humain a dit « sans » ou sous la veille, et le compte rendu le dit.
+- **Le logiciel à lancer** (moteur, exécutable de l'application, navigateur) : `vaevia executable <nom>` donne son chemin sur ce poste (enregistré, sinon le `PATH`). Introuvable : `METHODE.md` § 4, « Logiciel à lancer » (le chercher dans ce que dit le projet, mettre en place le script de capture, sinon demander le chemin à l'humain). Les fiches sans image ne viennent qu'en dernier, quand l'humain a dit « sans » ou sous la veille, et le compte rendu le dit.
 
 **Application web** (vérifié avec Edge sur une page servie en local : 3 écrans, 237 Kio). Le script ouvre Edge ou Chrome sans fenêtre par le protocole DevTools, sans dépendance. Il attend l'élément voulu, puis prend la grande image et la vignette par `Page.captureScreenshot` avec `clip.scale`. L'application doit tourner (`--base`).
 
@@ -441,7 +441,7 @@ process.exit(ratees ? 1 : 0);
 ```
 godot --path . --position -3000,-3000 -s res://tools/site-retours/captures.gd -- --out=<dossier de travail>
 ```
-Godot hors du `PATH` : `outil executable godot` donne son chemin sur ce poste ; introuvable, `METHODE.md` § 4, « Logiciel à lancer ». Dans `publier.exporteur`, garde le nom nu (`"godot"`) : `outil publier` lance le chemin enregistré.
+Godot hors du `PATH` : `vaevia executable godot` donne son chemin sur ce poste ; introuvable, `METHODE.md` § 4, « Logiciel à lancer ». Dans `publier.exporteur`, garde le nom nu (`"godot"`) : `vaevia publish` lance le chemin enregistré.
 
 `tools/site-retours/captures.gd`
 ```gdscript
@@ -490,10 +490,10 @@ func _capturer() -> void:
 
 Pour une scène qui demande un état (une partie en cours, un inventaire rempli), le script la prépare avant la capture, avec les fonctions du jeu et des données de démonstration. Unity : même principe, avec `ScreenCapture.CaptureScreenshotAsTexture()` dans un script d'éditeur lancé en mode lecture (non vérifié ici).
 
-**Logiciel de bureau Windows** (Win32, WinForms, WPF, Qt… ; vérifié avec la Table des caractères de Windows 11, sous Windows PowerShell 5.1 et PowerShell 7 : 2 écrans, 252 Kio). Pas de dépendance : le script lance l'exécutable, attend sa fenêtre, la met à 1280 × 800, la capture par `PrintWindow` (même cachée derrière une autre fenêtre), retire la bordure invisible de Windows, puis ferme le logiciel. Un écran = un lancement, avec ses arguments (un fichier de démonstration à ouvrir, une vue). Il faut une session Windows ouverte. Le chemin de l'exécutable vient d'`outil executable <nom>` ; le script ne le cherche pas lui-même.
+**Logiciel de bureau Windows** (Win32, WinForms, WPF, Qt… ; vérifié avec la Table des caractères de Windows 11, sous Windows PowerShell 5.1 et PowerShell 7 : 2 écrans, 252 Kio). Pas de dépendance : le script lance l'exécutable, attend sa fenêtre, la met à 1280 × 800, la capture par `PrintWindow` (même cachée derrière une autre fenêtre), retire la bordure invisible de Windows, puis ferme le logiciel. Un écran = un lancement, avec ses arguments (un fichier de démonstration à ouvrir, une vue). Il faut une session Windows ouverte. Le chemin de l'exécutable vient d'`vaevia executable <nom>` ; le script ne le cherche pas lui-même.
 
 ```
-outil executable appli
+vaevia executable appli
 pwsh -NoProfile -File tools/site-retours/captures-fenetre.ps1 -Exe "<chemin affiché>" -Out <dossier de travail>
 ```
 Sans PowerShell 7 (`pwsh`) : `powershell -NoProfile -ExecutionPolicy Bypass -File …`. Windows PowerShell 5.1 lit un script sans BOM comme de l'ANSI et casse les accents : enregistre le fichier en UTF-8 **avec BOM**. Une application qui ouvre sa fenêtre par un lanceur (autre processus) : donne l'exécutable de l'application elle-même. Une fenêtre dessinée par le GPU (jeu, Electron) peut sortir noire : pour un jeu, le script du moteur (Godot plus haut) ; pour Electron, le navigateur sur sa page.
@@ -509,12 +509,12 @@ Sans PowerShell 7 (`pwsh`) : `powershell -NoProfile -ExecutionPolicy Bypass -Fil
 # { "<id>": { "image": "data:image/png;base64,…", "image_grande": "data:image/jpeg;base64,…" } }, que l'exporteur lit.
 # Données de démonstration seulement : jamais un fichier ni un compte réel. Il faut une session ouverte (un bureau).
 param(
-	[Parameter(Mandatory = $true)][string]$Exe,   # chemin donné par « outil executable <nom> »
+	[Parameter(Mandatory = $true)][string]$Exe,   # chemin donné par « vaevia executable <nom> »
 	[Parameter(Mandatory = $true)][string]$Out,
 	[int]$Largeur = 1280, [int]$Hauteur = 800, [int]$Petite = 320
 )
 $ErrorActionPreference = "Stop"
-if (-not (Test-Path -LiteralPath $Exe -PathType Leaf)) { Write-Error "exécutable introuvable : $Exe (outil executable <nom> <chemin>)"; exit 1 }
+if (-not (Test-Path -LiteralPath $Exe -PathType Leaf)) { Write-Error "exécutable introuvable : $Exe (vaevia executable <nom> <chemin>)"; exit 1 }
 # Les écrans : id stable (ref de la fiche), arguments, attente en secondes ; liste tenue dans le dépôt, à côté du script.
 $ecrans = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot "ecrans-fenetre.json") | ConvertFrom-Json   # [{ id, args?, attendre? }]
 Add-Type -AssemblyName System.Drawing

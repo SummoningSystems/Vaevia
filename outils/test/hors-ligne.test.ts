@@ -57,7 +57,7 @@ describe("hors ligne : vérification et paquet", () => {
 		}
 		const node = path.join(base, "node", process.platform === "win32" ? "node.exe" : "node");
 		const aide = spawnSync(node, [path.join(base, "cli", "outil.ts"), "aide"], { encoding: "utf8" });
-		assert.equal(aide.status, 0, aide.stderr); assert.match(aide.stdout, /outil exporteur/);
+		assert.equal(aide.status, 0, aide.stderr); assert.match(aide.stdout, /vaevia exporter/);
 		const port = await new Promise<number>(ok => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const n = (s.address() as net.AddressInfo).port; s.close(() => ok(n)); }); });
 		assert.notEqual(port, 8080);
 		const env = { ...process.env, WDD_DONNEES: path.join(tmp, "donnees"), WDD_PORT: String(port), WDD_HOTE: "127.0.0.1", WDD_URL: `http://127.0.0.1:${port}`, WDD_SAUVEGARDE_HEURES: "0" };

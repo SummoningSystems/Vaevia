@@ -1,4 +1,4 @@
-// Étape 3.5, CLI : « outil publier » (docs/etape3-5-prise-en-main.md § 4) et « outil methode » (§ 6.1), contre un vrai
+// Étape 3.5, CLI : « vaevia publish » (docs/etape3-5-prise-en-main.md § 4) et « vaevia method » (§ 6.1), contre un vrai
 // serveur de test. Faux exporteur en Node (écrit data.json à {data}, échoue, n'écrit rien) ; notes absentes envoyées,
 // identiques sautées, différentes signalées sans remplacement ; dossier de travail hors du dépôt ; clé « publier » de
 // .outil.json acceptée (pas prise pour un secret) ; .cmd refusé sous Windows sans jamais être lancé ; OUTIL_JETON
@@ -27,13 +27,13 @@ if (process.env.FAUX_MODE === "echec") { console.error("boom : sorte inconnue «
 if (process.env.FAUX_MODE === "rien") process.exit(0);
 const data = JSON.parse(fs.readFileSync(${JSON.stringify(path.join(EXEMPLES, "data.json"))}, "utf8"));
 data.title = process.env.FAUX_TITRE || "Publié par le faux exporteur";
-// Date d'export : réécrite à chaque passage, comme un vrai exporteur (--si-change ne la compare pas).
+// Date d'export : réécrite à chaque passage, comme un vrai exporteur (--if-changed ne la compare pas).
 data.generated = new Date().toISOString();
 fs.writeFileSync(out, JSON.stringify(data));
 console.log("export : écrit " + out);
 `;
 
-describe("CLI outil : publier et methode", () => {
+describe("CLI vaevia : publier et methode", () => {
 	let s: Serveur, tmp: string, u: string, env: Record<string, string>, code: string, agent: string, adm: string;
 	before(async () => {
 		tmp = dossierTemp("cli-publier");
@@ -82,23 +82,23 @@ describe("CLI outil : publier et methode", () => {
 	});
 
 	// Étape 3.7, G2 : publication par une CI, avec un jeton « publieur ».
-	test("CI : jeton publieur, --si-change --sans-notes : publie si les données changent, « inchangé » sinon (date d'export ignorée) ; notes refusées au publieur", async () => {
+	test("CI : jeton publieur, --if-changed --no-notes : publie si les données changent, « inchangé » sinon (date d'export ignorée) ; notes refusées au publieur", async () => {
 		configurer(PUBLIER);
 		const pub = (await appel(u, "/api/admin/jetons", { cookie: adm, corps: { projet: "jardin", nom: "CI", role: "publieur" } })).corps.jeton;
 		assert.ok(pub);
 		const ci = (args: string[], extra: Record<string, string> = {}) => lancer(env, args, { cwd: code, env: { OUTIL_JETON: pub, ...extra } });
 		const avant = await dernierBuild();
-		const r1 = await ci(["publier", "--si-change", "--sans-notes", "--json"], { FAUX_TITRE: "Titre CI 1" });
+		const r1 = await ci(["publier", "--if-changed", "--no-notes", "--json"], { FAUX_TITRE: "Titre CI 1" });
 		assert.equal(r1.code, 0, r1.stderr); assert.equal(r1.json.inchange, undefined); assert.equal(r1.json.notes, null);
 		assert.equal(await dernierBuild(), avant + 1);
-		const r2 = await ci(["publier", "--si-change", "--sans-notes", "--json"], { FAUX_TITRE: "Titre CI 1" });
+		const r2 = await ci(["publier", "--if-changed", "--no-notes", "--json"], { FAUX_TITRE: "Titre CI 1" });
 		assert.equal(r2.code, 0, r2.stderr); assert.equal(r2.json.inchange, true); assert.equal(r2.json.build, avant + 1);
 		assert.equal(await dernierBuild(), avant + 1, "rien d'envoyé");
-		const h = await ci(["publier", "--si-change", "--sans-notes"], { FAUX_TITRE: "Titre CI 1" });
+		const h = await ci(["publier", "--if-changed", "--no-notes"], { FAUX_TITRE: "Titre CI 1" });
 		assert.match(h.stdout, new RegExp(`inchangé : data.json identique au build n° ${avant + 1}, rien d'envoyé`));
-		const r3 = await ci(["publier", "--si-change", "--sans-notes", "--json"], { FAUX_TITRE: "Titre CI 2" });
+		const r3 = await ci(["publier", "--if-changed", "--no-notes", "--json"], { FAUX_TITRE: "Titre CI 2" });
 		assert.equal(r3.code, 0, r3.stderr); assert.equal(r3.json.build, avant + 2);
-		// Sans --sans-notes, le publieur bute sur les notes (403) : rien n'est publié.
+		// Sans --no-notes, le publieur bute sur les notes (403) : rien n'est publié.
 		const r4 = await ci(["publier", "--json"], { FAUX_TITRE: "Titre CI 3" });
 		assert.notEqual(r4.code, 0); assert.match(r4.stderr + r4.stdout, /publieur/);
 		assert.equal(await dernierBuild(), avant + 2);
@@ -118,7 +118,7 @@ describe("CLI outil : publier et methode", () => {
 			assert.equal(r.code, 0, r.stderr);
 			assert.deepEqual(r.json.notes.envoyees, ["notes_2026-11-20.json"]);
 			assert.deepEqual(r.json.notes.differentes, ["notes_2026-11-12.json"]);
-			assert.match(r.stderr, /notes_2026-11-12\.json diffère de la version du serveur : non remplacée\. Pour la remplacer : outil notes envoyer .*--remplacer, sur décision d'un humain/);
+			assert.match(r.stderr, /notes_2026-11-12\.json diffère de la version du serveur : non remplacée\. Pour la remplacer : vaevia notes send .*--replace, sur décision d'un humain/);
 			assert.deepEqual(await noteServeur("notes_2026-11-12.json"), avant, "jamais remplacée");
 			const again = await outil(["publier", "--json"]);
 			assert.deepEqual(again.json.notes.identiques, ["notes_2026-11-20.json"]); assert.deepEqual(again.json.notes.envoyees, []);
@@ -226,25 +226,25 @@ describe("CLI outil : publier et methode", () => {
 		assert.ok(agents.includes("une commande simple par appel, ni enchaînement (`;`, `&&`, `|`), ni variable"), "AGENTS.md : une commande simple par appel");
 		assert.match(methode, /^#{2,3} [\d.]+ Lancé par la veille$/m);
 		const veille = methode.slice(methode.search(/^#{2,3} [\d.]+ Lancé par la veille$/m)).split(/^## /m)[0];
-		for (const r of [/OUTIL_DEMANDE/, /[Aa]ucune question/, /`question`/, /aucune commande `git`/, /ni commit, ni push, ni branche/, /stash/, /alerte/, /aucun ticket pris ni modifié/, /--remplacer/, /importer-artifact/, /résumé court sur la sortie standard/, /fichiers modifiés/, /reste `nouveau`/])
+		for (const r of [/OUTIL_DEMANDE/, /[Aa]ucune question/, /`question`/, /aucune commande `git`/, /ni commit, ni push, ni branche/, /stash/, /alerte/, /aucun ticket pris ni modifié/, /--replace/, /importer-artifact/, /résumé court sur la sortie standard/, /fichiers modifiés/, /reste `nouveau`/])
 			assert.match(veille, r, String(r));
-		// § 0 « Mise en place » : installer --oui, montrer le code, jamais de jeton, ligne « vérifier sans écrire », exporteur, reprise sur demande.
+		// § 0 « Mise en place » : installer --yes, montrer le code, jamais de jeton, ligne « vérifier sans écrire », exporteur, reprise sur demande.
 		assert.match(methode, /^## 0\. Mise en place$/m);
 		const zero = methode.slice(methode.indexOf("## 0. Mise en place"), methode.indexOf("## 1. Principes"));
-		for (const r of [/outil installer --oui/, /[Mm]ontre d'abord ce code/, /relance la commande affichée/, /jamais de jeton/, /vérifier sans écrire/, /publier\.exporteur/, /importer-artifact <dossier> --autoriser/, /seulement si l'humain l'a demandé/])
+		for (const r of [/vaevia install --yes/, /[Mm]ontre d'abord ce code/, /relance la commande affichée/, /jamais de jeton/, /vérifier sans écrire/, /publier\.exporteur/, /import-artifact <dossier> --authorize/, /seulement si l'humain l'a demandé/])
 			assert.match(zero, r, String(r));
 		// La phrase de départ (8.4, point 1), mot pour mot : § 0, README racine, cli/README.md (l'aide : test de l'aide).
-		const phrase = "Branche ce dépôt sur le serveur de retours <URL> (projet <P>) avec la CLI outil : lance outil methode et suis le § 0 (si outil manque : <URL>/outil).";
+		const phrase = "Connect this repo to the feedback server <URL> (project <P>) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: <URL>/vaevia).";
 		assert.ok(zero.includes(phrase), "§ 0");
 		for (const f of ["README.md", path.join("cli", "README.md")]) assert.ok(fs.readFileSync(path.join(RACINE, f), "utf8").includes(phrase), f);
-		// Brancher ne passe plus par un jeton collé : outil connexion seulement pour un poste sans navigateur.
-		assert.doesNotMatch(methode, /demande à l'humain de lancer `outil connexion`/);
-		assert.doesNotMatch(methode, /l'humain lance `outil connexion --serveur/);
-		for (const l of methode.split("\n").filter(x => x.includes("outil connexion") && !x.includes("Ce que tu ne fais pas"))) assert.match(l, /sans navigateur/, l);
-		// La boucle cite outil publier ; importer-artifact --autoriser n'est plus interdit quand l'humain demande la reprise.
+		// Brancher ne passe plus par un jeton collé : vaevia login seulement pour un poste sans navigateur.
+		assert.doesNotMatch(methode, /demande à l'humain de lancer `vaevia login`/);
+		assert.doesNotMatch(methode, /l'humain lance `vaevia login --server/);
+		for (const l of methode.split("\n").filter(x => x.includes("vaevia login") && !x.includes("Ce que tu ne fais pas"))) assert.match(l, /sans navigateur/, l);
+		// La boucle cite vaevia publish ; importer-artifact --authorize n'est plus interdit quand l'humain demande la reprise.
 		const boucle = methode.slice(methode.indexOf("## 6. "), methode.indexOf("## 7. "));
-		assert.match(boucle, /`outil publier`/);
-		assert.doesNotMatch(methode, /`outil importer-artifact` \(migration faite par un mainteneur\) : tu ne t'en sers pas/);
+		assert.match(boucle, /`vaevia publish`/);
+		assert.doesNotMatch(methode, /`vaevia import-artifact` \(migration faite par un mainteneur\) : tu ne t'en sers pas/);
 	});
 
 	test("METHODE.md et exporteurs.md : leçons de la répétition 3.6 (vérification lancée, deux formes de règle, autre pile dite, .uid hors commit)", () => {
@@ -265,20 +265,20 @@ describe("CLI outil : publier et methode", () => {
 		assert.match(exporteurs, /`\.uid` à côté de chaque script[^\n]*hors de la liste des fichiers à commiter/);
 	});
 
-	test("methode : affiche METHODE.md de l'outil, ou son chemin (--chemin), depuis n'importe quel dossier ; --json", async () => {
+	test("methode : affiche METHODE.md de l'outil, ou son chemin (--path), depuis n'importe quel dossier ; --json", async () => {
 		const ailleurs = path.join(tmp, "ailleurs"); fs.mkdirSync(ailleurs, { recursive: true });
 		const attendu = path.join(RACINE, "methode", "METHODE.md");
 		const r = await lancer(env, ["methode"], { cwd: ailleurs });
 		assert.equal(r.code, 0, r.stderr);
 		assert.equal(r.stdout.trimEnd(), fs.readFileSync(attendu, "utf8").trimEnd());
-		const c = await lancer(env, ["methode", "--chemin"], { cwd: ailleurs });
+		const c = await lancer(env, ["methode", "--path"], { cwd: ailleurs });
 		assert.equal(c.code, 0); assert.equal(c.stdout.trim(), attendu);
 		const j = await lancer(env, ["methode", "--json"], { cwd: ailleurs });
 		assert.equal(j.json.chemin, attendu); assert.match(j.json.texte, /^# Méthode/);
-		assert.deepEqual((await lancer(env, ["methode", "--chemin", "--json"], { cwd: ailleurs })).json, { chemin: attendu });
+		assert.deepEqual((await lancer(env, ["methode", "--path", "--json"], { cwd: ailleurs })).json, { chemin: attendu });
 		assert.equal((await lancer(env, ["methode", "x"], { cwd: ailleurs })).code, 2);
 		// L'aide liste les commandes de l'étape 3.5.
 		const aide = await lancer(env, ["aide"], { cwd: ailleurs });
-		for (const x of ["outil brancher", "outil publier", "outil methode", "--autoriser"]) assert.ok(aide.stdout.includes(x), x);
+		for (const x of ["vaevia connect", "vaevia publish", "vaevia method", "--authorize"]) assert.ok(aide.stdout.includes(x), x);
 	});
 });

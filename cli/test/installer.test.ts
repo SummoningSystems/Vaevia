@@ -1,8 +1,8 @@
-// Étape 3.5, CLI : « outil installer » (docs/etape3-5-prise-en-main.md § 3), contre un vrai serveur de test, dans des
-// dépôts Git temporaires. Deux temps sans terminal (rien d'écrit avant le jeton, puis --oui attend le clic et
+// Étape 3.5, CLI : « vaevia install » (docs/etape3-5-prise-en-main.md § 3), contre un vrai serveur de test, dans des
+// dépôts Git temporaires. Deux temps sans terminal (rien d'écrit avant le jeton, puis --yes attend le clic et
 // continue) ; idempotence (relancée : rien ne change) ; AGENTS.md absent, présent sans bloc, présent avec un bloc
 // ancien (ligne « vérifier sans écrire » remplie gardée, CRLF gardé) ; CLAUDE.md et raccourci ; sans terminal et sans
-// --oui (sauté et listé) ; questions O/N dans un terminal (simulé) ; refus hors Git et du dépôt de l'outil ; ancien
+// --yes (sauté et listé) ; questions O/N dans un terminal (simulé) ; refus hors Git et du dépôt de l'outil ; ancien
 // tools/site-retours avec un faux export.mjs (réussite, puis échec rapporté, clé gardée) ; .outil.json complété sans
 // perdre de clé ; aucune opération Git d'écriture ; aucun jeton dans les sorties ni dans les fichiers du dépôt.
 // Lancement : WDD_TESTS_TMP=<dossier hors dépôt> node --test "cli/test/*.test.ts"
@@ -34,7 +34,7 @@ fs.writeFileSync(out, JSON.stringify(data));
 
 const git = (d: string, ...a: string[]) => execFileSync("git", a, { cwd: d, encoding: "utf8", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" } });
 
-describe("CLI outil : installer", () => {
+describe("CLI vaevia : installer", () => {
 	let s: Serveur, tmp: string, u: string, env: Record<string, string>, maud: string, adm: string;
 	let n = 0;
 	before(async () => {
@@ -99,36 +99,36 @@ describe("CLI outil : installer", () => {
 	test("hors d'un dépôt Git : 1 ; dans le dépôt de l'outil : 1 ; rien n'est écrit", async () => {
 		const hors = path.join(tmp, "hors-git");
 		fs.mkdirSync(hors, { recursive: true });
-		const r1 = await outil(["installer", "--serveur", u, "--projet", "jardin", "--json"], hors);
+		const r1 = await outil(["installer", "--server", u, "--project", "jardin", "--json"], hors);
 		assert.equal(r1.code, 1, r1.stderr); assert.match(r1.json.erreur.message, /pas dans un dépôt Git/);
 		assert.match(r1.json.erreur.message, /documents de design seuls[^\n]*git init, avec l'accord de l'humain/);
 		assert.deepEqual(fs.readdirSync(hors), []);
 		const d = depot({ "serveur/src/principal.ts": "// faux\n", "methode/METHODE.md": "# faux\n" });
 		const avant = etatGit(d);
-		const r2 = await outil(["installer", "--serveur", u, "--projet", "jardin", "--oui", "--json"], path.join(d, "serveur"));
+		const r2 = await outil(["installer", "--server", u, "--project", "jardin", "--yes", "--json"], path.join(d, "serveur"));
 		assert.equal(r2.code, 1, r2.stderr); assert.match(r2.json.erreur.message, /dépôt de l'outil lui-même/);
 		assert.ok(!existe(d, "AGENTS.md") && !existe(d, ".outil.json"));
 		assert.equal(etatGit(d), avant);
 		assert.deepEqual(urlsOuvertes(env), [], "aucun appairage demandé");
 	});
 
-	test("deux temps sans terminal, ancien site, CLAUDE.md : code d'abord (rien d'écrit), puis --oui attend le clic, écrit, publie ; relancée : rien ne change", async () => {
+	test("deux temps sans terminal, ancien site, CLAUDE.md : code d'abord (rien d'écrit), puis --yes attend le clic, écrit, publie ; relancée : rien ne change", async () => {
 		const d = depot({ "CLAUDE.md": "# Consignes\n\nNe pas toucher à data/.\n", "project.godot": "", "tools/site-retours/export.mjs": EXPORTEUR,
 			"tools/site-retours/notes_2026-11-12.json": fs.readFileSync(path.join(EXEMPLES, "notes_exemple.json"), "utf8") });
 		const avantGit = etatGit(d);
 		// Premier temps, lancé d'un sous-dossier : le code, rien d'autre.
 		fs.mkdirSync(path.join(d, "src"));
-		const r1 = await outil(["installer", "--serveur", u, "--projet", "jardin", "--json"], path.join(d, "src"));
+		const r1 = await outil(["installer", "--server", u, "--project", "jardin", "--json"], path.join(d, "src"));
 		assert.equal(r1.code, 0, r1.stderr);
-		assert.equal(r1.json.etat, "attente"); assert.match(r1.json.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/); assert.equal(r1.json.relance, `outil installer --serveur ${u} --projet jardin --oui`);
+		assert.equal(r1.json.etat, "attente"); assert.match(r1.json.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/); assert.equal(r1.json.relance, `vaevia install --server ${u} --project jardin --yes`);
 		assert.equal(r1.json.depot, fs.realpathSync.native(d));
 		assert.ok(r1.stderr.includes(`Ouvre ${u}/appairage?code=${r1.json.code}`), r1.stderr);
 		assert.deepEqual(urlsOuvertes(env), [r1.json.url]);
 		for (const f of ["AGENTS.md", ".outil.json", ".claude", "src/.outil.json"]) assert.ok(!existe(d, f), `${f} écrit avant le jeton`);
 		assert.equal(lire(d, "CLAUDE.md"), "# Consignes\n\nNe pas toucher à data/.\n");
-		// Le clic, puis la relance sans --serveur ni --projet (comme l'agent) : elle reprend l'appairage en cours.
+		// Le clic, puis la relance sans --server ni --project (comme l'agent) : elle reprend l'appairage en cours.
 		assert.equal((await appel(u, `/api/appairage/${r1.json.code}/autoriser`, { cookie: maud, corps: { projet: "jardin", role: "agent" } })).status, 204);
-		const r2 = await outil(["installer", "--oui", "--json"], d);
+		const r2 = await outil(["installer", "--yes", "--json"], d);
 		assert.equal(r2.code, 0, r2.stderr + r2.stdout);
 		const x = r2.json;
 		assert.equal(x.etat, "installe"); assert.equal(x.type, "godot"); assert.equal(x.serveur, u); assert.equal(x.projet, "jardin");
@@ -153,14 +153,14 @@ describe("CLI outil : installer", () => {
 		assert.ok(x.aFaire.some((a: string) => /vérifier sans écrire/.test(a)));
 		assert.ok(x.aFaire.some((a: string) => /reprends les retours de l'ancien site claude\.ai/.test(a)));
 		assert.ok(!x.aFaire.some((a: string) => /écrire l'exporteur/.test(a)));
-		assert.match(x.veille, /^outil veille --memoriser -- claude -p /);
+		assert.match(x.veille, /^vaevia watch --remember -- claude -p /);
 		assert.match(x.veille, /--disallowedTools "Bash\(git \*\)" "PowerShell\(git \*\)" Artifact ArtifactData$/, "aucune commande git, par Bash comme par PowerShell");
 		assert.match(x.veilleVerifier, /ligne « vérifier sans écrire » d'AGENTS\.md/, "le résumé dit d'ajouter les commandes de test à la liste blanche");
 		assert.match(r2.stderr, /ancien site de retours trouvé/);
 		// Aucune opération Git : HEAD, index et branches inchangés.
 		assert.equal(etatGit(d), avantGit);
 		sansJeton(r1); sansJeton(r2); sansJetonDepot(d);
-		// Relancée (sans --oui, sans terminal) : déjà fait, rien ne change, pas de nouvelle publication.
+		// Relancée (sans --yes, sans terminal) : déjà fait, rien ne change, pas de nouvelle publication.
 		const avant = Object.fromEntries(["AGENTS.md", "CLAUDE.md", ".outil.json", ".claude/skills/site-retours-outil/SKILL.md"].map(f => [f, lire(d, f)]));
 		const builds = (await appel(u, "/api/p/jardin/builds", { cookie: maud })).corps.dernier.build;
 		const r3 = await outil(["installer", "--json"], d);
@@ -175,18 +175,18 @@ describe("CLI outil : installer", () => {
 		const r4 = await outil(["installer"], d);
 		assert.equal(r4.code, 0);
 		assert.match(r4.stdout, /connexion : déjà faite/); assert.match(r4.stdout, /AGENTS\.md : déjà à jour/); assert.match(r4.stdout, /à commiter : .*AGENTS\.md/);
-		assert.match(r4.stdout, /aucune opération Git/); assert.match(r4.stdout, /outil veille --memoriser -- claude/);
+		assert.match(r4.stdout, /aucune opération Git/); assert.match(r4.stdout, /vaevia watch --remember -- claude/);
 	});
 
-	test("AGENTS.md présent sans bloc : sans terminal ni --oui, sauté et listé ; avec --oui, ajouté à la fin (contenu gardé, CRLF et BOM gardés)", async () => {
+	test("AGENTS.md présent sans bloc : sans terminal ni --yes, sauté et listé ; avec --yes, ajouté à la fin (contenu gardé, CRLF et BOM gardés)", async () => {
 		await enregistrer("potager");
 		const propre = "\uFEFF# Agents\r\n\r\nRègle maison : tests avant tout.\r\n";
 		const d = depot({ "AGENTS.md": propre, ".outil.json": JSON.stringify({ serveur: u, projet: "potager", equipe: "bleue" }) });
 		const r1 = await outil(["installer", "--json"], d);
 		assert.equal(r1.code, 0, r1.stderr);
 		const f1 = r1.json.fichiers.find((f: any) => f.fichier === "AGENTS.md");
-		assert.equal(f1.action, "saute"); assert.match(f1.detail, /sans terminal ni --oui/);
-		assert.ok(r1.json.aFaire.some((a: string) => /AGENTS\.md : modification sautée : relancer avec --oui/.test(a)), JSON.stringify(r1.json.aFaire));
+		assert.equal(f1.action, "saute"); assert.match(f1.detail, /sans terminal ni --yes/);
+		assert.ok(r1.json.aFaire.some((a: string) => /AGENTS\.md : modification sautée : relancer avec --yes/.test(a)), JSON.stringify(r1.json.aFaire));
 		assert.equal(fs.readFileSync(path.join(d, "AGENTS.md"), "utf8"), propre, "fichier existant non touché");
 		// Clé inconnue : avertissement, gardée ; pas d'exporteur : renvoi à la méthode.
 		assert.ok(r1.json.avertissements.some((a: string) => /clé inconnue « equipe », gardée/.test(a)));
@@ -196,7 +196,7 @@ describe("CLI outil : installer", () => {
 		// Pas de Claude Code ici : ni CLAUDE.md ni raccourci.
 		assert.ok(!existe(d, "CLAUDE.md") && !existe(d, ".claude"));
 		assert.match(r1.json.veille, /<commande de ton agent>/);
-		const r2 = await outil(["installer", "--oui", "--json"], d);
+		const r2 = await outil(["installer", "--yes", "--json"], d);
 		assert.equal(r2.code, 0, r2.stderr);
 		assert.equal(r2.json.fichiers.find((f: any) => f.fichier === "AGENTS.md").action, "ajoute");
 		const t = fs.readFileSync(path.join(d, "AGENTS.md"), "utf8");
@@ -212,7 +212,7 @@ describe("CLI outil : installer", () => {
 		await enregistrer("rucher");
 		const ancien = `# Projet\n\nAvant.\n\n${DEBUT}\n## Ancien bloc\n- vérifier sans écrire dans les données : \`npm test -- --dry\`\n${FIN}\n\nAprès.\n`;
 		const d = depot({ "AGENTS.md": ancien, ".outil.json": JSON.stringify({ serveur: u, projet: "rucher" }), "package.json": "{}" });
-		const r = await outil(["installer", "--oui", "--json"], d);
+		const r = await outil(["installer", "--yes", "--json"], d);
 		assert.equal(r.code, 0, r.stderr);
 		assert.equal(r.json.type, "node");
 		assert.equal(r.json.fichiers.find((f: any) => f.fichier === "AGENTS.md").action, "remplace");
@@ -220,15 +220,15 @@ describe("CLI outil : installer", () => {
 		assert.ok(t.startsWith("# Projet\n\nAvant.\n\n" + DEBUT) && t.endsWith(FIN + "\n\nAprès.\n"), t);
 		assert.ok(t.includes("- vérifier sans écrire dans les données : `npm test -- --dry`"), "ligne remplie gardée");
 		assert.ok(!t.includes("<à compléter par l'agent"));
-		assert.ok(t.includes("`outil methode`") && !t.includes("Ancien bloc"));
+		assert.ok(t.includes("`vaevia method`") && !t.includes("Ancien bloc"));
 		assert.ok(!r.json.aFaire.some((a: string) => /vérifier sans écrire/.test(a)), "ligne déjà remplie : rien à faire");
 		// Idempotent : la ligne gardée ne fait pas « différer » le bloc.
-		const r2 = await outil(["installer", "--oui", "--json"], d);
+		const r2 = await outil(["installer", "--yes", "--json"], d);
 		assert.equal(r2.json.fichiers.find((f: any) => f.fichier === "AGENTS.md").action, "inchange");
 		assert.equal(lire(d, "AGENTS.md"), t);
 		// Bloc mal formé (début sans fin) : non touché, signalé.
 		fs.writeFileSync(path.join(d, "AGENTS.md"), `# Projet\n${DEBUT}\nreste\n`);
-		const r3 = await outil(["installer", "--oui", "--json"], d);
+		const r3 = await outil(["installer", "--yes", "--json"], d);
 		assert.equal(r3.code, 0);
 		assert.equal(r3.json.fichiers.find((f: any) => f.fichier === "AGENTS.md").action, "mal-forme");
 		assert.equal(lire(d, "AGENTS.md"), `# Projet\n${DEBUT}\nreste\n`);
@@ -241,7 +241,7 @@ describe("CLI outil : installer", () => {
 		const questions: string[] = [];
 		const reponses = ["n"]; // AGENTS.md : non ; ensuite Entrée (oui par défaut)
 		const lu = { stdout: "", stderr: "" };
-		const code = await principal(["installer", "--agent", "claude", "--sans-publier", "--json"], {
+		const code = await principal(["installer", "--agent", "claude", "--no-publish", "--json"], {
 			env, cwd: d, terminal: true, stdout: x => { lu.stdout += x + "\n"; }, stderr: x => { lu.stderr += x + "\n"; }, lireEntree: async () => "",
 			question: async (q: string) => { questions.push(q); return reponses.shift() ?? ""; },
 		});
@@ -259,7 +259,7 @@ describe("CLI outil : installer", () => {
 		fs.writeFileSync(path.join(d, ".claude/skills/site-retours-outil/SKILL.md"), "vieux\n");
 		fs.writeFileSync(path.join(d, "CLAUDE.md"), `${DEBUT}\n@VIEUX.md\n${FIN}\n`);
 		questions.length = 0; lu.stdout = "";
-		assert.equal(await principal(["installer", "--sans-publier", "--json"], {
+		assert.equal(await principal(["installer", "--no-publish", "--json"], {
 			env, cwd: d, terminal: true, stdout: x => { lu.stdout += x + "\n"; }, stderr: () => { }, lireEntree: async () => "",
 			question: async (q: string) => { questions.push(q); return q.startsWith("AGENTS.md") ? "non" : ""; },
 		}), 0);
@@ -275,7 +275,7 @@ describe("CLI outil : installer", () => {
 		await enregistrer("verger");
 		const d = depot({ ".outil.json": JSON.stringify({ serveur: u, projet: "verger", publier: { notes: "ailleurs" } }), "tools/site-retours/export.mjs": EXPORTEUR });
 		fs.mkdirSync(path.join(d, "ailleurs"));
-		const r = await outil(["installer", "--oui", "--json"], d, { FAUX_EXPORT: "echec" });
+		const r = await outil(["installer", "--yes", "--json"], d, { FAUX_EXPORT: "echec" });
 		assert.equal(r.code, 1, r.stderr);
 		assert.equal(r.json.etat, "installe", "le résumé reste sur stdout");
 		assert.equal(r.json.publication.etat, "echec"); assert.equal(r.json.publication.code, "exporteur_echec");
@@ -294,7 +294,7 @@ describe("CLI outil : installer", () => {
 		await enregistrer("ruisseau");
 		const d = depot({ ".outil.json": JSON.stringify({ serveur: u, projet: "ruisseau" }), "tools/site-retours/export.mjs": EXPORTEUR });
 		const faux = "wdd_" + "Xy7".repeat(12);
-		const r = await outil(["installer", "--oui", "--json"], d, { OUTIL_JETON: faux });
+		const r = await outil(["installer", "--yes", "--json"], d, { OUTIL_JETON: faux });
 		assert.equal(r.code, 1, r.stderr);
 		assert.equal(r.json.etat, "installe"); assert.equal(r.json.connexion.etat, "deja");
 		assert.equal(r.json.publication.etat, "echec"); assert.match(r.json.publication.message, /^401 /);
@@ -302,16 +302,16 @@ describe("CLI outil : installer", () => {
 		assert.ok(!(r.stdout + r.stderr).includes(faux)); sansJeton(r);
 	});
 
-	test("relance après expiration du code, sans --serveur : un nouveau code sur le même serveur et le même projet", async () => {
+	test("relance après expiration du code, sans --server : un nouveau code sur le même serveur et le même projet", async () => {
 		const d = depot(); // projet sans jeton enregistré (l'appairage ne vérifie pas son existence)
-		const r1 = await outil(["installer", "--serveur", u, "--projet", "etang", "--json"], d);
+		const r1 = await outil(["installer", "--server", u, "--project", "etang", "--json"], d);
 		assert.equal(r1.code, 0, r1.stderr); assert.equal(r1.json.etat, "attente");
 		// Le code a expiré entre-temps (date reculée dans appairages.json).
 		const f = path.join(path.dirname(fichierJetons(env)), "appairages.json");
 		const a = lireJson(f);
 		a[u].etang.permanent.expire = new Date(Date.now() - 1000).toISOString();
 		fs.writeFileSync(f, JSON.stringify(a));
-		const r2 = await outil(["installer", "--oui", "--json"], d);
+		const r2 = await outil(["installer", "--yes", "--json"], d);
 		assert.equal(r2.code, 0, r2.stderr + r2.stdout);
 		assert.equal(r2.json.etat, "attente"); assert.notEqual(r2.json.code, r1.json.code);
 		assert.equal(r2.json.url, `${u}/appairage?code=${r2.json.code}`);
@@ -331,7 +331,7 @@ describe("CLI outil : installer", () => {
 	};
 	const sansInstallation = () => fs.rmSync(dossierInstallation(env), { recursive: true, force: true });
 	// La relance affichée, découpée en arguments (aucune valeur n'y a d'espace dans ces essais).
-	const args = (relance: string) => { assert.match(relance, /^outil installer /); return relance.split(" ").slice(1); };
+	const args = (relance: string) => { assert.match(relance, /^vaevia install /); return relance.split(" ").slice(1); };
 
 	test("liens symboliques et jonctions : jamais suivis ; .claude jonction, AGENTS.md lien (pendant ou non) refusés et listés ; .outil.json lien : refus avant tout appairage", async () => {
 		await enregistrer("liens");
@@ -340,25 +340,25 @@ describe("CLI outil : installer", () => {
 		// 1. .claude est une jonction vers un dossier extérieur.
 		const d = depot({ ".outil.json": JSON.stringify({ serveur: u, projet: "liens" }) });
 		fs.symlinkSync(dehors, path.join(d, ".claude"), "junction");
-		const r = await outil(["installer", "--sans-publier", "--oui", "--json"], d);
+		const r = await outil(["installer", "--no-publish", "--yes", "--json"], d);
 		assert.equal(r.code, 0, r.stderr);
 		assert.deepEqual(fs.readdirSync(dehors), [], "écrit hors du dépôt par la jonction .claude");
 		const f = r.json.fichiers.find((x: any) => x.fichier === ".claude/skills/site-retours-outil/SKILL.md");
 		assert.equal(f.action, "refuse"); assert.match(f.detail, /lien symbolique ou une jonction/);
 		assert.ok(r.json.aFaire.some((a: string) => /\.claude.*lien symbolique ou une jonction/.test(a)), JSON.stringify(r.json.aFaire));
-		// 2. AGENTS.md lien vers un fichier extérieur, existant (avec --oui) puis pendant (sans --oui) : jamais écrit.
+		// 2. AGENTS.md lien vers un fichier extérieur, existant (avec --yes) puis pendant (sans --yes) : jamais écrit.
 		const ext = path.join(dehors, "bashrc");
 		const d2 = depot({ ".outil.json": JSON.stringify({ serveur: u, projet: "liens" }) });
 		fs.writeFileSync(ext, "# fichier de l'utilisateur\n");
 		try { fs.symlinkSync(ext, path.join(d2, "AGENTS.md"), "file"); } catch { return; } // liens symboliques interdits sur ce poste
-		const r2 = await outil(["installer", "--sans-publier", "--oui", "--json"], d2);
+		const r2 = await outil(["installer", "--no-publish", "--yes", "--json"], d2);
 		assert.equal(r2.code, 0, r2.stderr);
 		assert.equal(fs.readFileSync(ext, "utf8"), "# fichier de l'utilisateur\n", "fichier extérieur modifié par le lien AGENTS.md");
 		assert.equal(r2.json.fichiers.find((x: any) => x.fichier === "AGENTS.md").action, "refuse");
 		const absent = path.join(dehors, "absent.md");
 		fs.rmSync(path.join(d2, "AGENTS.md"));
 		fs.symlinkSync(absent, path.join(d2, "AGENTS.md"), "file");
-		const r3 = await outil(["installer", "--sans-publier", "--json"], d2);
+		const r3 = await outil(["installer", "--no-publish", "--json"], d2);
 		assert.equal(r3.code, 0, r3.stderr);
 		assert.ok(!fs.existsSync(absent), "fichier extérieur créé par un lien pendant");
 		// 3. .outil.json lien : refus avant tout appairage (aucun code demandé).
@@ -366,26 +366,26 @@ describe("CLI outil : installer", () => {
 		fs.writeFileSync(path.join(dehors, "config.json"), JSON.stringify({ serveur: u, projet: "liens" }));
 		fs.symlinkSync(path.join(dehors, "config.json"), path.join(d3, ".outil.json"), "file");
 		const a0 = urlsOuvertes(env).length;
-		const r4 = await outil(["installer", "--serveur", u, "--json"], d3);
+		const r4 = await outil(["installer", "--server", u, "--json"], d3);
 		assert.equal(r4.code, 1, r4.stderr); assert.match(r4.json.erreur.message, /lien symbolique ou une jonction/);
 		assert.equal(urlsOuvertes(env).length, a0, "appairage demandé malgré le lien");
 	});
 
-	test(".outil.json existant sans projet : complété seulement avec --oui (sauté sans), BOM et CRLF gardés ; la relance citée ne redemande pas de clic", async () => {
+	test(".outil.json existant sans projet : complété seulement avec --yes (sauté sans), BOM et CRLF gardés ; la relance citée ne redemande pas de clic", async () => {
 		const brut = "\uFEFF{\r\n  \"serveur\": \"" + u + "\"\r\n}\r\n";
 		const d = depot({ ".outil.json": brut });
-		const r1 = await outil(["installer", "--projet", "noyer", "--json"], d);
+		const r1 = await outil(["installer", "--project", "noyer", "--json"], d);
 		assert.equal(r1.code, 0, r1.stderr); assert.equal(r1.json.etat, "attente");
 		assert.equal((await autoriserCode(r1.json.code, "noyer")).status, 204);
-		const r2 = await outil(["installer", "--projet", "noyer", "--json"], d);
+		const r2 = await outil(["installer", "--project", "noyer", "--json"], d);
 		assert.equal(r2.code, 0, r2.stderr + r2.stdout);
 		assert.equal(r2.json.connexion.etat, "branche");
-		assert.equal(fs.readFileSync(path.join(d, ".outil.json"), "utf8"), brut, ".outil.json modifié sans question ni --oui");
+		assert.equal(fs.readFileSync(path.join(d, ".outil.json"), "utf8"), brut, ".outil.json modifié sans question ni --yes");
 		assert.equal(r2.json.fichiers.find((x: any) => x.fichier === ".outil.json").action, "saute");
 		assert.equal(r2.json.publication.etat, "saute", "publication tentée avec un .outil.json sans projet");
 		const a = r2.json.aFaire.find((x: string) => /^\.outil\.json : modification sautée/.test(x));
-		const relance = /« (outil installer [^»]+) »/.exec(a)![1];
-		assert.match(relance, /--projet noyer/); assert.match(relance, /--oui$/);
+		const relance = /« (vaevia install [^»]+) »/.exec(a)![1];
+		assert.match(relance, /--project noyer/); assert.match(relance, /--yes$/);
 		const r3 = await outil([...args(relance), "--json"], d);
 		assert.equal(r3.code, 0, r3.stderr);
 		assert.equal(r3.json.connexion.etat, "deja", "un second clic demandé");
@@ -394,43 +394,43 @@ describe("CLI outil : installer", () => {
 		assert.deepEqual(JSON.parse(apres.slice(1)), { serveur: u, projet: "noyer" });
 	});
 
-	test("relance sans --serveur : l'appairage en cours l'emporte sur installation.json (autre serveur)", async () => {
+	test("relance sans --server : l'appairage en cours l'emporte sur installation.json (autre serveur)", async () => {
 		installation("http://127.0.0.1:1");
 		try {
 			const d = depot();
-			const r1 = await outil(["installer", "--serveur", u, "--projet", "pommier", "--oui", "--json"], d);
+			const r1 = await outil(["installer", "--server", u, "--project", "pommier", "--yes", "--json"], d);
 			assert.equal(r1.code, 0, r1.stderr); assert.equal(r1.json.etat, "attente");
 			assert.equal((await autoriserCode(r1.json.code, "pommier")).status, 204);
-			const r2 = await outil(["installer", "--oui", "--json"], d);
+			const r2 = await outil(["installer", "--yes", "--json"], d);
 			assert.equal(r2.code, 0, r2.stderr + r2.stdout);
 			assert.equal(r2.json.etat, "installe"); assert.equal(r2.json.serveur, u); assert.equal(r2.json.projet, "pommier");
 		} finally { sansInstallation(); }
 	});
 
-	test("relance : la commande affichée reprend --projet, --agent claude, --sans-publier ; « --oui » seul reprend l'appairage gardé quel que soit son projet (pas de second code)", async () => {
+	test("relance : la commande affichée reprend --project, --agent claude, --no-publish ; « --yes » seul reprend l'appairage gardé quel que soit son projet (pas de second code)", async () => {
 		installation(u);
 		try {
 			// 1. La relance affichée garde les options du premier appel.
 			const d = depot();
-			const r1 = await outil(["installer", "--projet", "prunier", "--agent", "claude", "--sans-publier", "--oui", "--json"], d);
+			const r1 = await outil(["installer", "--project", "prunier", "--agent", "claude", "--no-publish", "--yes", "--json"], d);
 			assert.equal(r1.code, 0, r1.stderr); assert.equal(r1.json.etat, "attente");
-			assert.equal(r1.json.relance, `outil installer --serveur ${u} --projet prunier --agent claude --sans-publier --oui`);
+			assert.equal(r1.json.relance, `vaevia install --server ${u} --project prunier --agent claude --no-publish --yes`);
 			assert.ok(r1.stderr.includes(`Relance après le clic : ${r1.json.relance}`), r1.stderr);
-			assert.ok(!r1.stderr.includes("--attendre"), "message qui cite --attendre alors que la relance est --oui");
+			assert.ok(!r1.stderr.includes("--wait"), "message qui cite --wait alors que la relance est --yes");
 			assert.equal((await autoriserCode(r1.json.code, "prunier")).status, 204);
 			const r2 = await outil([...args(r1.json.relance), "--json"], d);
 			assert.equal(r2.code, 0, r2.stderr + r2.stdout);
 			assert.equal(r2.json.etat, "installe"); assert.equal(r2.json.projet, "prunier");
 			assert.ok(existe(d, ".claude/skills/site-retours-outil/SKILL.md") && existe(d, "CLAUDE.md"), "raccourci Claude oublié");
-			assert.equal(r2.json.publication.etat, "saute", "--sans-publier oublié");
+			assert.equal(r2.json.publication.etat, "saute", "--no-publish oublié");
 			assert.match(r2.json.veille, /claude -p/);
-			// 2. « outil installer --oui » seul, après un premier appel avec --projet : même appairage, pas de nouveau code.
+			// 2. « vaevia install --yes » seul, après un premier appel avec --project : même appairage, pas de nouveau code.
 			const d2 = depot();
-			const a1 = await outil(["installer", "--projet", "cerisier", "--oui", "--json"], d2);
+			const a1 = await outil(["installer", "--project", "cerisier", "--yes", "--json"], d2);
 			assert.equal(a1.json.etat, "attente");
 			const ouverts = urlsOuvertes(env).length;
 			assert.equal((await autoriserCode(a1.json.code, "cerisier")).status, 204);
-			const a2 = await outil(["installer", "--oui", "--json"], d2);
+			const a2 = await outil(["installer", "--yes", "--json"], d2);
 			assert.equal(a2.code, 0, a2.stderr + a2.stdout);
 			assert.equal(a2.json.etat, "installe", "nouveau code au lieu de reprendre l'appairage"); assert.equal(a2.json.projet, "cerisier");
 			assert.equal(urlsOuvertes(env).length, ouverts, "navigateur rouvert");
@@ -439,32 +439,32 @@ describe("CLI outil : installer", () => {
 
 	test("un appairage en attente d'un autre dépôt n'est jamais repris : un premier appel ailleurs a son propre code", async () => {
 		const a = depot(), b = depot();
-		const ra = await outil(["installer", "--serveur", u, "--projet", "mare", "--json"], a); // projet sans jeton enregistré
+		const ra = await outil(["installer", "--server", u, "--project", "mare", "--json"], a); // projet sans jeton enregistré
 		assert.equal(ra.code, 0, ra.stderr); assert.equal(ra.json.etat, "attente");
 		const t0 = Date.now();
-		const rb = await outil(["installer", "--serveur", u, "--json"], b);
+		const rb = await outil(["installer", "--server", u, "--json"], b);
 		assert.equal(rb.code, 0, rb.stderr); assert.equal(rb.json.etat, "attente");
 		assert.notEqual(rb.json.code, ra.json.code, "le code d'un autre dépôt est repris");
-		assert.doesNotMatch(rb.json.relance, /--projet/);
+		assert.doesNotMatch(rb.json.relance, /--project/);
 		assert.ok(Date.now() - t0 < 30000, "attente sur le code d'un autre dépôt");
 		// Ménage.
 		for (const c of [ra.json.code, rb.json.code]) assert.equal((await appel(u, `/api/appairage/${c}/refuser`, { cookie: adm, methode: "POST" })).status, 204);
-		for (const d of [a, b]) assert.equal((await outil(["installer", "--oui", "--json"], d)).code, 4);
+		for (const d of [a, b]) assert.equal((await outil(["installer", "--yes", "--json"], d)).code, 4);
 	});
 
-	test("refus, puis projet autorisé différent : la relance citée porte --serveur et --projet, et elle marche", async () => {
+	test("refus, puis projet autorisé différent : la relance citée porte --server et --project, et elle marche", async () => {
 		const d = depot();
-		const r1 = await outil(["installer", "--serveur", u, "--projet", "tilleul", "--json"], d);
+		const r1 = await outil(["installer", "--server", u, "--project", "tilleul", "--json"], d);
 		assert.equal(r1.code, 0, r1.stderr);
 		assert.equal((await appel(u, `/api/appairage/${r1.json.code}/refuser`, { cookie: adm, methode: "POST" })).status, 204);
-		const r2 = await outil(["installer", "--oui", "--json"], d);
+		const r2 = await outil(["installer", "--yes", "--json"], d);
 		assert.equal(r2.code, 4, r2.stderr);
-		const relance = `outil installer --serveur ${u} --projet tilleul --oui`;
+		const relance = `vaevia install --server ${u} --project tilleul --yes`;
 		assert.ok(r2.json.erreur.message.includes(relance), r2.json.erreur.message);
 		const r3 = await outil([...args(relance), "--json"], d);
 		assert.equal(r3.code, 0, r3.stderr); assert.equal(r3.json.etat, "attente");
 		assert.equal((await autoriserCode(r3.json.code, "verger")).status, 204);
-		const r4 = await outil(["installer", "--oui", "--json"], d);
+		const r4 = await outil(["installer", "--yes", "--json"], d);
 		assert.equal(r4.code, 1, r4.stderr);
 		assert.ok(r4.json.erreur.message.includes(`(« ${relance} »)`), r4.json.erreur.message);
 	});

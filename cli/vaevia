@@ -1,0 +1,6 @@
+#!/bin/sh
+# Launcher of the Vaevia CLI (Git Bash, macOS, Linux): node cli/outil.ts <command>. Requires Node 24.
+# Same program as cli/outil (former name, still accepted). Put this folder (cli/) on the PATH, or a link to this file.
+ICI=$(dirname "$0")
+[ -L "$0" ] && ICI=$(dirname "$(readlink -f "$0" 2>/dev/null || readlink "$0")")
+exec node "$ICI/outil.ts" "$@"

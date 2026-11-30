@@ -1,5 +1,5 @@
 @echo off
-rem Lanceur de la CLI « outil » (Windows : cmd, PowerShell) : node cli\outil.ts <commande>. Node 24 requis.
+rem Lanceur de la CLI « vaevia » (Windows : cmd, PowerShell) : node cli\outil.ts <commande>. Node 24 requis.
 rem Mettre ce dossier (cli\) dans le PATH.
 rem NoDefaultCurrentDirectoryInExePath : « node » n'est jamais cherché dans le dossier courant (un node.bat ou node.exe
 rem posé dans le dépôt serait sinon lancé) ; setlocal : la variable ne reste pas dans la session cmd qui appelle.

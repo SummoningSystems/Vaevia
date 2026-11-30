@@ -21,7 +21,7 @@ const DOSSIERS = ["serveur/src", "serveur/ui", "site/gabarit", "site/retours", "
 const EXCLUS = /(^|[\\/])(test|tests)([\\/]|$)/;
 // Hôtes qu'un fichier peut citer sans qu'aucun appel n'en parte : bouclage, exemples, espaces de noms XML, documentation
 // affichée (liens montrés à l'humain, jamais chargés).
-const PERMIS = [/^localhost$/, /^127\.0\.0\.1$/, /^\[::1\]$/, /\.invalid$/, /^(www\.)?exemple\.[a-z]+$/, /\.exemple(\.[a-z]+)?$/, /^example\.(com|org)$/, /^git\.exemple$/, /^www\.w3\.org$/,
+const PERMIS = [/^localhost$/, /^127\.0\.0\.1$/, /^\[::1\]$/, /\.invalid$/, /^(www\.)?exemple\.[a-z]+$/, /\.exemple(\.[a-z]+)?$/, /^example\.(com|org)$/, /\.example\.(com|org)$/, /^git\.exemple$/, /^www\.w3\.org$/,
 	/^(hooks\.slack\.com|discord\.com|discordapp\.com|[a-z0-9-]+\.webhook\.office\.com)$/, /^0\.0\.0\.0$/, /^github\.com$/, /^json-schema\.org$/, /^letsencrypt\.org$/, /^claude\.ai$/,
 	// Liens montrés par l'installeur quand Node ou Git manquent (à ouvrir par l'humain), jamais téléchargés par l'outil ;
 	// exemple de lien dans un commentaire de markdown.js.

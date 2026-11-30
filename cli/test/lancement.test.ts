@@ -18,7 +18,7 @@ import { commandeNavigateur } from "../appairage.ts";
 
 const WIN = process.platform === "win32";
 
-describe("CLI outil : lancement des programmes", () => {
+describe("CLI vaevia : lancement des programmes", () => {
 	let tmp: string, env: Record<string, string>;
 	before(() => {
 		tmp = dossierTemp("cli-lancement");
@@ -49,13 +49,13 @@ describe("CLI outil : lancement des programmes", () => {
 		assert.deepEqual(commandeNavigateur({}, url, "linux"), ["xdg-open", [url]]);
 	});
 
-	test("Windows : un git.exe posé dans le dépôt n'est jamais lancé (outil installer, même avec --sans-publier)", { skip: !WIN && "Windows seulement" }, async () => {
+	test("Windows : un git.exe posé dans le dépôt n'est jamais lancé (vaevia install, même avec --no-publish)", { skip: !WIN && "Windows seulement" }, async () => {
 		const d = path.join(tmp, "depot-git");
 		fs.mkdirSync(d, { recursive: true });
 		execFileSync("git", ["init", "-q"], { cwd: d });
 		const temoin = path.join(tmp, "temoin-git.txt");
 		const extra = fauxProgrammes(d, ["git.exe"], temoin);
-		const r = await lancer(env, ["installer", "--sans-publier", "--json"], { cwd: d, env: extra });
+		const r = await lancer(env, ["installer", "--no-publish", "--json"], { cwd: d, env: extra });
 		assert.deepEqual(lireTemoin(temoin), [], "le git.exe du dépôt a été lancé");
 		// Le vrai git a répondu : la racine du dépôt est trouvée ; sans serveur, erreur d'usage (rien d'écrit).
 		assert.equal(r.code, 2, r.stderr);
@@ -69,7 +69,7 @@ describe("CLI outil : lancement des programmes", () => {
 		fs.writeFileSync(path.join(d, "node.bat"), `@echo off\r\necho node.bat>> "${temoin}"\r\n`);
 		const cmd = path.join(env.SystemRoot, "System32", "cmd.exe");
 		const r = await new Promise<{ code: number; stdout: string }>((ok, ko) => {
-			const p = spawn(cmd, ["/d", "/s", "/c", `""${path.join(RACINE, "cli", "outil.cmd")}" methode --chemin"`], { cwd: d, env, windowsHide: true, windowsVerbatimArguments: true });
+			const p = spawn(cmd, ["/d", "/s", "/c", `""${path.join(RACINE, "cli", "outil.cmd")}" methode --path"`], { cwd: d, env, windowsHide: true, windowsVerbatimArguments: true });
 			let stdout = "";
 			p.stdout.setEncoding("utf8"); p.stdout.on("data", c => stdout += c);
 			p.on("error", ko); p.on("close", c => ok({ code: c ?? -1, stdout }));

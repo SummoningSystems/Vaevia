@@ -231,7 +231,7 @@ export function routeur(ctx: Contexte) {
 				const v = versionDe(seg);
 				if (v !== undefined) return ctx.config.urlPages ? versHotePages(ctx, req, res, seg[1], params, v) : await pageProjet(ctx, req, res, seg[1], params, false, v);
 			}
-			// 27/11/2026 : la CLI « outil » et ses scripts d'installation (distribution.ts), hôte principal, sans authentification.
+			// 27/11/2026 : la CLI « vaevia » et ses scripts d'installation (distribution.ts), hôte principal, sans authentification.
 			if (servirOutil(ctx.config.url, VERSION_OUTIL, req, res, seg)) return;
 			if (chemin === "/favicon.ico" && !uiPresente(ctx.config, "favicon.ico")) { res.writeHead(204); return void res.end(); }
 			if (m === "GET" || m === "HEAD") {
@@ -549,12 +549,12 @@ async function apiProjet(ctx: Contexte, req: IncomingMessage, res: ServerRespons
 		if (retires.length) ctx.journal(`rétention : builds ${retires.join(", ")} du projet ${projet} supprimés`);
 		return json(res, 201, r);
 	}
-	// Étape 2 : dernier build (pour « outil statut »), notes, import.
+	// Étape 2 : dernier build (pour « vaevia status »), notes, import.
 	if (r0 === "builds" && seg.length === 1 && m === "GET") {
 		// Étape 3.9, L3 : ?tous=1 ajoute la liste des builds gardés (numéro, dates, résumé).
 		return json(res, 200, { dernier: infoDernierBuild(ctx.racineProjets, projet, ctx.config.site), page: `${ctx.urlPublique(req)}/p/${projet}/`, ...(params.get("tous") === "1" ? { builds: listerBuilds(ctx.racineProjets, projet) } : {}) });
 	}
-	// Étape 3.6 (§ A.1, « outil apercu ») : la page d'un build telle que le serveur la sert à l'appelant (enveloppe,
+	// Étape 3.6 (§ A.1, « vaevia preview ») : la page d'un build telle que le serveur la sert à l'appelant (enveloppe,
 	// bandeau, fins de ligne LF) et la CSP qu'il poserait sur elle. En JSON, jamais en text/html : ouverte par un
 	// navigateur connecté, la page s'exécuterait sinon sur l'origine de la méta-interface, ce qu'évite WDD_URL_PAGES.
 	// Hôte principal seulement (routeurPages ne la laisse pas passer) ; même accès que GET /builds : un jeton d'agent
@@ -801,8 +801,8 @@ async function pageProjet(ctx: Contexte, req: IncomingMessage, res: ServerRespon
 		const brancher = !a.agent && (a.role === "mainteneur" || a.role === "admin")
 			? `<h2>Brancher un dépôt de code</h2><p>Dis à ton agent de code (Claude Code, Codex…), ouvert dans le dossier du dépôt :</p>` +
 			`<p id="phrase-branchement"><code>${esc(phraseBranchement(ctx.urlPublique(req), projet))}</code></p>` +
-			`<p>Si la CLI « outil » manque sur le poste du code, l'agent l'installe depuis le serveur (il faut Node 24 ou plus et Git).</p>` : "";
-		return html(res, 404, pageSimple("Wiki pas encore publié", `<p>Le Wiki du projet « ${esc(titre)} » n'est pas encore publié : l'agent du projet le publie avec <code>outil publier</code> (API : <code>POST /api/p/${esc(projet)}/builds</code>). Les onglets Retours et Kanban sont déjà ouverts.</p>${brancher}`, tete));
+			`<p>Si la CLI « vaevia » manque sur le poste du code, l'agent l'installe depuis le serveur (il faut Node 24 ou plus et Git).</p>` : "";
+		return html(res, 404, pageSimple("Wiki pas encore publié", `<p>Le Wiki du projet « ${esc(titre)} » n'est pas encore publié : l'agent du projet le publie avec <code>vaevia publish</code> (API : <code>POST /api/p/${esc(projet)}/builds</code>). Les onglets Retours et Kanban sont déjà ouverts.</p>${brancher}`, tete));
 	}
 	if (version === "liste" && a.role !== "testeur") {
 		const l = listerBuilds(ctx.racineProjets, projet);

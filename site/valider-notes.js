@@ -1,5 +1,5 @@
 // Notes datées (notes_<date>.json, schéma : SCHEMA.md) : règles de validation partagées par site/build.js, le serveur
-// (PUT /api/p/<projet>/notes/<nom>, serveur/src/notes.ts) et la CLI (outil notes envoyer). Une seule copie des règles :
+// (PUT /api/p/<projet>/notes/<nom>, serveur/src/notes.ts) et la CLI (vaevia notes send). Une seule copie des règles :
 // une note acceptée par le serveur est une note que build.js accepte, et inversement.
 // CommonJS sans dépendance (Node 18 ou plus), comme build.js ; importable depuis un module ES (export par défaut).
 "use strict";
@@ -14,7 +14,7 @@ const show = v => { const s = JSON.stringify(v); return s && s.length > 80 ? s.s
 const NOTE_TAB = { changes: "nouveautes", measures: "mesures", validations: "a-valider" };
 // Fichiers lus par build.js dans un dossier de notes (--notes-dir) et par le serveur dans notes/.
 const FICHIER_NOTES = /^notes_.*\.json$/i;
-// Nom d'un fichier de notes envoyé au serveur (PUT /api/p/<projet>/notes/<nom>, outil notes envoyer) :
+// Nom d'un fichier de notes envoyé au serveur (PUT /api/p/<projet>/notes/<nom>, vaevia notes send) :
 // notes_AAAA-MM-JJ[_suffixe].json, date réelle, suffixe en minuscules (a-z, 0-9, -) : deux noms qui ne diffèrent que
 // par la casse partageraient un fichier sous Windows.
 const NOM_NOTES = /^notes_(\d{4})-(\d\d)-(\d\d)(_[a-z0-9-]{1,40})?\.json$/;

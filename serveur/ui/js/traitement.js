@@ -99,7 +99,7 @@ export function bandeauTraitement(p) {
 			if (!vivant) return;
 			marquer(r);
 			msg.dire(r && r.sans_veilleur
-				? "Demande envoyée. Aucun agent en veille : elle attend qu'un poste lance outil veille (24 h au plus)."
+				? "Demande envoyée. Aucun agent en veille : elle attend qu'un poste lance vaevia watch (24 h au plus)."
 				: "Demande envoyée : l'agent en veille va la prendre.", "succes");
 		} catch (err) {
 			if (!vivant) return;
@@ -130,7 +130,7 @@ export function bandeauTraitement(p) {
 	function ligneVeille() {
 		const v = etat ? etat.veilleurs || [] : [];
 		if (!v.length) return h("p", { class: "veille aucune", dataset: { role: "veille", veilleurs: "0" } },
-			"Aucun agent en veille : sur le poste du code, lancer ", h("code", null, "outil veille"), ".");
+			"Aucun agent en veille : sur le poste du code, lancer ", h("code", null, "vaevia watch"), ".");
 		return h("ul", { class: "veille", dataset: { role: "veille", veilleurs: String(v.length) } }, v.map(x =>
 			h("li", null, "Agent en veille : ", nomPersonne(x), x.poste ? `, sur ${x.poste}` : "", ", vu ", age(x.vu))));
 	}
@@ -141,7 +141,7 @@ export function bandeauTraitement(p) {
 		const parQui = (d.demandeur && d.demandeur.nom ? `, demandée par ${d.demandeur.nom}` : "") + (d.profil ? `, profil « ${d.profil} »` : "");
 		const lignes = d.etat === "attente"
 			? [h("p", null, h("strong", null, LIBELLE_ETAT_DEMANDE.attente), " depuis ", age(d.cree, "duree"), parQui, "."),
-				veilleurs ? null : h("p", { class: "aide" }, "Aucun agent en veille : elle sera prise quand un poste lancera outil veille.")]
+				veilleurs ? null : h("p", { class: "aide" }, "Aucun agent en veille : elle sera prise quand un poste lancera vaevia watch.")]
 			: [h("p", null, h("strong", null, "En cours"), " depuis ", age(d.pris || d.cree, "duree"),
 				d.preneur ? `, par ${nomPersonne(d.preneur)}` : "", d.poste ? ` sur ${d.poste}` : "", parQui, ".")];
 		if (d.annulation_demandee) lignes.push(h("p", { dataset: { role: "annulation-demandee" } }, "Annulation demandée : l'agent s'arrête à son prochain battement."));
