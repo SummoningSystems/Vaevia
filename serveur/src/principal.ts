@@ -14,6 +14,7 @@ import { Flux } from "./flux.ts";
 import { Modes } from "./test-api.ts";
 import { routeur } from "./http.ts";
 import { FICHIER_LIEN_ADMIN, cheminLienAdmin, ecrireLienAdmin, verifierLienAdmin } from "./lien-admin.ts";
+import { Freins } from "./mot-de-passe.ts";
 import { prendreVerrou } from "./verrou.ts";
 import { derniereSauvegarde, lancerSauvegarde } from "./sauvegarde.ts";
 import { Notifieur } from "./notifications.ts";
@@ -50,7 +51,7 @@ async function demarrerVerrouille(config: Config, journal: (m: string) => void, 
 	const sauvegarde: EtatSauvegarde = { dossier: config.sauvegarde, heures: config.sauvegardeHeures, garder: config.sauvegardeGarder, enCours: false, derniere: null };
 	try { sauvegarde.derniere = derniereSauvegarde(config.sauvegarde); } catch { sauvegarde.derniere = null; }
 	const ctx: Contexte = { config, base, flux, modes, depots, racineProjets, configGit, journal, urlPublique,
-		verifierLienAdmin: () => { verifierLienAdmin(config.donnees, base, false, journal); }, essaisCodes: new Map(), sauvegarde, notifieur: null as unknown as Notifieur };
+		verifierLienAdmin: () => { verifierLienAdmin(config.donnees, base, false, journal); }, essaisCodes: new Map(), freinsConnexion: new Freins(), sauvegarde, notifieur: null as unknown as Notifieur };
 
 	// Index de chaque projet relu depuis son dépôt (le dépôt fait foi). Aucun git du serveur ne tourne encore : les
 	// verrous de Git restés d'un arrêt brutal sont supprimés d'abord (sinon toutes les écritures du projet, ou son

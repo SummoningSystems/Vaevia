@@ -12,7 +12,7 @@ export class ErreurApi extends Error {
 
 function messageParDefaut(statut) {
 	if (statut === 0) return "Serveur injoignable. Vérifie ta connexion.";
-	if (statut === 401) return "Session expirée : demande un lien de reconnexion à un mainteneur du projet.";
+	if (statut === 401) return "Session expirée : reconnecte-toi depuis l'accueil (mot de passe), ou demande un lien de reconnexion à un mainteneur du projet.";
 	if (statut === 403) return "Action refusée.";
 	if (statut === 404) return "Introuvable.";
 	if (statut === 409) return "Quelqu'un a modifié ce ticket entre-temps.";

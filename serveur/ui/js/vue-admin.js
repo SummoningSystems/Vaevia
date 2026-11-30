@@ -157,7 +157,8 @@ export function vueAdmin(racine, app) {
 					if (question && !await confirmer(question, "Confirmer", true)) return;
 					try {
 						const x = await ecrire("PATCH", `/api/admin/comptes/${seg(c.id)}`, champs);
-						const extra = [x.jetons_revoques.length ? `${x.jetons_revoques.length} jeton(s) révoqué(s)` : "", x.invitations_annulees.length ? `${x.invitations_annulees.length} invitation(s) annulée(s)` : ""].filter(Boolean).join(", ");
+						const extra = [x.jetons_revoques.length ? `${x.jetons_revoques.length} jeton(s) révoqué(s)` : "", x.invitations_annulees.length ? `${x.invitations_annulees.length} invitation(s) annulée(s)` : "",
+							x.mot_de_passe_retire ? "mot de passe retiré (il en choisira un nouveau depuis l'Accueil)" : ""].filter(Boolean).join(", ");
 						mComptes.dire(`Compte « ${x.compte.nom} » modifié${extra ? " : " + extra : ""}.`, "succes");
 					} catch (err) { mComptes.dire(err.message, "erreur"); }
 					chargerComptes();
@@ -166,7 +167,7 @@ export function vueAdmin(racine, app) {
 					h("td", { "data-label": "Nom" }, c.nom, moi ? " (toi)" : "", " ", h("code", null, c.id)),
 					h("td", { "data-label": "Rôles" }, c.projets.length ? c.projets.map(x => `${x.projet} : ${LIBELLE_ROLE[x.role] || x.role}`).join(", ") : "—"),
 					h("td", { "data-label": "Admin" }, c.admin ? "oui" : "non"),
-					h("td", { "data-label": "État" }, c.desactive ? "désactivé le " + date(c.desactive) : "actif"),
+					h("td", { "data-label": "État" }, c.desactive ? "désactivé le " + date(c.desactive) : "actif", c.mot_de_passe ? h("span", { class: "aide" }, " · mot de passe") : null),
 					h("td", { "data-label": "Actions", class: "boutons" },
 						h("button", { type: "button", on: { click: () => changer({ admin: !c.admin }, c.admin ? `Retirer le rôle d'admin à ${c.nom} ?` : `Nommer ${c.nom} admin de tout le serveur ?`) } }, c.admin ? "Retirer admin" : "Nommer admin"),
 						c.desactive ? h("button", { type: "button", on: { click: () => changer({ desactive: false }) } }, "Réactiver")
@@ -174,10 +175,17 @@ export function vueAdmin(racine, app) {
 						// Étape 3.5 (§ 2.4) : pour tout compte actif, admins et soi-même compris ; montré une fois.
 						// Étape 3.9, E4 : fermer toutes ses sessions (portable perdu, poste partagé), sans désactiver le compte.
 						c.desactive ? null : h("button", { type: "button", dataset: { role: "fermer-sessions", compte: c.id }, on: { click: async () => {
-							if (!await confirmer(`Fermer toutes les sessions de ${c.nom} ? ${moi ? "Tu seras déconnecté de ce navigateur aussi." : "Il devra se reconnecter (lien de reconnexion)."}`, "Fermer", true)) return;
+							if (!await confirmer(`Fermer toutes les sessions de ${c.nom} ? ${moi ? "Tu seras déconnecté de ce navigateur aussi." : "Il devra se reconnecter (mot de passe, ou lien de reconnexion)."}`, "Fermer", true)) return;
 							try { const x = await ecrire("DELETE", `/api/admin/comptes/${seg(c.id)}/sessions`); mComptes.dire(`${x.fermees} session(s) de ${c.nom} fermée(s).`, "succes"); chargerJournal(false); }
 							catch (err) { mComptes.dire(err.message, "erreur"); }
 						} } }, "Fermer ses sessions"),
+						// 30/11/2026 : retirer son mot de passe (compromis) ; il se reconnecte par un lien et en choisit un autre.
+						c.mot_de_passe ? h("button", { type: "button", dataset: { role: "retirer-mot-de-passe", compte: c.id }, on: { click: async () => {
+							if (!await confirmer(`Retirer le mot de passe de ${c.nom} ? Il ne pourra plus se connecter avec ; ses sessions ouvertes restent.`, "Retirer", true)) return;
+							try { await ecrire("DELETE", `/api/admin/comptes/${seg(c.id)}/mot-de-passe`); mComptes.dire(`Mot de passe de ${c.nom} retiré.`, "succes"); chargerJournal(false); }
+							catch (err) { mComptes.dire(err.message, "erreur"); }
+							chargerComptes();
+						} } }, "Retirer le mot de passe") : null,
 						c.desactive ? null : h("button", { type: "button", "aria-label": `Lien de reconnexion pour ${c.nom}`, dataset: { role: "reconnexion", compte: c.id }, on: { click: async () => {
 							mComptes.effacer(); remplacer(recoCreee);
 							try {

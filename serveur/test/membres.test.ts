@@ -243,7 +243,7 @@ describe("membres, invitations, jetons, réglages (§ 3.2)", () => {
 	test("GET /api/moi : compte, projets (rôle, retours nouveaux, tickets à faire), isolement des pages", async () => {
 		const r = await appel(u, "/api/moi", { cookie: maud });
 		assert.equal(r.status, 200);
-		assert.deepEqual(r.corps.compte, { id: "maud", nom: "Maud", admin: false });
+		assert.deepEqual(r.corps.compte, { id: "maud", nom: "Maud", admin: false, mot_de_passe: false });
 		const j = r.corps.projets.find((p: any) => p.id === "jardin");
 		assert.equal(j.role, "mainteneur"); assert.equal(j.page, "/p/jardin/");
 		assert.equal(j.tickets_a_faire, 1); assert.equal(typeof j.retours_nouveaux, "number");

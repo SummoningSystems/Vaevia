@@ -146,7 +146,8 @@ export function apiMoi(ctx: Contexte, req: IncomingMessage) {
 		};
 	});
 	return {
-		compte: { id: c.id, nom: c.nom, admin: c.admin },
+		// mot_de_passe (30/11/2026) : l'Accueil propose d'en choisir un tant que le compte n'en a pas.
+		compte: { id: c.id, nom: c.nom, admin: c.admin, mot_de_passe: ctx.base.aMotDePasse(c.id) },
 		projets,
 		// Sans WDD_URL_PAGES, les pages de projet (contenu envoyé par les agents) sont servies sur la même origine que
 		// l'administration : la méta-interface l'affiche à l'admin (§ 2).

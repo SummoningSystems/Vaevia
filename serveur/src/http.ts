@@ -42,6 +42,7 @@ import { lancerSauvegarde } from "./sauvegarde.ts";
 import { routeNotifications } from "./notifications.ts";
 import { enregistrerCapture, lireCapture, MAX_CAPTURE } from "./captures.ts";
 import { servirOutil } from "./distribution.ts";
+import { Freins, validerMotDePasse, empreinteMotDePasse, verifierMotDePasse, empreinteFactice, normaliserNom, tropDEssais, MAX_MOT_DE_PASSE, FRAICHEUR_SESSION_MS } from "./mot-de-passe.ts";
 import type { Notifieur } from "./notifications.ts";
 import type { EtatSauvegarde } from "./sauvegarde.ts";
 
@@ -59,6 +60,8 @@ export type Contexte = {
 	verifierLienAdmin: () => void;
 	// Codes d'appairage inconnus par session (empreinte du cookie → instants), pour la limite de 10 par minute (appairage.ts).
 	essaisCodes: Map<string, number[]>;
+	// Essais de mot de passe (30/11/2026, mot-de-passe.ts) : par nom et par adresse IP.
+	freinsConnexion: Freins;
 	// Sauvegarde (étape 3.7, A1) : dossier, planification, dernière issue (sauvegarde.ts).
 	sauvegarde: EtatSauvegarde;
 	// Notifications par webhook (étape 3.7, I1).
@@ -214,6 +217,9 @@ export function routeur(ctx: Contexte) {
 			if (seg[0] === "api" && seg[1] === "moi" && seg.length === 2 && m === "GET") return json(res, 200, apiMoi(ctx, req));
 			// Étape 3.9, E4 : mes sessions (navigateur, création, dernier accès), et en fermer une ; session seulement.
 			if (seg[0] === "api" && seg[1] === "moi" && seg[2] === "sessions") return mesSessions(ctx, req, res, seg.slice(3), m);
+			// 30/11/2026 : connexion par nom et mot de passe, et choix de son mot de passe (mot-de-passe.ts).
+			if (seg[0] === "api" && seg[1] === "connexion" && seg.length === 2 && m === "POST") return await connexion(ctx, req, res);
+			if (seg[0] === "api" && seg[1] === "moi" && seg[2] === "mot-de-passe" && seg.length === 3) return await monMotDePasse(ctx, req, res, m);
 			// Étape 3.5 (§ 2.1, § 2.2) : appairage d'un poste, et l'adresse que la CLI fait ouvrir (vers la méta-interface).
 			if (seg[0] === "api" && seg[1] === "appairage") return await apiAppairage(ctx, req, res, seg.slice(2), m);
 			if (seg[0] === "appairage" && seg.length === 1 && (m === "GET" || m === "HEAD")) return redirigerAppairage(res, params);
@@ -670,6 +676,91 @@ function mesSessions(ctx: Contexte, req: IncomingMessage, res: ServerResponse, r
 	throw absent("route inconnue");
 }
 
+// --- Mot de passe (30/11/2026, mot-de-passe.ts) ---------------------------------------------------------------
+// Adresse du client, pour la limite des essais. Derrière Caddy (modes HTTPS, WDD_HTTPS) : la dernière de
+// X-Forwarded-For, celle que Caddy a vue (il ignore celle qu'envoie le client) ; sinon, toute l'équipe aurait
+// l'adresse de Caddy, et 30 échecs de n'importe qui ralentiraient tout le monde.
+const ipClient = (ctx: Contexte, req: IncomingMessage): string => {
+	if (ctx.config.https) {
+		const xff = String(req.headers["x-forwarded-for"] || "").split(",").map(s => s.trim()).filter(Boolean);
+		if (xff.length) return xff[xff.length - 1].replace(/^::ffff:/i, "");
+	}
+	return String(req.socket.remoteAddress || "").replace(/^::ffff:/i, "");
+};
+const nomsEgaux = (a: string, b: string): boolean => normaliserNom(a) === normaliserNom(b);
+const REFUS_CONNEXION = "nom ou mot de passe incorrect";
+// Adresse publique en HTTP hors de la machine elle-même : le mot de passe passe en clair sur le réseau.
+const enClair = (u: string): boolean => /^http:/i.test(u) && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(u);
+
+// POST /api/connexion { nom, mot_de_passe } → 200 { compte } et le cookie de session. Hôte principal seulement (l'hôte
+// des pages ne connaît pas cette route). Sans cookie, verifierCsrf ne vérifie rien : X-WDD et Origin exigés ici, pour
+// qu'un autre site ne puisse pas connecter le navigateur à un compte de son choix. Même réponse pour un nom inconnu et
+// un mauvais mot de passe, au même coût (empreinte factice).
+async function connexion(ctx: Contexte, req: IncomingMessage, res: ServerResponse): Promise<void> {
+	if (req.headers["x-wdd"] !== "1") { req.resume(); throw new ErreurApi(403, "permission_denied", "en-tête X-WDD: 1 requis (anti-CSRF)"); }
+	verifierOrigine(req, ctx.config);
+	const c = await lireJson(req, 16 * 1024);
+	if (!c || typeof c !== "object" || Array.isArray(c)) throw invalide("objet JSON attendu : { nom, mot_de_passe }");
+	const { nom, mot_de_passe: mdp } = c as Record<string, unknown>;
+	if (typeof nom !== "string" || !nom.trim() || nom.length > 200 || typeof mdp !== "string" || !mdp || mdp.length > MAX_MOT_DE_PASSE) throw invalide("nom et mot_de_passe attendus");
+	const cle = "nom:" + normaliserNom(nom), ip = ipClient(ctx, req);
+	const attente = ctx.freinsConnexion.attente(cle, ip);
+	if (attente > 0) throw tropDEssais(attente);
+	// Compté avant le calcul (asynchrone) : des essais simultanés ne passent pas tous la limite.
+	const instant = ctx.freinsConnexion.echec(cle, ip);
+	const avec = ctx.base.comptesNommes(nom, nomsEgaux).filter(x => x.empreinte !== null);
+	const cible = avec.length === 1 ? avec[0] : undefined;
+	const ok = await verifierMotDePasse(mdp, cible ? cible.empreinte as string : await empreinteFactice());
+	if (!ok || !cible) {
+		if (ctx.freinsConnexion.attente(cle, ip) > 0) ctx.journal(`connexion par mot de passe : essais ralentis pour « ${ligne(nom)} » (${ip})`);
+		throw new ErreurApi(401, "revoked", REFUS_CONNEXION);
+	}
+	ctx.freinsConnexion.reussite(cle, ip, instant);
+	const compte = ctx.base.compte(cible.id);
+	if (!compte || compte.desactive) throw new ErreurApi(403, "permission_denied", "compte désactivé : demande à un administrateur");
+	const s = ctx.base.creerSession(compte.id, resumeNavigateur(req.headers["user-agent"]));
+	ctx.base.journaliser({ qui: compte.id, action: "connexion par mot de passe", cible: compte.id });
+	json(res, 200, { compte: { id: compte.id, nom: compte.nom } }, { "Set-Cookie": cookieSession(ctx.config, s.jeton, s.maxAge) });
+}
+
+// PUT /api/moi/mot-de-passe { nouveau, actuel? } : choisir ou changer son mot de passe (session seulement). « actuel »
+// est exigé si le compte en a déjà un, sauf dans les 15 minutes qui suivent l'ouverture de la session (lien de
+// reconnexion : le chemin du mot de passe oublié). Les autres sessions du compte sont fermées.
+async function monMotDePasse(ctx: Contexte, req: IncomingMessage, res: ServerResponse, m: string): Promise<void> {
+	verifierCsrf(req, ctx.config);
+	const id = identifier(req, ctx.base);
+	if (id.type === "agent") throw new ErreurApi(403, "permission_denied", "réservé aux sessions");
+	if (id.type !== "compte") { req.resume(); throw new ErreurApi(401, "revoked", "session requise"); }
+	if (m !== "PUT") { req.resume(); throw absent("route inconnue"); }
+	const c = await lireJson(req, 16 * 1024);
+	if (!c || typeof c !== "object" || Array.isArray(c)) throw invalide("objet JSON attendu : { nouveau, actuel? }");
+	const corps = c as Record<string, unknown>;
+	const nouveau = validerMotDePasse(corps.nouveau);
+	const compte = id.compte, courant = valeursCookie(req, COOKIE)[0] || "";
+	const actuelle = ctx.base.empreinteDe(compte.id);
+	if (actuelle) {
+		const fraiche = Date.now() - Date.parse(ctx.base.creationSession(courant) || "") < FRAICHEUR_SESSION_MS;
+		if (!fraiche) {
+			if (typeof corps.actuel !== "string" || !corps.actuel) throw invalide("mot de passe actuel requis (oublié : demande un lien de reconnexion, puis choisis-en un nouveau dans les 15 minutes)");
+			const cle = "compte:" + compte.id, ip = ipClient(ctx, req);
+			const attente = ctx.freinsConnexion.attente(cle, ip);
+			if (attente > 0) throw tropDEssais(attente);
+			const instant = ctx.freinsConnexion.echec(cle, ip);
+			if (!await verifierMotDePasse(corps.actuel, actuelle)) throw new ErreurApi(403, "permission_denied", "mot de passe actuel incorrect");
+			ctx.freinsConnexion.reussite(cle, ip, instant);
+		}
+	}
+	// Homonymes : vérifiés seulement au premier mot de passe. Un compte qui en a déjà un garde son nom comme identifiant,
+	// même si un autre compte du même nom (sans mot de passe) est arrivé depuis par une invitation.
+	if (!actuelle && ctx.base.comptesNommes(compte.nom, nomsEgaux).some(x => x.id !== compte.id))
+		throw new ErreurApi(409, "conflict", "un autre compte porte le même nom, qui sert d'identifiant : demande à un administrateur de renommer l'un des deux");
+	ctx.base.poserMotDePasse(compte.id, await empreinteMotDePasse(nouveau));
+	const fermees = ctx.base.fermerAutresSessions(compte.id, courant);
+	ctx.flux.reverifier();
+	ctx.base.journaliser({ qui: compte.id, action: actuelle ? "mot de passe changé" : "mot de passe défini", cible: compte.id, detail: { sessions_fermees: fermees } });
+	json(res, 200, { mot_de_passe: true, sessions_fermees: fermees });
+}
+
 // Page « invitation requise ». Hôte principal : le cookie SameSite=Strict n'est pas envoyé quand on arrive d'un autre
 // site (lien dans une messagerie) ; la page se recharge une fois d'elle-même (navigation interne, le cookie part
 // alors), puis s'arrête. Hôte des pages : renvoi vers l'hôte principal (qui redonne un jeton d'entrée), au plus une fois
@@ -683,7 +774,7 @@ function page401(ctx: Contexte, res: ServerResponse, projet: string, params: URL
 		return html(res, 401, pageSimple("Entrée requise", `<p>${raison ? esc(raison) + " " : ""}Ce Wiki s'ouvre depuis le serveur principal.</p><p><a href="${esc(cible)}">Ouvrir le Wiki</a></p>${raison ? "" : script}`));
 	}
 	const relance = params.get("wdd_r") === "1" ? "" : `<script>location.replace(location.pathname + "?wdd_r=1" + location.hash);</script>`;
-	html(res, 401, pageSimple("Invitation requise", `<p>Ce Wiki est privé. Ouvre le lien d'invitation que tu as reçu pour y accéder. Session expirée : demande un lien de reconnexion à un mainteneur du projet.</p>${relance}`));
+	html(res, 401, pageSimple("Connexion requise", `<p>Ce Wiki est privé. Connecte-toi depuis <a href="/">l'accueil</a> avec ton nom et ton mot de passe, ou ouvre le lien d'invitation que tu as reçu. Pas de mot de passe, ou oublié : demande un lien de reconnexion à un mainteneur du projet.</p>${relance}`));
 }
 
 // Étape 3.9, L3 : version = un numéro de build gardé (page en lecture seule), ou « liste » (les versions gardées).
@@ -710,7 +801,7 @@ async function pageProjet(ctx: Contexte, req: IncomingMessage, res: ServerRespon
 		const brancher = !a.agent && (a.role === "mainteneur" || a.role === "admin")
 			? `<h2>Brancher un dépôt de code</h2><p>Dis à ton agent de code (Claude Code, Codex…), ouvert dans le dossier du dépôt :</p>` +
 			`<p id="phrase-branchement"><code>${esc(phraseBranchement(ctx.urlPublique(req), projet))}</code></p>` +
-			`<p>Il faut la CLI « outil » dans le PATH du poste du code : l'installeur Windows (installer.cmd) l'y ajoute.</p>` : "";
+			`<p>Si la CLI « outil » manque sur le poste du code, l'agent l'installe depuis le serveur (il faut Node 24 ou plus et Git).</p>` : "";
 		return html(res, 404, pageSimple("Wiki pas encore publié", `<p>Le Wiki du projet « ${esc(titre)} » n'est pas encore publié : l'agent du projet le publie avec <code>outil publier</code> (API : <code>POST /api/p/${esc(projet)}/builds</code>). Les onglets Retours et Kanban sont déjà ouverts.</p>${brancher}`, tete));
 	}
 	if (version === "liste" && a.role !== "testeur") {
@@ -821,12 +912,10 @@ async function invitation(ctx: Contexte, req: IncomingMessage, res: ServerRespon
 	if (inv?.compte_cible) return await reconnexion(ctx, req, res, jeton, inv, m);
 	if (m === "GET" || m === "HEAD") {
 		if (!inv) return html(res, 404, pageSimple("Invitation invalide", "<p>Ce lien d'invitation n'est plus valable (déjà utilisé, expiré ou inconnu). Demande un nouveau lien.</p>"));
-		const ou = inv.projet ? `au projet « ${esc(ctx.base.projet(inv.projet)?.titre || inv.projet)} » (${esc(inv.role)})` : "comme administrateur";
 		// Le POST répond 303 vers /p/<projet>/, qui renvoie vers l'hôte des pages (WDD_URL_PAGES). Chromium applique
 		// form-action à toute la chaîne de redirections : sans cette origine, la navigation était bloquée (compte créé,
 		// personne restée sur le formulaire). Seulement sur cette page.
-		return html(res, 200, pageSimple("Invitation", `<p>Tu es invité ${ou}. Choisis le nom affiché avec tes retours.</p>` +
-			`<form method="post"><p><label>Nom affiché <input name="nom" required maxlength="60" autofocus></label></p><p><button>Entrer</button></p></form>`), {}, inv.projet ? ctx.config.urlPages : "");
+		return html(res, 200, pageInvitation(ctx, req, inv), {}, inv.projet ? ctx.config.urlPages : "");
 	}
 	if (m !== "POST") throw absent("route inconnue");
 	verifierOrigine(req, ctx.config);
@@ -834,12 +923,31 @@ async function invitation(ctx: Contexte, req: IncomingMessage, res: ServerRespon
 	if (!inv) { req.resume(); throw new ErreurApi(404, "not_found", "invitation invalide (déjà utilisée, expirée ou inconnue)"); }
 	let b: string;
 	try { b = utf8(await lireCorps(req, 16 * 1024)); } catch (e) { throw e instanceof ErreurApi ? e : invalide("corps : UTF-8 attendu"); }
-	let nom: unknown;
-	if (String(req.headers["content-type"] || "").includes("application/json")) { try { nom = (JSON.parse(b) || {}).nom; } catch { nom = undefined; } }
-	else nom = new URLSearchParams(b).get("nom");
-	const n = validerNom(nom);
+	let nom: unknown, mdp: unknown;
+	const enJson = String(req.headers["content-type"] || "").includes("application/json");
+	if (enJson) { try { const o = JSON.parse(b) || {}; nom = o.nom; mdp = o.mot_de_passe; } catch { nom = undefined; } }
+	else { const f = new URLSearchParams(b); nom = f.get("nom"); mdp = f.get("mot_de_passe"); }
+	let n: string, empreinte: string | null = null;
+	try {
+		n = validerNom(nom);
+		// 30/11/2026 : mot de passe facultatif. Le nom sert alors d'identifiant : refusé s'il est déjà celui d'un autre compte.
+		if (mdp !== undefined && mdp !== null && mdp !== "") {
+			validerMotDePasse(mdp);
+			if (ctx.base.comptesNommes(n, nomsEgaux).length) throw new ErreurApi(409, "conflict", "ce nom est déjà celui d'un autre compte : choisis-en un autre pour avoir un mot de passe, ou laisse le mot de passe vide");
+			empreinte = await empreinteMotDePasse(mdp as string);
+		}
+	} catch (e) {
+		// Formulaire HTML : la page revient avec le message et le nom tapé (l'invitation n'est pas consommée).
+		if (!enJson && e instanceof ErreurApi && (e.statut === 400 || e.statut === 409))
+			return html(res, e.statut, pageInvitation(ctx, req, inv, e.message, typeof nom === "string" ? nom : ""), {}, inv.projet ? ctx.config.urlPages : "");
+		throw e;
+	}
 	const r = ctx.base.accepterInvitation(jeton, n);
 	if (!r) throw new ErreurApi(404, "not_found", "invitation invalide (déjà utilisée, expirée ou inconnue)");
+	if (empreinte) {
+		ctx.base.poserMotDePasse(r.compte.id, empreinte);
+		ctx.base.journaliser({ qui: r.compte.id, action: "mot de passe défini", cible: r.compte.id, detail: { par: "invitation" } });
+	}
 	const s = ctx.base.creerSession(r.compte.id, resumeNavigateur(req.headers["user-agent"]));
 	ctx.journal(`invitation acceptée : compte ${r.compte.id} (${r.compte.nom})${r.projet ? " sur " + r.projet : " admin"}`);
 	ctx.base.journaliser({ qui: r.compte.id, action: "invitation utilisée", projet: r.projet || "", cible: r.invitation, detail: { role: r.role } });
@@ -847,6 +955,19 @@ async function invitation(ctx: Contexte, req: IncomingMessage, res: ServerRespon
 	ctx.verifierLienAdmin();
 	res.writeHead(303, { ...ENTETES_COMMUNS, Location: r.projet ? `/p/${r.projet}/` : "/", "Set-Cookie": cookieSession(ctx.config, s.jeton, s.maxAge) });
 	res.end();
+}
+
+// Formulaire d'invitation : nom affiché (aussi l'identifiant) et mot de passe facultatif ; « erreur » et « nom » quand
+// il revient après un refus.
+function pageInvitation(ctx: Contexte, req: IncomingMessage, inv: Invitation, erreur = "", nom = ""): string {
+	const ou = inv.projet ? `au projet « ${esc(ctx.base.projet(inv.projet)?.titre || inv.projet)} » (${esc(inv.role)})` : "comme administrateur";
+	const clair = enClair(ctx.urlPublique(req)) ? " Connexion non chiffrée (HTTP) : choisis un mot de passe qui ne sert nulle part ailleurs." : "";
+	const message = erreur ? `<p role="alert"><strong>${esc(erreur.charAt(0).toUpperCase() + erreur.slice(1))}.</strong></p>` : "";
+	return pageSimple("Invitation", `${message}<p>Tu es invité ${ou}. Choisis le nom affiché avec tes retours : c'est aussi ton identifiant si tu choisis un mot de passe.</p>` +
+		`<form method="post"><p><label>Nom affiché <input name="nom" required maxlength="60" autocomplete="username" value="${esc(nom)}" autofocus></label></p>` +
+		`<p><label>Mot de passe <input name="mot_de_passe" type="password" minlength="8" maxlength="200" autocomplete="new-password"></label><br>` +
+		`<small>Facultatif, 8 caractères ou plus : pour te reconnecter depuis un autre navigateur ou un PC réinstallé. Tu pourras aussi le choisir plus tard, depuis l'accueil.${clair}</small></p>` +
+		`<p><button>Entrer</button></p></form>`);
 }
 
 // Lien de reconnexion (étape 3.5, § 2.4), même adresse qu'une invitation (/invitation/<jeton>). GET : une page avec
@@ -1030,13 +1151,19 @@ async function apiAdmin(ctx: Contexte, req: IncomingMessage, res: ServerResponse
 		if (!Object.keys(c).length) throw invalide("au moins nom, desactive ou admin");
 		const champs: { nom?: string; admin?: boolean; desactive?: boolean } = {};
 		if (c.nom !== undefined) champs.nom = validerNom(c.nom);
+		// 30/11/2026 : le nom sert d'identifiant avec un mot de passe : pas deux comptes de même nom si l'un en a un.
+		if (champs.nom !== undefined) {
+			const autres = ctx.base.comptesNommes(champs.nom, nomsEgaux).filter(x => x.id !== cible.id);
+			if (autres.length && (ctx.base.aMotDePasse(cible.id) || autres.some(x => x.empreinte !== null)))
+				throw new ErreurApi(409, "conflict", "un autre compte porte ce nom, et l'un des deux a un mot de passe (le nom sert d'identifiant) : choisis-en un autre");
+		}
 		if (c.desactive !== undefined) { if (typeof c.desactive !== "boolean") throw invalide("desactive : vrai ou faux"); champs.desactive = c.desactive; }
 		if (c.admin !== undefined) { if (typeof c.admin !== "boolean") throw invalide("admin : vrai ou faux"); champs.admin = c.admin; }
 		// On ne désactive pas, ni ne retire le rôle d'admin, au dernier admin actif.
 		const adminActif = cible.admin && !cible.desactive;
 		if (adminActif && (champs.desactive === true || champs.admin === false) && ctx.base.adminsActifs() <= 1)
 			throw invalide("dernier administrateur actif : ni désactivé ni rétrogradé (nommer d'abord un autre admin)");
-		let revoques: string[] = [], annulees: string[] = [];
+		let revoques: string[] = [], annulees: string[] = [], mdpRetire = false;
 		ctx.base.transaction(() => {
 			ctx.base.modifierCompte(cible.id, champs);
 			if (champs.desactive === true) {
@@ -1057,6 +1184,9 @@ async function apiAdmin(ctx: Contexte, req: IncomingMessage, res: ServerResponse
 				// annulés : sinon le mainteneur qui l'a créé entrerait avec une session admin (aussi refusé à l'utilisation,
 				// Base.refusReconnexion). Ceux de l'administration et de lien.ts restent.
 				annulees = ctx.base.annulerReconnexionsVers(cible.id, null);
+				// 30/11/2026 : son mot de passe aussi. Un mainteneur a pu le choisir par un lien de reconnexion (session du
+				// compte, 15 minutes) : il ne doit pas en garder un accès admin. Le compte en choisira un nouveau.
+				mdpRetire = ctx.base.retirerMotDePasse(cible.id);
 			}
 		});
 		ctx.flux.reverifier();
@@ -1064,9 +1194,18 @@ async function apiAdmin(ctx: Contexte, req: IncomingMessage, res: ServerResponse
 		if (champs.desactive === true) trace("compte désactivé", "", cible.id, { jetons_revoques: revoques, invitations_annulees: annulees });
 		const autres = { ...champs }; delete autres.desactive;
 		if (Object.keys(autres).length || champs.desactive === false)
-			trace("compte modifié", "", cible.id, { ...autres, ...(champs.desactive === false ? { reactive: true } : {}), ...(champs.desactive !== true && annulees.length ? { invitations_annulees: annulees } : {}) });
+			trace("compte modifié", "", cible.id, { ...autres, ...(champs.desactive === false ? { reactive: true } : {}), ...(champs.desactive !== true && annulees.length ? { invitations_annulees: annulees } : {}), ...(mdpRetire ? { mot_de_passe_retire: true } : {}) });
 		const apres = ctx.base.comptes().find(x => x.id === cible.id);
-		return json(res, 200, { compte: apres, jetons_revoques: revoques, invitations_annulees: annulees });
+		return json(res, 200, { compte: apres, jetons_revoques: revoques, invitations_annulees: annulees, ...(mdpRetire ? { mot_de_passe_retire: true } : {}) });
+	}
+	// 30/11/2026 : retirer le mot de passe d'un compte (compromis, ou homonymes à démêler). Il se reconnecte alors par un
+	// lien de reconnexion, et en choisit un nouveau.
+	if (seg[0] === "comptes" && seg.length === 3 && seg[2] === "mot-de-passe" && m === "DELETE") {
+		const cible = ctx.base.compte(seg[1]);
+		if (!cible) throw absent("compte introuvable");
+		if (!ctx.base.retirerMotDePasse(cible.id)) throw absent("ce compte n'a pas de mot de passe");
+		trace("mot de passe retiré", "", cible.id);
+		return json(res, 204);
 	}
 	// Étape 3.5 (§ 2.4) : lien de reconnexion pour tout compte actif (admin compris, soi-même compris).
 	if (seg[0] === "comptes" && seg.length === 3 && seg[2] === "reconnexion" && m === "POST") {

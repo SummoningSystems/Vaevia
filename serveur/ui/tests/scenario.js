@@ -823,6 +823,38 @@ async function principal() {
 	await poste.cliquer("form button");
 	ok(await poste.attendre(`location.pathname === "/" && document.body.dataset.vue === "accueil" && document.body.dataset.charge === "1"`, 15000) && await poste.texte("#qui") === "Sam", "lien de reconnexion ouvert : session de Sam dans ce navigateur");
 	ok(!(await exiger(U, "GET", `/api/p/${PROJET}/membres`, { cookie: cookieAlex })).invitations.some(i => i.role === "reconnexion"), "le lien de reconnexion a servi (plus en attente)");
+	// 30/11/2026 : mot de passe. Sans mot de passe, l'accueil invite à en choisir un, en tête ; choisi, Sam se connecte
+	// seul dans un navigateur neuf, par son nom affiché (sans casse). L'onglet « sam » (autre session) ne sert plus.
+	ok(await poste.attendre(`document.querySelector("[data-role=mot-de-passe] [data-role=form-mot-de-passe]")`) && /Choisis un mot de passe/.test(await poste.texte("[data-role=mot-de-passe]"))
+		&& await poste.eval(`document.querySelector("[data-role=mot-de-passe]").compareDocumentPosition(document.querySelector("[data-role=projets]")) === Node.DOCUMENT_POSITION_FOLLOWING`),
+		"accueil sans mot de passe : « Choisis un mot de passe », avant la liste des projets", await poste.texte("[data-role=mot-de-passe]"));
+	await poste.valeur("[data-role=mdp-nouveau]", "sam-secret-2026");
+	await poste.valeur("[data-role=mdp-encore]", "sam-secret-2027");
+	await poste.cliquer("[data-role=form-mot-de-passe] button[type=submit]");
+	ok(await poste.attendre(`/différents/.test((document.querySelector("[data-role=form-mot-de-passe] .message.erreur") || {}).textContent || "")`), "deux mots de passe différents : refusé avant l'envoi");
+	await poste.valeur("[data-role=mdp-encore]", "sam-secret-2026");
+	await poste.cliquer("[data-role=form-mot-de-passe] button[type=submit]");
+	ok(await poste.attendre(`/Mot de passe enregistré/.test(document.querySelector("[data-role=mot-de-passe]").textContent) && !!document.querySelector("[data-role=changer-mot-de-passe]")`),
+		"mot de passe enregistré : le bloc devient « Mon mot de passe »", await poste.texte("[data-role=mot-de-passe]"));
+	const neuf = await Onglet.ouvrir("sam-neuf");
+	await neuf.aller(`${U}/`);
+	ok(await neuf.vue("connexion") && await neuf.attendre(`document.querySelector("[data-role=form-connexion]")`), "navigateur neuf : écran Connexion avec le formulaire", await neuf.texte("main"));
+	await neuf.valeur("[data-role=connexion-nom]", "sam");
+	await neuf.valeur("[data-role=connexion-mdp]", "mauvais-secret");
+	await neuf.cliquer("[data-role=form-connexion] button[type=submit]");
+	ok(await neuf.attendre(`/Nom ou mot de passe incorrect/.test((document.querySelector("[data-role=form-connexion] .message.erreur") || {}).textContent || "")`), "mauvais mot de passe : « Nom ou mot de passe incorrect »", await neuf.texte("[data-role=form-connexion]"));
+	// Le chemin du développeur sur un PC neuf : la page d'appairage sans session, connexion sur place, puis l'autorisation.
+	await neuf.aller(`${U}/appairage?code=${A1.code}`);
+	ok(await neuf.vue("appairage") && await neuf.attendre(`document.querySelector("[data-role=appairage-sans-session] [data-role=form-connexion]")`), "appairage sans session : formulaire de connexion sur place");
+	await neuf.valeur("[data-role=connexion-nom]", "sam");
+	await neuf.valeur("[data-role=connexion-mdp]", "sam-secret-2026");
+	await neuf.cliquer("[data-role=form-connexion] button[type=submit]");
+	ok(await neuf.attendre(`document.body.dataset.vue === "appairage" && !!document.querySelector("[data-role=form-appairage]")`, 15000) && await neuf.texte("#qui") === "Sam",
+		"connexion par nom (sans casse) et mot de passe depuis l'appairage : page d'autorisation, connecté comme Sam", await neuf.texte("main"));
+	await neuf.aller(`${U}/`);
+	ok(await neuf.vue("accueil") && !!await neuf.eval(`!!document.querySelector("[data-role=changer-mot-de-passe]") && !document.querySelector("[data-role=mot-de-passe] .bandeau")`),
+		"accueil avec mot de passe : bloc « Mon mot de passe » replié, plus d'invitation en tête", await neuf.texte("main"));
+	await neuf.fermer();
 	await camille.hash(`#/p/${PROJET}/retours`, "retours");
 	await camille.hash(`#/p/${PROJET}/membres`, "membres");
 	const pageMembres = await camille.eval(`document.body.textContent + " " + [...document.querySelectorAll("input")].map(i => i.value).join(" ")`);

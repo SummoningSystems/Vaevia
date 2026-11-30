@@ -277,7 +277,9 @@ textarea { width: 100%; resize: vertical; line-height: 1.45; }
 input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var(--accent); flex: none; }
 
 .formulaire { display: grid; gap: .65rem; }
-.formulaire .champ input[type="text"], .formulaire .champ input[type="url"], .formulaire .champ select { width: 100%; }
+.formulaire .champ input[type="text"], .formulaire .champ input[type="url"], .formulaire .champ input[type="password"], .formulaire .champ select { width: 100%; }
+/* 30/11/2026 : formulaire de connexion (écran sans session, appairage), pas plus large qu'un champ de nom. */
+.formulaire.connexion { max-width: 24rem; }
 .formulaire.compact { margin: .5rem 0; }
 .champ { display: grid; gap: .2rem; min-width: 0; }
 .champ label, .etiquette { font-weight: 600; font-size: .93rem; margin: 0; }

@@ -20,6 +20,7 @@ import { vueRetours } from "./js/vue-retours.js";
 import { vueMembres } from "./js/vue-membres.js";
 import { vueAdmin } from "./js/vue-admin.js";
 import { vueAppairage, appairageSansSession } from "./js/vue-appairage.js";
+import { formulaireConnexion } from "./js/connexion.js";
 
 const ID_PROJET = "([a-z0-9-]{1,40})";
 // Code d'appairage tel que tapé ou reçu : la vue le valide elle-même (rien n'est envoyé au serveur s'il est mal formé).
@@ -215,8 +216,9 @@ async function demarrer() {
 		app.titre("Connexion");
 		remplacer(vue, h("h1", { tabindex: "-1" }, "Connexion"),
 			err.statut === 401
-				? [h("p", null, "Accès sur invitation : la première fois, ouvre le lien d'invitation que tu as reçu."),
-					h("p", { dataset: { role: "texte-401" } }, "Session expirée, ou nouveau navigateur : demande un lien de reconnexion à un mainteneur du projet (ou à l'admin), puis ouvre-le.")]
+				? [formulaireConnexion(),
+					h("p", null, "Première fois : ouvre le lien d'invitation que tu as reçu."),
+					h("p", { dataset: { role: "texte-401" } }, "Pas encore de mot de passe, ou oublié : demande un lien de reconnexion à un mainteneur du projet (ou à l'admin), puis ouvre-le.")]
 				: h("p", null, err.statut === 403 ? "Cette interface s'ouvre avec un compte, pas avec un jeton d'agent." : err.message));
 		document.body.dataset.charge = "1";
 		return;

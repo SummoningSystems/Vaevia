@@ -38,7 +38,7 @@ git clone <adresse de ce dépôt> vaevia && cd vaevia
 
 Le script installe Docker, Compose et Git (apt) s'ils manquent, écrit `.env`, construit et lance le serveur, puis affiche le lien du compte admin et l'adresse de l'équipe. Relancé, il ne refait que ce qui manque ; les données restent dans les volumes Docker.
 
-- **L'équipe** ouvre `http://<IP du serveur>:8080` : rien à installer sur les postes.
+- **L'équipe** ouvre `http://<IP du serveur>:8080` : rien à installer sur les postes. Chacun entre la première fois par son lien d'invitation, où il peut choisir un mot de passe (ou plus tard, depuis l'accueil) : avec son nom affiché, il se reconnecte seul depuis un autre navigateur ou un PC réinstallé.
 - **Les développeurs** disent à leur agent la phrase de l'écran du projet (plus bas). Si la CLI manque sur le poste, l'agent l'installe lui-même depuis `<adresse>/outil`, d'une ligne : il faut seulement Node 24 ou plus et Git sur le poste.
 
 - `--mode http` (défaut) : HTTP sur l'IP du serveur. Tout passe en clair sur le réseau, et le Wiki partage l'adresse de l'administration (seule la CSP des pages protège l'administration) : réseau de confiance seulement.

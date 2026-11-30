@@ -5,6 +5,7 @@ import { h, remplacer, date } from "./dom.js";
 import { LIBELLE_ROLE, zoneMessage, confirmer } from "./commun.js";
 import { lire, ecrire, seg } from "./api.js";
 import { filtrerRetoursSur } from "./vue-retours.js";
+import { blocMotDePasse } from "./connexion.js";
 
 // Bandeau d'isolement : avertissement si les pages de projet sont servies sur la même origine que l'administration.
 export function bandeauIsolement(moi, toujours = false) {
@@ -101,11 +102,16 @@ export function vueAccueil(racine, app) {
 				h("a", { href: `#/p/${p.id}/kanban` }, "Kanban"),
 				m ? h("a", { href: `#/p/${p.id}/membres` }, "Membres") : null));
 	})) : h("p", null, "Aucun projet pour l'instant. Demande une invitation à un administrateur.");
+	// 30/11/2026 : sans mot de passe, l'invitation à en choisir un vient en tête (sinon un PC réinstallé reste sans accès) ;
+	// avec, son changement se range près des sessions.
+	const mdp = blocMotDePasse(moi), sansMdp = !moi.compte.mot_de_passe;
 	remplacer(racine,
 		h("h1", { tabindex: "-1" }, "Mes projets"),
 		bandeauIsolement(moi),
+		sansMdp ? mdp : null,
 		moi.projets.length ? boiteAMoi(moi) : null,
 		liste,
+		sansMdp ? null : mdp,
 		mesSessions());
 	document.body.dataset.charge = "1";
 }

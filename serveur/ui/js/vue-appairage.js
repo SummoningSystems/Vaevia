@@ -8,6 +8,7 @@
 import { h, remplacer, champ, options, date } from "./dom.js";
 import { lire, ecrire, seg } from "./api.js";
 import { zoneMessage, ilYa, duree } from "./commun.js";
+import { formulaireConnexion } from "./connexion.js";
 
 const CODE = /^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{4}-?[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{4}$/;
 // Code tapé ou lu dans l'adresse : majuscules, espaces retirés, tiret facultatif ; rend XXXX-XXXX, ou null.
@@ -24,6 +25,8 @@ export function appairageSansSession(racine) {
 	remplacer(racine, titre(),
 		h("div", { class: "bandeau alerte", dataset: { role: "appairage-sans-session" } },
 			h("p", null, "Tu n'es pas connecté dans ce navigateur. Demande un lien de reconnexion à un mainteneur ou à l'admin, ouvre-le, puis rouvre ce lien."),
+			h("p", null, "Ou, si tu as un mot de passe, connecte-toi ici :"),
+			formulaireConnexion(),
 			h("p", { class: "aide" }, "La demande du terminal reste valable 10 minutes ; au-delà, relance la commande.")));
 }
 

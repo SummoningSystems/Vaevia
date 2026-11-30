@@ -155,6 +155,8 @@ export class Base {
 			CREATE TABLE IF NOT EXISTS veilles (jeton TEXT PRIMARY KEY, projet TEXT NOT NULL, poste TEXT NOT NULL, vu TEXT NOT NULL);
 			-- Étape 3.9, I3 : webhook entrant de la forge, un secret par projet (forge.ts ; hors de Git).
 			CREATE TABLE IF NOT EXISTS forges (projet TEXT PRIMARY KEY, secret TEXT NOT NULL, cree TEXT NOT NULL, dernier TEXT, dernier_resultat TEXT NOT NULL DEFAULT '');
+			-- 30/11/2026 : mot de passe d'un compte (facultatif ; mot-de-passe.ts) : empreinte scrypt salée, date du dernier changement.
+			CREATE TABLE IF NOT EXISTS mots_de_passe (compte TEXT PRIMARY KEY REFERENCES comptes(id), empreinte TEXT NOT NULL, change TEXT NOT NULL);
 		`);
 		// Colonnes ajoutées aux bases existantes, dans l'ordre des étapes.
 		const colonnes = (t: string) => (this.db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map(c => c.name);
@@ -187,10 +189,27 @@ export class Base {
 		this.db.prepare("INSERT INTO comptes (id, nom, admin, cree) VALUES (?, ?, ?, ?)").run(id, nom, admin ? 1 : 0, new Date().toISOString());
 	}
 	// Tous les comptes, avec leurs rôles (administration, § 3.3).
-	comptes(): { id: string; nom: string; admin: boolean; desactive: string | null; cree: string; projets: { projet: string; role: string }[] }[] {
+	comptes(): { id: string; nom: string; admin: boolean; desactive: string | null; cree: string; mot_de_passe: boolean; projets: { projet: string; role: string }[] }[] {
 		const roles = this.db.prepare("SELECT compte, projet, role FROM roles ORDER BY projet").all() as { compte: string; projet: string; role: string }[];
+		const avecMdp = new Set((this.db.prepare("SELECT compte FROM mots_de_passe").all() as { compte: string }[]).map(x => x.compte));
 		return (this.db.prepare("SELECT id, nom, admin, desactive, cree FROM comptes ORDER BY cree, id").all() as { id: string; nom: string; admin: number; desactive: string | null; cree: string }[])
-			.map(c => ({ id: c.id, nom: c.nom, admin: c.admin === 1, desactive: c.desactive, cree: c.cree, projets: roles.filter(r => r.compte === c.id).map(r => ({ projet: r.projet, role: r.role })) }));
+			.map(c => ({ id: c.id, nom: c.nom, admin: c.admin === 1, desactive: c.desactive, cree: c.cree, mot_de_passe: avecMdp.has(c.id), projets: roles.filter(r => r.compte === c.id).map(r => ({ projet: r.projet, role: r.role })) }));
+	}
+
+	// --- Mots de passe (30/11/2026, mot-de-passe.ts) ------------------------------------------------------------
+	aMotDePasse(compte: string): boolean { return !!this.db.prepare("SELECT 1 FROM mots_de_passe WHERE compte = ?").get(compte); }
+	poserMotDePasse(compte: string, empreinte: string): void {
+		this.db.prepare("INSERT INTO mots_de_passe (compte, empreinte, change) VALUES (?, ?, ?) ON CONFLICT (compte) DO UPDATE SET empreinte = excluded.empreinte, change = excluded.change")
+			.run(compte, empreinte, new Date().toISOString());
+	}
+	retirerMotDePasse(compte: string): boolean { return Number(this.db.prepare("DELETE FROM mots_de_passe WHERE compte = ?").run(compte).changes) > 0; }
+	empreinteDe(compte: string): string | undefined {
+		return (this.db.prepare("SELECT empreinte FROM mots_de_passe WHERE compte = ?").get(compte) as { empreinte: string } | undefined)?.empreinte;
+	}
+	// Comptes dont le nom est celui-ci selon « egal » (mot-de-passe.ts, normaliserNom), avec ou sans mot de passe.
+	comptesNommes(nom: string, egal: (a: string, b: string) => boolean): { id: string; nom: string; desactive: string | null; empreinte: string | null }[] {
+		return (this.db.prepare("SELECT c.id, c.nom, c.desactive, m.empreinte FROM comptes c LEFT JOIN mots_de_passe m ON m.compte = c.id").all() as { id: string; nom: string; desactive: string | null; empreinte: string | null }[])
+			.filter(c => egal(c.nom, nom));
 	}
 	modifierCompte(id: string, champs: { nom?: string; admin?: boolean; desactive?: boolean }): void {
 		if (champs.nom !== undefined) this.db.prepare("UPDATE comptes SET nom = ? WHERE id = ?").run(champs.nom, id);
@@ -311,6 +330,18 @@ export class Base {
 		if (!(fin > now) || fin - now >= SEUIL_PROLONGATION_MS) return false;
 		const c = this.compte(compte);
 		return !!c && !c.desactive;
+	}
+	// Création d'une session (ISO), ou undefined (inconnue ou expirée).
+	creationSession(jeton: string): string | undefined {
+		return (this.db.prepare("SELECT cree FROM sessions WHERE hash = ? AND expire > ?").get(hacher(jeton), new Date().toISOString()) as { cree: string } | undefined)?.cree;
+	}
+	// Les autres sessions d'un compte (mot de passe changé) : toutes sauf celle-ci ; celles de l'hôte des pages et les
+	// jetons d'entrée aussi (le navigateur courant en obtient de nouveaux en rouvrant un Wiki). Rend le nombre fermé.
+	fermerAutresSessions(compte: string, jetonCourant: string): number {
+		const n = Number(this.db.prepare("DELETE FROM sessions WHERE compte = ? AND hash <> ?").run(compte, hacher(jetonCourant)).changes);
+		this.db.prepare("DELETE FROM sessions_pages WHERE compte = ?").run(compte);
+		this.db.prepare("DELETE FROM entrees WHERE compte = ?").run(compte);
+		return n;
 	}
 	// Toutes les sessions d'un compte (principale et pages), à sa désactivation.
 	supprimerSessions(compte: string): void {

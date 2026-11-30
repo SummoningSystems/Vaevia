@@ -178,7 +178,7 @@ describe("comptes, invitations, jetons, API admin", () => {
 
 	test("page du projet : 401 « invitation requise » sans session (le 404 sans build est vérifié dans flux.test.ts)", async () => {
 		const r = await appel(u, "/p/jardin/");
-		assert.equal(r.status, 401); assert.match(r.texte, /Invitation requise/);
+		assert.equal(r.status, 401); assert.match(r.texte, /Connexion requise/);
 		assert.match(r.entetes.get("content-security-policy") || "", /frame-ancestors 'none'/);
 		assert.equal((await appel(u, "/p/jardin")).status, 301);
 		assert.equal((await appel(u, "/p/inexistant/")).status, 401, "sans session, pas de fuite de l'existence d'un projet");
