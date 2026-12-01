@@ -376,6 +376,8 @@ Une valeur absente (champ renommé) donne `undefined`, que le build refuse : c'e
 
 L'onglet « Écrans » (`METHODE.md` § 4, étape 1) montre chaque écran ou interface du logiciel, capturé par un script à partir du vrai logiciel. Il est à proposer pour toute application, tout jeu, tout logiciel avec une interface.
 
+- **En galerie** (`galerie: true` sur l'onglet, `site/SCHEMA.md`) : les captures passent devant, en grand, et le reste de la fiche se replie sous « Détails ». L'équipe parcourt les écrans comme des images : d'un clic, la capture s'agrandit ; les flèches passent à l'écran précédent ou suivant ; un clic sur l'image pose un retour à cet endroit. C'est ce qu'il faut pour commenter un logiciel : une fiche où le code passe devant l'image ne s'exploite pas.
+
 - **Une fiche par écran** : `id` stable (la route, le nom de la scène, l'id de la fenêtre), `kind: "ecran"`, `image` (vignette de 320 px) et `image_grande` (1280 px au plus, montrée au clic), des champs (route ou scène, comment on y arrive), un `text` court, et des `links` vers les fiches de ce qu'il montre.
 - **La liste des écrans vient du projet** quand c'est possible : routes du routeur, scènes du jeu, fenêtres déclarées. Sinon, une petite liste dans `tools/site-retours/ecrans.json` (id, chemin ou scène, élément à attendre), tenue dans le dépôt.
 - **Données de démonstration seulement** : aucune capture sur une base réelle ni sur un compte réel. Une capture peut montrer une donnée personnelle ou un secret ; regarde-les avant d'envoyer.
@@ -585,7 +587,7 @@ exit $(if ($ratees) { 1 } else { 0 })
 **Dans l'exporteur** : lire `ecrans.json` s'il existe (son chemin en option, dans le dossier de travail), et ajouter l'onglet.
 ```js
 const captures = fs.existsSync(cheminEcrans) ? JSON.parse(fs.readFileSync(cheminEcrans, "utf8")) : {};
-tabs.push({ id: "ecrans", label: "Écrans", intro: "Chaque écran du logiciel, capturé sur des données de démonstration. Clique sur une capture pour l'agrandir.",
+tabs.push({ id: "ecrans", label: "Écrans", galerie: true, intro: "Chaque écran du logiciel, capturé sur des données de démonstration. Clique sur une capture pour l'agrandir, passer d'un écran à l'autre et poser un retour à l'endroit voulu.",
   sections: [{ id: "tous", title: "Écrans", items: ECRANS.map(e => ({ id: e.id, kind: "ecran", name: e.nom || e.id,
     ...(captures[e.id] ? { image: captures[e.id].image, image_grande: captures[e.id].image_grande } : {}),
     fields: [["Accès", e.chemin || e.scene]], ...(e.texte ? { text: e.texte } : {}), wide: false })) }] });
@@ -597,21 +599,24 @@ Une fiche sans capture reste utile (son nom, son accès, ses retours) ; le résu
 
 Pour un logiciel existant, souvent ancien, que l'équipe maintient et fait évoluer, avec parfois une nouvelle version développée à côté qui n'en reprendra qu'une partie : `METHODE.md` § 4, « Code existant ». Le Wiki montre ce que le logiciel fait et comment il est construit. L'équipe y signale bugs et évolutions de l'ancien, et, s'il y a une nouvelle version (`NOUVELLE_VERSION`), dit fiche par fiche ce qu'elle reprend, revoit ou laisse à l'ancien.
 
-- **Cinq onglets** : Écrans (un formulaire `.ui` ou un fichier QML par fiche : titre, boutons, textes affichés, composants, classes qui le portent), Fonctions (les actions des menus et barres d'outils : libellé, menu, raccourci), Classes (rangées par module, avec héritage, signaux, slots, propriétés, liens vers leurs écrans et leurs tests), Tests (une suite par fiche, ses cas, les classes qu'elle vise), Dépendances (sous-modules et leur commit fixé, modules Qt, bibliothèques, cibles de construction).
+- **Six onglets** : Écrans en galerie (la capture en grand ; sous « Détails », le formulaire `.ui` ou le fichier QML : titre, boutons, textes affichés, composants, classes qui le portent), Fonctions (les actions des menus et barres d'outils : libellé, menu, raccourci), Classes (rangées par module, avec héritage, signaux, slots, propriétés, liens vers leurs écrans et leurs tests), Tests (une suite par fiche, ses cas, les classes qu'elle vise), Configuration (fichiers de configuration, réglages `QSettings`, options de la ligne de commande, variables d'environnement, options de construction, constantes, variables globales), Dépendances (sous-modules et leur commit fixé, modules Qt, bibliothèques, cibles de construction).
+- **Tests reconnus** : QTest (`QTEST_MAIN`, ou un `main` à soi qui appelle `QTest::qExec`), GoogleTest, Catch2, doctest, Boost.Test, Qt Quick Test, pytest, unittest, Squish ; plus les tests que la construction déclare (`add_test`, `gtest_discover_tests`, `CONFIG += testcase`). Un fichier rangé comme un test (dossier `tests`, nom `tst_*`…) sans cadre reconnu a sa fiche « sans cadre reconnu » ; rien trouvé : une fiche le dit. L'onglet Tests n'est jamais absent. Un cadre maison : l'apprendre à l'exporteur (`EST_TEST` et la boucle des tests).
 - **Lu, pas lancé** : l'exporteur lit les sources sans rien compiler. Les tests ne sont pas exécutés ; la fiche le dit. Les lancer (`ctest`) demande l'accord de l'humain et un build.
-- **Noms et structure seulement** : ni corps de fonction, ni commentaires en masse (la première phrase du commentaire de doc d'une classe au plus, `RESUMES`), ni adresse de dépôt d'un sous-module (son nom seul).
+- **Noms et structure, plus les valeurs de configuration** : ni corps de fonction, ni commentaires en masse (la première phrase du commentaire de doc d'une classe au plus, `RESUMES`), ni adresse de dépôt d'un sous-module (son nom seul). L'onglet Configuration montre les valeurs écrites dans le dépôt (`VALEURS`, `true` par défaut). Une valeur qui ressemble à une adresse (IP, URL, nom de machine, e-mail), ou dont le nom évoque un secret, est remplacée par « (masqué) ». C'est une politesse, pas une protection : une constante au nom anodin peut tenir une valeur sensible. L'agent relit l'onglet avant de publier ; `VALEURS = false` n'exporte que les noms.
+- **Constantes et variables globales** : lues par motifs, sans compiler (déclarations hors des fonctions, membres `static` des classes, `#define`, `Q_GLOBAL_STATIC`). Une déclaration trop compliquée (macro, pointeur de fonction, lambda) est laissée de côté plutôt que mal lue : il peut en manquer, l'intro de l'onglet le dit.
 - **Rien d'inventé** : pas de champ « équivalent dans la nouvelle version » rempli par l'agent. L'équipe le dit dans ses retours ; une proposition de l'agent va en point « À valider » des notes.
 - **Gros projet** : au-delà de `FICHES_MAX` classes (600), une fiche par module avec le tableau de ses classes. Vérifié avec 300 classes : le Wiki pèse moins de 1 Mio.
 - **Captures** : les fiches Écrans prennent l'image de `ecrans.json` (recette « Logiciel de bureau Windows », id = nom du formulaire), ou le PNG `ecrans-ui/<formulaire>.png` du dossier de travail (programme `QUiLoader` ci-dessous).
 - **Autre pile** (Java, C#, Rust, Delphi…) : mêmes onglets, même forme ; ce qui change, c'est où lire les écrans, les tests et les dépendances.
 
-`tools/site-retours/export-code.mjs` (vérifié avec `build.js` sur un projet Qt fabriqué pour le test : formulaires, QML, 300 classes, QTest, GoogleTest, Catch2, CMake, qmake, vcpkg, Conan, sous-module)
+`tools/site-retours/export-code.mjs` (vérifié avec `build.js` sur un projet Qt fabriqué pour le test : formulaires, QML, 300 classes, QTest avec et sans `QTEST_MAIN`, GoogleTest, Catch2, Boost.Test, Qt Quick Test, Squish, pytest, CMake, qmake, vcpkg, Conan, sous-module, fichiers ini et json, `QSettings`, constantes et variables globales)
 ```js
 // node tools/site-retours/export-code.mjs --out=<chemin du json hors dépôt>
 // Carte d'un logiciel existant en C++ / Qt, pour ceux qui le maintiennent et le font évoluer, et pour dire ce que reprend
 // une nouvelle version développée à côté, s'il y en a une : écrans (.ui, .qml), fonctions
 // (actions des menus), classes par module, tests, dépendances et sous-modules. Lit les sources sans compiler ni lancer
-// quoi que ce soit ; n'exporte que des noms et la structure (ni corps de fonction, ni adresse de dépôt). À adapter :
+// quoi que ce soit. Exporte des noms et la structure (ni corps de fonction, ni adresse de dépôt), et, dans l'onglet
+// Configuration, les valeurs écrites dans le dépôt (VALEURS). À adapter :
 // les réglages ci-dessous, puis les champs utiles à l'équipe (METHODE § 4, « Code existant »).
 import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url"; import { execFileSync } from "node:child_process";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -623,6 +628,11 @@ const MODULE = rel => rel.split("/").slice(0, -1).slice(0, 2).join("/") || "raci
 const EST_TEST = rel => /(^|\/)(tests?|unittests?|autotests?)\//i.test(rel) || /(^|\/)(tst_|test_)[^/]*$|_test\.[a-z]+$/i.test(rel);
 const FICHES_MAX = 600;   // plus de classes que ça : une fiche par module, avec le tableau de ses classes
 const RESUMES = true;     // première phrase du commentaire /** … */ ou /// juste avant une classe (200 caractères au plus)
+// Onglet Configuration : valeurs des constantes, des réglages et des fichiers de configuration, telles qu'écrites dans
+// le dépôt. false : les noms seuls. Une valeur qui ressemble à une adresse (IP, URL, nom de machine, e-mail) ou dont le
+// nom évoque un secret est masquée ; c'est une politesse, pas une protection : une constante au nom anodin peut tenir
+// une adresse ou une valeur sensible. Lire l'onglet avant de publier (METHODE § 9).
+const VALEURS = true;
 // Nouvelle version développée à côté (sa pile, ex. "React + Rust") ; "" s'il n'y en a pas. Seulement si l'humain ou les
 // documents du dépôt la mentionnent : elle ajoute les types de retour qui disent, fiche par fiche, ce qu'elle reprend.
 const NOUVELLE_VERSION = "";
@@ -728,6 +738,7 @@ for (const f of de(/\.ui$/i)) {
 }
 for (const f of de(/\.qml$/i)) {
 	const t = nu(lire(f)), brut = lire(f);
+	if (EST_TEST(f) || /\bTestCase\s*\{/.test(brut)) continue;
 	const type = (t.match(/^\s*([A-Z]\w*(?:\.\w+)*)\s*\{/m) || [])[1] || "";
 	const textes = [...new Set([...brut.matchAll(/qsTr\(\s*"((?:\\.|[^"\\])*)"/g)].map(r => r[1]))];
 	ecrans.push({ id: f, nom: path.basename(f, ".qml"), fichier: f, type, boutons: [], textes, porteuses: [], actions: [], widgets: [], qml: true });
@@ -742,11 +753,11 @@ for (const e of ecrans) {
 
 // --- Tests : QTest (classe de QTEST_MAIN, ses slots privés), GoogleTest (TEST, TEST_F, TEST_P), Catch2 et doctest (TEST_CASE).
 const suites = new Map();
-const suite = (id, cadre, f) => { if (!suites.has(id)) suites.set(id, { id, cadre, fichier: f, cas: [], visees: new Set() }); return suites.get(id); };
+const suite = (id, cadre, f) => { if (!suites.has(id)) suites.set(id, { id, cadre, fichier: f, fichiers: new Set(), cas: [], visees: new Set() }); const s = suites.get(id); s.fichiers.add(f); return s; };
 const cibles = new Set(classes.map(c => c.nom));
 for (const f of de(/\.(cpp|cc|cxx|h|hpp)$/i)) {
 	const brut = lire(f), src = nu(brut);
-	if (!/\b(QTEST_(APPLESS_|GUILESS_)?MAIN|TEST(_F|_P)?|TEST_CASE)\s*\(/.test(src)) continue;
+	if (!/\b(QTEST_(APPLESS_|GUILESS_)?MAIN|TEST(_F|_P)?|TEST_CASE|BOOST_\w*TEST_CASE\w*)\s*\(/.test(src)) continue;
 	const trouvees = [];
 	for (const m of src.matchAll(/\bQTEST_(?:APPLESS_|GUILESS_)?MAIN\s*\(\s*(\w+)\s*\)/g)) {
 		const s = suite(m[1], "QTest", f); trouvees.push(s);
@@ -761,9 +772,59 @@ for (const f of de(/\.(cpp|cc|cxx|h|hpp)$/i)) {
 	}
 	for (const m of src.matchAll(/\bTEST(?:_F|_P)?\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)/g)) { const s = suite(m[1], "GoogleTest", f); s.cas.push(m[2]); trouvees.push(s); }
 	for (const m of brut.matchAll(/\bTEST_CASE\s*\(\s*"((?:\\.|[^"\\])*)"/g)) { const s = suite(path.basename(f).replace(/\.[^.]+$/, ""), "Catch2 / doctest", f); s.cas.push(m[1]); trouvees.push(s); }
+	// Boost.Test : la suite est le dernier BOOST_AUTO_TEST_SUITE ouvert avant le cas, sinon le fichier.
+	const suitesBoost = [...src.matchAll(/\bBOOST_(?:AUTO|FIXTURE)_TEST_SUITE\s*\(\s*(\w+)/g)];
+	for (const m of src.matchAll(/\bBOOST_(?:AUTO|FIXTURE|DATA)_TEST_CASE(?:_TEMPLATE)?\s*\(\s*(\w+)/g)) {
+		const s = suite(suitesBoost.filter(x => x.index < m.index).at(-1)?.[1] || path.basename(f).replace(/\.[^.]+$/, ""), "Boost.Test", f); s.cas.push(m[1]); trouvees.push(s);
+	}
 	const mots = new Set(src.match(/\b[A-Za-z_]\w*\b/g));
 	for (const s of new Set(trouvees)) for (const c of cibles) if (mots.has(c) && c !== s.id) s.visees.add(c);
 }
+// QTest lancé par un main à soi (QTest::qExec sur plusieurs objets, sans QTEST_MAIN) : toute classe QObject à slots
+// privés d'un fichier qui inclut QtTest (ou de son en-tête) est une suite.
+const avecQtTest = new Set(de(/\.(cpp|cc|cxx|h|hh|hpp)$/i).filter(f => /#\s*include\s*[<"](?:QtTest(?:\/QtTest)?|QTest|qtest\.h)[>"]/.test(lire(f))).map(f => f.replace(/\.[^.]+$/, "")));
+for (const f of de(/\.(cpp|cc|cxx|h|hh|hpp)$/i).filter(f => avecQtTest.has(f.replace(/\.[^.]+$/, "")))) {
+	const src = nu(lire(f));
+	for (const d of src.matchAll(/\bclass\s+(\w+)\s*(?:final\s*)?:\s*public\s+QObject\s*\{/g)) {
+		if (suites.has(d[1])) continue;
+		let i = d.index + d[0].length, n = 1; while (i < src.length && n) { if (src[i] === "{") n++; else if (src[i] === "}") n--; i++; }
+		const corps = sansBlocs(src.slice(d.index + d[0].length, i - 1));
+		const cas = (corps.match(/\bprivate\s+(?:slots|Q_SLOTS)\s*:([\s\S]*?)(?=\b(?:public|protected|private)\b[^:]*:|$)/g) || [])
+			.flatMap(p => [...p.replace(/^[^:]*:/, "").matchAll(/\b([A-Za-z_]\w*)\s*\(/g)].map(c => c[1])).filter(c => !/^(init|cleanup|initTestCase|cleanupTestCase)$|_data$/.test(c));
+		if (!cas.length) continue;
+		const s = suite(d[1], "QTest", f); s.cas.push(...cas);
+		const mots = new Set(src.match(/\b[A-Za-z_]\w*\b/g)); for (const c of cibles) if (mots.has(c) && c !== s.id) s.visees.add(c);
+	}
+}
+// Qt Quick Test (TestCase en QML), pytest et unittest, Squish (tst_*/test.py : un cas par dossier tst_).
+for (const f of de(/\.qml$/i)) {
+	const brut = lire(f); if (!/\bTestCase\s*\{/.test(brut)) continue;
+	const s = suite((brut.match(/\bname\s*:\s*"([^"]+)"/) || [])[1] || path.basename(f, ".qml"), "Qt Quick Test", f);
+	s.cas.push(...[...brut.matchAll(/\bfunction\s+(test_\w+)\s*\(/g)].map(m => m[1]));
+}
+for (const f of de(/\.py$/i)) {
+	const brut = lire(f), squish = /(^|\/)tst_[^/]+\/test\.py$/.test(f);
+	if (!squish && !(EST_TEST(f) || /(^|\/)test_[^/]*\.py$|_test\.py$/.test(f))) continue;
+	const cas = squish ? [path.posix.basename(path.posix.dirname(f))] : [...brut.matchAll(/^\s*def\s+(test\w*)\s*\(/gm)].map(m => m[1]);
+	if (!cas.length) continue;
+	const s = suite(squish ? path.posix.dirname(path.posix.dirname(f)) : f.replace(/\.py$/, ""), squish ? "Squish (tests d'interface)" : /\bimport\s+unittest\b/.test(brut) ? "unittest" : "pytest", f);
+	s.cas.push(...cas);
+	if (squish) s.fichier = s.id;   // une suite Squish est un dossier : elle se range et se montre par lui
+}
+// Tests que la construction sait lancer : add_test, gtest_discover_tests (CMake), CONFIG += testcase (qmake).
+const testsBuild = [];
+for (const f of de(/(^|\/)CMakeLists\.txt$|\.cmake$/i)) {
+	const t = lire(f).replace(/#[^\n]*/g, "");
+	for (const m of t.matchAll(/\badd_test\s*\(\s*(?:NAME\s+)?([\w.-]+)/gi)) testsBuild.push({ nom: m[1], sorte: "CTest (add_test)", fichier: f });
+	for (const m of t.matchAll(/\b(?:gtest_discover_tests|gtest_add_tests)\s*\(\s*(?:TARGET\s+)?([\w.-]+)/gi)) testsBuild.push({ nom: m[1], sorte: "GoogleTest (gtest_discover_tests)", fichier: f });
+}
+for (const f of de(/\.(pro|pri)$/i)) { const t = lire(f); if (/^\s*CONFIG\s*\+?=.*\btestcase\b/m.test(t)) testsBuild.push({ nom: (t.match(/^\s*TARGET\s*=\s*([\w.-]+)/m) || [])[1] || path.basename(f).replace(/\.[^.]+$/, ""), sorte: "qmake (CONFIG += testcase)", fichier: f }); }
+// Fichiers rangés comme des tests où aucun cadre n'est reconnu : montrés, pour qu'aucun test ne disparaisse en silence.
+const deSuites = new Set([...suites.values()].flatMap(s => [...s.fichiers]).map(x => x.replace(/\.[^.]+$/, "")));
+// Un fichier du dossier d'une suite reconnue (le main.cpp d'un lanceur QTest, une aide) en fait partie.
+const dossiersSuites = new Set([...deSuites].map(x => path.posix.dirname(x)));
+const nonReconnus = fichiers.filter(x => EST_TEST(x) && /\.(c|cc|cpp|cxx|h|hh|hpp|py|qml|js)$/i.test(x) && !/(^|\/)(__init__|conftest)\.py$/.test(x)
+	&& !deSuites.has(x.replace(/\.[^.]+$/, "")) && !dossiersSuites.has(path.posix.dirname(x)));
 const couvre = new Map(); for (const s of suites.values()) for (const c of s.visees) couvre.set(c, [...(couvre.get(c) || []), s]);
 
 // --- Dépendances : modules Qt, bibliothèques (CMake, qmake, vcpkg, Conan), cibles de construction.
@@ -789,6 +850,135 @@ for (const f of de(/\.(pro|pri)$/i)) {
 for (const f of de(/(^|\/)vcpkg\.json$/)) for (const d of JSON.parse(lire(f)).dependencies || []) { const n = typeof d === "string" ? d : d.name; dep("lib:" + n.toLowerCase(), n, "Bibliothèque (vcpkg)", f, typeof d === "object" ? d["version>="] : ""); }
 for (const f of de(/(^|\/)conanfile\.txt$/)) { const r = lire(f).match(/\[requires\]([^[]*)/); for (const l of (r?.[1] || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean)) { const [n, v] = l.split("/"); dep("lib:" + n.toLowerCase(), n, "Bibliothèque (Conan)", f, (v || "").split("@")[0]); } }
 
+// --- Configuration : fichiers de configuration, réglages QSettings, options de la ligne de commande, variables
+// d'environnement, options de construction, constantes, variables globales. Lu par motifs, sans compiler.
+const NOM_SECRET = /pass(?:word|wd)?|pwd|secret|token|api_?key|private_?key|credential|auth/i;
+const ADRESSE = /\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[a-z][a-z0-9+.-]*:\/\/|[\w.+-]+@[\w-]+\.[\w.-]+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|fr|net|org|eu|io|local|lan|intra|internal|corp|mil|gouv|gov)\b/i;
+const valeur = (nom, v) => { if (!VALEURS) return "—"; v = String(v ?? "").replace(/\s+/g, " ").trim(); if (!v) return "—"; if (NOM_SECRET.test(nom) || ADRESSE.test(v)) return "(masqué)"; return v.length > 80 ? v.slice(0, 77) + "…" : v; };
+const sources = de(/\.(cpp|cc|cxx|c|h|hh|hpp|hxx)$/i).filter(x => !EST_TEST(x) && !deSuites.has(x.replace(/\.[^.]+$/, "")));
+// Fichiers de configuration du dépôt (ini, conf, cfg, toml, properties, yaml ; json et xml dont le nom parle de configuration).
+const CONF = /\.(ini|conf|cfg|toml|properties|ya?ml)$|(^|\/)[^/]*(conf|config|settings|param|reglage)[^/]*\.(json|xml)$|(^|\/)(conf|config|configs|configuration|settings|etc|params|parametres|reglages)\/(?:[^/]+\/)*[^/]+\.(json|xml)$/i;
+const PAS_CONF = /(^|\/)(vcpkg|package(-lock)?|tsconfig|jsconfig|composer|compile_commands|CMakePresets|CMakeUserPresets)\.json$|\.(ui|qrc|ts)$/i;
+const fichiersConf = [];
+for (const fc of fichiers.filter(x => CONF.test(x) && !PAS_CONF.test(x) && !EST_TEST(x))) {
+	const t = lire(fc); if (t.length > 1000000) continue;
+	const lignes = [], ajoute = (k, v) => { if (k && lignes.length < 300) lignes.push([k, valeur(k, v)]); };
+	if (/\.json$/i.test(fc)) {
+		let j; try { j = JSON.parse(t); } catch { continue; }
+		const aplatir = (o, p, prof) => { for (const [k, v] of Object.entries(o)) { const c = p ? p + "." + k : k; if (v && typeof v === "object" && prof < 4) aplatir(v, c, prof + 1); else ajoute(c, typeof v === "object" ? JSON.stringify(v) : v); } };
+		if (j && typeof j === "object") aplatir(j, "", 0);
+	} else if (/\.xml$/i.test(fc)) {
+		const pile = [];
+		for (const m of t.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<(\/?)([\w:.-]+)([^>]*?)(\/?)>([^<]*)/g)) {
+			if (m[1]) { pile.pop(); continue; }
+			const c = [...pile, m[2]].join("/");
+			for (const a of m[3].matchAll(/([\w:.-]+)\s*=\s*"([^"]*)"/g)) ajoute(c + "@" + a[1], xml(a[2]));
+			if (!m[4]) { pile.push(m[2]); if (m[5].trim()) ajoute(c, xml(m[5])); }
+		}
+	} else if (/\.ya?ml$/i.test(fc)) {
+		const pile = [];
+		for (const l of t.split(/\r?\n/)) {
+			const m = l.match(/^(\s*)(?:-\s+)?([\w.-]+)\s*:\s*(.*?)\s*$/); if (!m || /^\s*#/.test(l)) continue;
+			while (pile.length && pile.at(-1).ind >= m[1].length) pile.pop();
+			if (m[3] === "" || m[3] === "|" || m[3] === ">") pile.push({ ind: m[1].length, k: m[2] });
+			else ajoute([...pile.map(x => x.k), m[2]].join("."), m[3].replace(/\s+#.*$/, "").replace(/^["']|["']$/g, ""));
+		}
+	} else {
+		let sec = "";
+		for (const l of t.split(/\r?\n/)) {
+			const s = l.match(/^\s*\[([^\]]+)\]\s*$/); if (s) { sec = s[1]; continue; }
+			const m = l.match(/^\s*([^#;=:\s][^=:]*?)\s*[=:]\s*(.*?)\s*$/); if (m) ajoute((sec ? sec + "/" : "") + m[1], m[2].replace(/^["']|["']$/g, ""));
+		}
+	}
+	if (lignes.length) fichiersConf.push({ f: fc, lignes });
+}
+// Réglages QSettings : clés lues (value, avec la valeur par défaut écrite dans le code) ou écrites (setValue).
+const reglages = new Map();
+const CLE = String.raw`\s*(?:QStringLiteral\s*\(|QLatin1String\s*\(|QString\s*\()?\s*"([^"]+)"\s*\)?`;
+const RECEVEUR = String.raw`(?:\b\w*(?:[sS]ettings|[cC]onfig|[rR]eglages|[pP]refs?)\w*|\bQSettings\s*\([^()]*\))\s*(?:\.|->)\s*`;
+for (const fs_ of sources) {
+	const brut = lire(fs_); if (!/\bQSettings\b/.test(brut)) continue;
+	const r = k => { if (!reglages.has(k)) reglages.set(k, { defaut: "", lu: new Set(), ecrit: new Set() }); return reglages.get(k); };
+	for (const m of brut.matchAll(new RegExp(RECEVEUR + String.raw`value\(` + CLE + String.raw`(?:\s*,\s*([^()]*?(?:\([^()]*\))?[^()]*?))?\)`, "g"))) { const x = r(m[1]); x.lu.add(fs_); if (m[2] && !x.defaut) x.defaut = m[2]; }
+	for (const m of brut.matchAll(new RegExp(RECEVEUR + String.raw`setValue\(` + CLE, "g"))) r(m[1]).ecrit.add(fs_);
+}
+// Variables d'environnement (noms seulement) et options de la ligne de commande.
+const env = new Map(), options = [];
+for (const fe of [...sources, ...de(/\.py$/i).filter(x => !EST_TEST(x))]) {
+	const brut = lire(fe);
+	for (const m of brut.matchAll(/\b(?:qgetenv|getenv|_wgetenv|qputenv|setenv|qEnvironmentVariable(?:IsSet|IsEmpty|IntValue)?)\s*\(\s*(?:QStringLiteral\s*\()?\s*"([A-Za-z_]\w*)"|\bos\.(?:environ(?:\.get)?\s*[[(]|getenv\s*\()\s*["']([A-Za-z_]\w*)["']/g)) { const n = m[1] || m[2]; env.set(n, (env.get(n) || new Set()).add(fe)); }
+	for (const m of brut.matchAll(/\bQCommandLineOption\s*(?:\w+\s*)?[({]\s*(?:QStringList\s*)?(?:\(\s*)?\{?\s*((?:QStringLiteral\s*\(\s*)?"[^"]*"\s*\)?\s*(?:,\s*(?:QStringLiteral\s*\(\s*)?"[^"]*"\s*\)?\s*)*)\}?\s*\)?\s*(?:,\s*(?:[\w:]*translate\s*\(\s*"[^"]*"\s*,\s*|tr\s*\(\s*|QStringLiteral\s*\(\s*)?"([^"]*)")?/g))
+		options.push({ noms: [...m[1].matchAll(/"([^"]*)"/g)].map(x => (x[1].length > 1 ? "--" : "-") + x[1]).join(", "), description: m[2] || "", fichier: fe });
+	for (const m of brut.matchAll(/\badd_argument\s*\(\s*((?:["'][^"']+["']\s*,\s*)*["'][^"']+["'])(?:[^)]*?\bhelp\s*=\s*["']([^"']*)["'])?/g))
+		options.push({ noms: [...m[1].matchAll(/["']([^"']+)["']/g)].map(x => x[1]).join(", "), description: m[2] || "", fichier: fe });
+}
+// Options de construction : option() et set(… CACHE …) de CMake, définitions (-D, DEFINES), CONFIG de qmake.
+const optionsBuild = [];
+for (const fb of de(/(^|\/)CMakeLists\.txt$|\.cmake$/i)) {
+	const t = lire(fb).replace(/#[^\n]*/g, "");
+	for (const m of t.matchAll(/\boption\s*\(\s*(\w+)\s+"([^"]*)"\s*([^)\s]*)\s*\)/gi)) optionsBuild.push({ f: fb, nom: m[1], v: m[3] || "OFF", sorte: "option CMake", info: m[2] });
+	for (const m of t.matchAll(/\bset\s*\(\s*(\w+)\s+([^)]*?)\s+CACHE\s+\w+\s+"([^"]*)"/gi)) optionsBuild.push({ f: fb, nom: m[1], v: m[2].replace(/^"|"$/g, ""), sorte: "variable de cache CMake", info: m[3] });
+	for (const m of t.matchAll(/\b(?:add_compile_definitions|add_definitions|target_compile_definitions)\s*\(([^)]*)\)/gi))
+		for (const d of m[1].split(/\s+/).filter(x => x && !/^(PUBLIC|PRIVATE|INTERFACE)$/.test(x) && !/^\$/.test(x)).slice(/^target/i.test(m[0]) ? 1 : 0)) { const [n, ...v] = d.replace(/^-D/, "").split("="); if (/^[A-Za-z_]\w*$/.test(n)) optionsBuild.push({ f: fb, nom: n, v: v.join("="), sorte: "définition (CMake)", info: "" }); }
+}
+for (const fb of de(/\.(pro|pri)$/i)) {
+	const t = lire(fb).replace(/#[^\n]*/g, "").replace(/\\\r?\n/g, " ");
+	for (const m of t.matchAll(/^\s*DEFINES\s*\+?=\s*(.+)$/gm)) for (const d of m[1].trim().split(/\s+/)) { const [n, ...v] = d.split("="); if (/^[A-Za-z_]\w*$/.test(n)) optionsBuild.push({ f: fb, nom: n, v: v.join("="), sorte: "définition (qmake)", info: "" }); }
+	for (const m of t.matchAll(/^\s*CONFIG\s*\+?=\s*(.+)$/gm)) for (const c of m[1].trim().split(/\s+/)) if (/^[\w+-]+$/.test(c)) optionsBuild.push({ f: fb, nom: c, v: "", sorte: "CONFIG (qmake)", info: "" });
+}
+// Constantes et variables globales : déclarations hors des fonctions (portée d'un espace de noms, ou membres static
+// d'une classe), puis #define. Les directives du préprocesseur et le contenu des chaînes sont neutralisés pour le
+// découpage ; les valeurs se relisent dans le texte d'origine, aux mêmes positions.
+function declarations(brut) {
+	const src = nu(brut).replace(/^[ \t]*#[^\n]*(?:\\\n[^\n]*)*/gm, m => m.replace(/[^\n]/g, " "));
+	const res = [], pile = [];
+	let debut = 0;
+	for (let i = 0; i < src.length; i++) {
+		const c = src[i];
+		if (c === "{") {
+			const h = src.slice(debut, i);
+			const sorte = /\bnamespace\b[^;{}]*$|\bextern\s+"\s*"\s*$/.test(h) ? "ns"
+				: /\b(class|struct|union|enum)\b[^;{}()=]*$/.test(h) ? "classe"
+				: /(=|\b[A-Za-z_]\w*|\])\s*$/.test(h) && !/\)\s*(?:const|override|final|noexcept|volatile|&|->\s*[\w:<>,*& ]+|\s)*$/.test(h) ? "init" : "bloc";
+			pile.push(sorte);
+			if (sorte === "ns" || sorte === "classe") debut = i + 1;
+		} else if (c === "}") {
+			const s = pile.pop();
+			if (s !== "init") debut = i + 1;
+		} else if (c === ";") {
+			const portee = pile.every(s => s === "ns") ? "ns" : pile.at(-1) === "classe" && pile.slice(0, -1).every(s => s === "ns") ? "classe" : "";
+			if (portee) res.push({ texte: src.slice(debut, i), brut: brut.slice(debut, i), portee });
+			if (!pile.some(s => s === "init" || s === "bloc")) debut = i + 1;
+		}
+	}
+	return res;
+}
+const DECL = /^((?:(?:static|extern|inline|thread_local|constexpr|constinit|const|volatile|mutable)\s+)*)((?:(?:unsigned|signed|long|short|const|volatile)\s+)*[A-Za-z_][\w:]*(?:\s*<[^;=]*>)?(?:\s*(?:\bconst\b|\*|&))*)\s*(\*\s*|&\s*|\s)([A-Za-z_]\w*)\s*(\[[^\]]*\])?\s*(=[\s\S]*|\{[\s\S]*\})?$/;
+const constantes = new Map(), globales = new Map();   // fichier -> [[nom, type, valeur, portée]]
+const range = (m, fd, l) => { if (!m.has(fd)) m.set(fd, []); m.get(fd).push(l); };
+for (const fd of sources) {
+	const brut = lire(fd);
+	for (const d of declarations(brut)) {
+		const lead = d.texte.match(/^\s*(?:(?:public|private|protected|signals|slots|Q_SIGNALS|Q_SLOTS)\s*:\s*|Q_OBJECT\b\s*|Q_GADGET\b\s*|[A-Z_][A-Z0-9_]*\s*\([^()]*\)\s*)*/)[0].length;
+		const t = d.texte.slice(lead), b = d.brut.slice(lead);
+		const tn = t.replace(/\s+/g, " ").trim();
+		if (!tn || /^(typedef|using|friend|template|return|static_assert|namespace|class|struct|enum|union|operator|Q_[A-Z_]+)\b/.test(tn)) continue;
+		const egal = t.search(/=|\{/), tete = egal < 0 ? t : t.slice(0, egal);
+		if (/[()]/.test(tete) || /\boperator\b/.test(tete)) continue;   // fonction, ou déclarateur trop compliqué
+		const m = tn.match(DECL); if (!m || /^(return|delete|new|goto|case|else|public|private|protected)$/.test(m[2]) || m[4] === "main") continue;
+		const mots = m[1] + " " + m[2];
+		const statique = /\bstatic\b/.test(mots), constante = /\b(const|constexpr)\b/.test(mots);
+		if (d.portee === "classe" && !statique) continue;   // membre d'instance : pas de la configuration
+		const v = egal < 0 ? "" : b.slice(egal).replace(/^\s*=\s*/, "").replace(/^\s*\{([\s\S]*)\}\s*$/, "$1");
+		const type = ((m[1] + m[2]).replace(/\s+/g, " ").trim() + (m[3].trim() ? " " + m[3].trim() : "") + (m[5] || ""));
+		if (constante) range(constantes, fd, [m[4], type, valeur(m[4], v)]);
+		else range(globales, fd, [m[4], type, valeur(m[4], v), d.portee === "classe" ? "membre static d'une classe" : /\bextern\b/.test(mots) ? "déclarée (extern)" : statique ? "ce fichier (static)" : "tout le programme"]);
+	}
+	for (const m of brut.matchAll(/\bQ_GLOBAL_STATIC\s*\(\s*([^,]+?)\s*,\s*(\w+)/g)) range(globales, fd, [m[2], m[1].trim(), "—", "tout le programme (Q_GLOBAL_STATIC)"]);
+	for (const m of brut.replace(/\\\r?\n/g, " ").matchAll(/^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)(?!\()[ \t]+([^\r\n]*?)[ \t]*(?:\/\/[^\r\n]*)?$/gm))
+		if (!/_H(?:PP|XX)?_*$|_INCLUDED$/.test(m[1]) && m[2].trim()) range(constantes, fd, [m[1], "#define", valeur(m[1], m[2].replace(/\/\*.*?\*\/\s*$/, ""))]);
+}
+
 // --- data.json
 const ficheClasse = c => ({ id: c.id, kind: "classe", name: c.nom, subtitle: c.fichier,
 	badges: [...(c.qobject ? ["Q_OBJECT"] : []), ...(couvre.has(c.nom) ? [{ text: "testée", tone: "good" }] : [])],
@@ -799,7 +989,7 @@ const ficheClasse = c => ({ id: c.id, kind: "classe", name: c.nom, subtitle: c.f
 const modules = [...new Set(classes.map(c => c.module))].sort();
 const sansVide = o => { for (const k of Object.keys(o)) if (o[k] === undefined || (Array.isArray(o[k]) && !o[k].length)) delete o[k]; return o; };
 const tabs = [];
-if (ecrans.length) tabs.push({ id: "ecrans", label: "Écrans", intro: "Une fiche par formulaire Qt Designer (.ui) et par fichier QML, lus dans le code. Les captures viennent d'un script lancé à part (ecrans.json ou ecrans-ui/ du dossier de travail).",
+if (ecrans.length) tabs.push({ id: "ecrans", label: "Écrans", galerie: true, intro: "Une fiche par fenêtre ou dialogue (.ui) et par fichier QML. Clique sur une capture pour l'agrandir, passer d'un écran à l'autre et poser un retour à l'endroit voulu ; le fichier, les boutons et les textes sont sous « Détails ».",
 	sections: [{ id: "formulaires", title: "Formulaires (.ui)", e: ecrans.filter(e => !e.qml) }, { id: "qml", title: "QML", e: ecrans.filter(e => e.qml) }].filter(s => s.e.length).map(s => ({ id: s.id, title: s.title,
 		items: s.e.map(e => sansVide({ id: e.id, kind: "ecran", name: e.nom, subtitle: e.fichier, ...(captures[e.id] || {}),
 			fields: [...champ("Type", e.type), ...champ("Boutons", plafond(e.boutons, 20)), ...champ("Composants", e.widgets)],
@@ -813,10 +1003,38 @@ if (classes.length) tabs.push({ id: "classes", label: "Classes", columns: groupe
 		? [sansVide({ id: "module:" + mod, kind: "module", name: mod, fields: [["Classes", classes.filter(c => c.module === mod).length], ["Lignes", classes.filter(c => c.module === mod).reduce((t, c) => t + c.lignes, 0)]],
 			table: { head: ["Classe", "Hérite de", "Lignes", "Signaux", "Slots"], rows: classes.filter(c => c.module === mod).map(c => [c.nom, c.bases.join(", ") || "—", c.lignes, c.signaux.length, c.slots.length]) }, wide: true })]
 		: classes.filter(c => c.module === mod).map(c => sansVide(ficheClasse(c))) })) });
-if (suites.size) tabs.push({ id: "tests", label: "Tests", intro: `Une fiche par suite : ce que le code promet aujourd'hui${NOUVELLE_VERSION ? ", et ce que la nouvelle version devra tenir là où elle reprend la fonction" : ""}. Lus dans le code, pas lancés.`,
-	sections: [...new Set([...suites.values()].map(s => path.posix.dirname(s.fichier)))].sort().map(d => ({ id: ancre(d), title: d === "." ? "racine" : d,
+const sectionsTests = [...new Set([...suites.values()].map(s => path.posix.dirname(s.fichier)))].sort().map(d => ({ id: ancre(d), title: d === "." ? "racine" : d,
 		items: [...suites.values()].filter(s => path.posix.dirname(s.fichier) === d).map(s => sansVide({ id: s.id, kind: "test", name: s.id, subtitle: s.fichier,
-			fields: [["Cadre", s.cadre], ["Cas", s.cas.length]], list: plafond(s.cas, 60), links: [...s.visees].map(c => lienClasse(parNom.get(c))) })) })) });
+			fields: [["Cadre", s.cadre], ["Cas", s.cas.length]], list: plafond(s.cas, 60), links: [...s.visees].map(c => lienClasse(parNom.get(c))) })) }));
+if (testsBuild.length) sectionsTests.push({ id: "construction", title: "Déclarés dans la construction", intro: "Tests que CMake (add_test, gtest_discover_tests) ou qmake (CONFIG += testcase) sait lancer.",
+	items: testsBuild.filter((x, i, l) => l.findIndex(y => ancre(y.nom) === ancre(x.nom)) === i).map(x => ({ id: "construction:" + x.nom, kind: "test", name: x.nom, fields: [["Déclaré par", x.sorte], ["Fichier", x.fichier]] })) });
+if (nonReconnus.length) sectionsTests.push({ id: "sans-cadre", title: "Fichiers de test sans cadre reconnu", intro: "Rangés comme des tests (dossier ou nom de fichier), sans cadre que l'exporteur reconnaisse : à lire à la main, ou à apprendre à l'exporteur.",
+	items: [...new Set(nonReconnus.map(x => path.posix.dirname(x)))].sort().map(d => ({ id: "fichiers:" + d, kind: "test", name: d === "." ? "racine" : d, fields: [["Fichiers", nonReconnus.filter(x => path.posix.dirname(x) === d).length]], list: plafond(nonReconnus.filter(x => path.posix.dirname(x) === d).map(x => path.posix.basename(x)), 60) })) });
+if (!sectionsTests.length) sectionsTests.push({ id: "aucun", title: "Aucun test trouvé", items: [{ id: "aucun-test", kind: "test", name: "Aucun test trouvé dans ce dépôt",
+	text: "Cherché : QTest (QTEST_MAIN, ou QTest::qExec avec QtTest inclus), GoogleTest, Catch2, doctest, Boost.Test, Qt Quick Test, pytest, unittest, Squish ; add_test et gtest_discover_tests (CMake), CONFIG += testcase (qmake) ; dossiers test, tests, unittests, autotests, et fichiers tst_*, test_*, *_test. Des tests ailleurs (autre dépôt, autre cadre) : le dire en retour sur cette fiche." }] });
+tabs.push({ id: "tests", label: "Tests", intro: `${suites.size ? `${suites.size} suites de tests` : "Aucune suite reconnue"} : ce que le code promet aujourd'hui${NOUVELLE_VERSION ? ", et ce que la nouvelle version devra tenir là où elle reprend la fonction" : ""}. Lus dans le code, pas lancés.`, sections: sectionsTests });
+// Onglet Configuration.
+const parFichierConf = (m, head, id, badge) => [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([fc, rows]) => ({ id: id + ":" + fc, kind: "config", name: fc, fields: [[head[0] === "Nom" ? "Entrées" : "Clés", rows.length]],
+	...(badge ? { badges: [{ text: badge(rows), tone: "warn" }] } : {}), table: { head, rows: rows.slice(0, 300) }, wide: true }));
+const groupes = new Map(); for (const [k, r] of reglages) { const g = k.includes("/") ? k.split("/")[0] : "(sans groupe)"; if (!groupes.has(g)) groupes.set(g, []); groupes.get(g).push([k, valeur(k, r.defaut), [...r.lu].join(", ") || "—", [...r.ecrit].join(", ") || "—"]); }
+const sectionsConf = [
+	{ id: "fichiers", title: "Fichiers de configuration", intro: "Fichiers du dépôt (ini, conf, cfg, toml, properties, yaml ; json et xml dont le nom parle de configuration), clé par clé.",
+		items: fichiersConf.map(c => ({ id: "fichier:" + c.f, kind: "config", name: c.f, fields: [["Clés", c.lignes.length]], table: { head: ["Clé", "Valeur"], rows: c.lignes }, wide: true })) },
+	{ id: "reglages", title: "Réglages de l'application (QSettings)", intro: "Clés lues ou écrites avec QSettings, rangées par groupe, avec la valeur par défaut écrite dans le code. Une clé posée sous beginGroup() apparaît sans son groupe.",
+		items: [...groupes].sort((a, b) => a[0].localeCompare(b[0])).map(([g, rows]) => ({ id: "reglages:" + g, kind: "config", name: g, fields: [["Clés", rows.length]], table: { head: ["Clé", "Par défaut", "Lu dans", "Écrit dans"], rows }, wide: true })) },
+	{ id: "ligne-de-commande", title: "Options de la ligne de commande", items: options.length ? [{ id: "options", kind: "config", name: "Options de la ligne de commande", fields: [["Options", options.length]], table: { head: ["Option", "Description", "Fichier"], rows: options.map(o => [o.noms, o.description || "—", o.fichier]) }, wide: true }] : [] },
+	{ id: "environnement", title: "Variables d'environnement", items: env.size ? [{ id: "environnement", kind: "config", name: "Variables d'environnement lues", fields: [["Variables", env.size]], table: { head: ["Variable", "Lue dans"], rows: [...env].sort().map(([n, s]) => [n, [...s].join(", ")]) }, wide: true }] : [] },
+	{ id: "construction", title: "Options de construction", intro: "option() et variables de cache CMake, définitions passées au compilateur (-D, DEFINES), CONFIG de qmake.",
+		items: [...new Set(optionsBuild.map(o => o.f))].sort().map(fb => { const rows = optionsBuild.filter(o => o.f === fb).map(o => [o.nom, valeur(o.nom, o.v), o.sorte, o.info || "—"]); return { id: "construction:" + fb, kind: "config", name: fb, fields: [["Entrées", rows.length]], table: { head: ["Nom", "Valeur", "Sorte", "Description"], rows }, wide: true }; }) },
+	{ id: "constantes", title: "Constantes", intro: "constexpr et const hors des fonctions, membres static const des classes, et #define, fichier par fichier.",
+		items: parFichierConf(constantes, ["Nom", "Type", "Valeur"], "constantes") },
+	{ id: "globales", title: "Variables globales", intro: "Variables modifiables hors des fonctions : globales du programme, static d'un fichier, membres static non const. Lues par motifs, sans compiler : il peut en manquer.",
+		items: parFichierConf(globales, ["Nom", "Type", "Valeur initiale", "Portée"], "globales", rows => rows.length > 1 ? `${rows.length} variables globales` : "1 variable globale") },
+].filter(s => s.items.length);
+const nConf = sectionsConf.reduce((n, s) => n + s.items.reduce((m, i) => m + (i.table ? i.table.rows.length : 0), 0), 0);
+if (sectionsConf.length) tabs.push({ id: "configuration", label: "Configuration", intro: VALEURS
+	? "Ce qui règle le logiciel sans toucher au code, et les valeurs fixées dans le code, telles qu'écrites dans le dépôt. Une valeur qui ressemble à une adresse ou dont le nom évoque un secret est masquée ; les autres sont montrées (VALEURS dans l'exporteur : false pour les noms seuls)."
+	: "Ce qui règle le logiciel sans toucher au code, et ce qui est fixé dans le code : les noms seuls (VALEURS = false dans l'exporteur).", sections: sectionsConf });
 const sectionsDeps = [
 	{ id: "sous-modules", title: "Sous-modules Git", items: sousModules.map(s => sansVide({ id: "sous-module:" + s.chemin, kind: "dependance", name: s.chemin, badges: ["sous-module"],
 		fields: [...champ("Dépôt", s.depot), ["Commit fixé", s.commit || "inconnu (hors git)"], ...champ("Branche suivie", s.branch)] })) },
@@ -830,12 +1048,12 @@ if (sectionsDeps.length) tabs.push({ id: "dependances", label: "Dépendances", i
 
 const commit = git("rev-parse", "--short", "HEAD") || "hors git";
 const data = { title: TITRE, subtitle: `Carte du code · ${commit}${NOUVELLE_VERSION ? ` · nouvelle version en parallèle : ${NOUVELLE_VERSION}` : ""}`, generated: new Date().toISOString(),
-	kinds: { ecran: "Écran", fonction: "Fonction", classe: "Classe", module: "Module", test: "Suite de tests", dependance: "Dépendance", cible: "Cible" },
+	kinds: { ecran: "Écran", fonction: "Fonction", classe: "Classe", module: "Module", test: "Tests", config: "Configuration", dependance: "Dépendance", cible: "Cible" },
 	ui: { fb: { cats: CATS } }, tabs };
 fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
 fs.writeFileSync(out, JSON.stringify(data, null, "\t"));
 const n = tabs.reduce((t, o) => t + o.sections.reduce((u, s) => u + s.items.length, 0), 0);
-console.log(`export OK : ${tabs.length} onglets, ${n} éléments (${ecrans.length} écrans, ${fonctions.length} fonctions, ${classes.length} classes, ${suites.size} suites de tests, ${deps.size + sousModules.length} dépendances) -> ${out}`);
+console.log(`export OK : ${tabs.length} onglets, ${n} éléments (${ecrans.length} écrans, ${fonctions.length} fonctions, ${classes.length} classes, ${suites.size} suites de tests${suites.size ? "" : " (aucune reconnue : voir l'onglet Tests)"}, ${nConf} entrées de configuration, ${deps.size + sousModules.length} dépendances) -> ${out}`);
 ```
 
 **Rendre les `.ui` en images sans lancer l'application** (non vérifié ici, faute de Qt sur le poste où la méthode est tenue : à vérifier au premier usage, et à corriger dans ce document). `QUiLoader` construit chaque formulaire tel que Qt Designer le décrit, sans la logique de l'application ni ses données ; un widget personnalisé (promu) y apparaît comme un widget de base. Construire avec le Qt du projet (`vaevia executable` pour retrouver `qmake` ou `cmake` sur ce poste ; sinon demander le chemin, § 4 « Logiciel à lancer »), puis lancer depuis la racine du dépôt :
@@ -916,7 +1134,7 @@ const data = {
     { id: "fonctions", label: "Fonctionnalités", sections: [{ id: "toutes", title: "Fonctionnalités",
       items: Object.entries(features).map(([key, f]) => ({ id: key, kind: "fonction", name: f.label,
         fields: [["Active", f.enabled], ...Object.entries(f.params).filter(([k]) => k in PARAMS).map(([k, v]) => [PARAMS[k], v])] })) }] },
-    { id: "ecrans", label: "Écrans", sections: [{ id: "routes", title: "Routes",
+    { id: "ecrans", label: "Écrans", galerie: true, sections: [{ id: "routes", title: "Routes",
       items: routes.map(r => ({ id: "route:" + r.path, kind: "ecran", name: r.title, fields: [["Route", r.path]],
         links: r.features.map(k => [features[k].label, "#fonctions--" + k]) })) }] },   // id brut : le build réduit l'ancre
   ],

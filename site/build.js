@@ -164,6 +164,8 @@ for (const [ti, tab] of (Array.isArray(d.tabs) ? d.tabs : []).entries()) {
 	if (!isStr(tab.label)) err(`onglet « ${tab.id} » : label manquant`);
 	// Vue tableau (étape 3.7, L2) : colonnes déclarées par l'exporteur, libellés de champs (sinon déduites par la page).
 	if (tab.columns !== undefined && (!Array.isArray(tab.columns) || !tab.columns.length || tab.columns.length > 12 || !tab.columns.every(isStr))) err(`onglet « ${tab.id} » : columns doit être une liste de 1 à 12 libellés de champs (vue tableau)`);
+	// Galerie (01/12/2026) : l'image de chaque fiche en grand, le reste replié ; pour un onglet d'écrans ou de visuels.
+	if (tab.galerie !== undefined && typeof tab.galerie !== "boolean") err(`onglet « ${tab.id} » : galerie doit valoir true ou false`);
 	if (!Array.isArray(tab.sections)) { err(`onglet « ${tab.id} » : sections (liste) manquante`); continue; }
 	const secIds = new Set(), itemSlugs = new Map();
 	for (const [si, sec] of tab.sections.entries()) {

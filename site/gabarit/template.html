@@ -99,6 +99,23 @@ nav.tabs .n.zero { font-weight: 400; }
 @media (max-width: 460px) { .cards { grid-template-columns: minmax(0, 1fr); } }
 .card { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 11px 13px 7px; min-width: 0; scroll-margin-top: 16px; box-shadow: 0 1px 2px rgb(23 26 46 / 6%); }
 .card.wide { grid-column: 1 / -1; }
+/* Galerie (onglet « galerie: true ») : la capture en grand en tête de chaque fiche, le reste replié sous « Détails ».
+   Deux colonnes au bureau, une sous 820 px : une capture d'écran de logiciel se lit à 560 px de large au moins. */
+.cards.galerie { grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 14px; }
+.vignette { gap: 8px; padding: 8px 8px 6px; }
+.vignette button.zoom.grande { display: block; width: 100%; aspect-ratio: 16 / 10; background: var(--raised); border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.vignette button.zoom.grande img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.vignette button.zoom.grande:hover, .vignette button.zoom.grande:focus-visible { border-color: var(--accent); }
+.vignette .sans-image { display: grid; place-items: center; aspect-ratio: 16 / 10; background: var(--raised); border-radius: 6px; color: var(--muted); font-size: 13px; text-align: center; padding: 12px; }
+.vignette .card-head { padding: 0 4px; }
+.vignette .badges { padding: 0 4px; }
+details.plus { font-size: 13.5px; padding: 0 4px; display: grid; gap: 8px; }
+details.plus > summary { cursor: pointer; color: var(--muted); font-size: 13px; min-height: 24px; }
+details.plus > summary:hover { color: var(--text); }
+details.plus[open] { gap: 8px; }
+details.plus[open] > summary { margin-bottom: 6px; }
+details.plus .sub { display: block; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; margin-bottom: 6px; }
+.vignette .foot { margin: 0 4px; }
 .card-head { display: flex; gap: 11px; align-items: center; min-width: 0; }
 .card-head img { width: 48px; height: 48px; flex: none; object-fit: contain; background: var(--raised); border-radius: 6px; }
 .pixel .card-head img { image-rendering: pixelated; image-rendering: crisp-edges; }
@@ -211,10 +228,14 @@ dl.fields dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 550; 
 .foot .ref-l { display: flex; gap: 4px; align-items: center; min-width: 0; flex-wrap: wrap; }
 button.zoom { padding: 0; border: 0; background: none; cursor: zoom-in; flex: none; border-radius: 6px; line-height: 0; }
 dialog.dlg { border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); color: var(--text); padding: 14px; max-width: min(92vw, 900px); max-height: 92vh; }
+/* Image agrandie : assez large pour lire une capture d'écran de logiciel (1280 px). */
+#zoom-dlg { max-width: min(96vw, 1360px); }
+.dlg-head .zoom-nav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.zoom-pos { font: 12.5px var(--mono); color: var(--muted); }
 dialog.dlg::backdrop { background: color-mix(in srgb, #000 55%, transparent); }
 .dlg-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .dlg-head h2 { font-size: 15px; }
-#zoom-img { display: block; max-width: 100%; max-height: 74vh; margin: 0 auto; object-fit: contain; background: var(--raised); border-radius: 6px; }
+#zoom-img { display: block; max-width: 100%; max-height: 78vh; margin: 0 auto; object-fit: contain; background: var(--raised); border-radius: 6px; }
 /* Etape 3.9, L9 : epingles posees sur l'image agrandie (coordonnees relatives), numerotees ; une image changee depuis : en pointille. */
 .zoom-cadre { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; line-height: 0; }
 #zoom-pins { position: absolute; pointer-events: none; }
@@ -246,6 +267,7 @@ button.fb-champ:hover, button.fb-champ:focus-visible { color: var(--accent); tex
 	.vue-tableau { display: none !important; }
 	.card, .row, .ms { break-inside: avoid; border-color: #999; background: #fff; }
 	.cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	details.plus > summary { display: none; }
 	a { color: #000; }
 }
 
@@ -290,7 +312,7 @@ button.fb-champ:hover, button.fb-champ:focus-visible { color: var(--accent); tex
 	<div class="fb-body" id="fb-body"></div>
 </aside>
 <dialog class="dlg" id="zoom-dlg" aria-labelledby="zoom-t">
-	<div class="dlg-head"><h2 id="zoom-t"></h2><button type="button" class="btn" id="zoom-close"></button></div>
+	<div class="dlg-head"><h2 id="zoom-t"></h2><div class="zoom-nav"><span class="zoom-pos" id="zoom-pos" hidden></span><button type="button" class="btn" id="zoom-prec" data-garder hidden></button><button type="button" class="btn" id="zoom-suiv" data-garder hidden></button><button type="button" class="btn" id="zoom-fb" data-garder hidden></button><button type="button" class="btn" id="zoom-close"></button></div></div>
 	<div class="zoom-cadre" id="zoom-cadre"><img id="zoom-img" alt=""><div id="zoom-pins"></div></div>
 	<p class="zoom-aide" id="zoom-aide" hidden></p>
 </dialog>
@@ -328,7 +350,7 @@ const UI = {
 	tabsAria: "Onglets", yes: "Oui", no: "Non",
 	kinds: { nouveaute: "Nouveauté", mesure: "Mesure", validation: "À valider", general: "Remarque générale" },
 	// Vue tableau d'un onglet (etape 3.7, L2).
-	view: { aria: "Affichage de l'onglet", cards: "Fiches", table: "Tableau", name: "Nom", section: "Section", fb: "Retours", caption: "Éléments de l'onglet « {t} », une colonne par champ commun ; trier : cliquer un en-tête." },
+	view: { aria: "Affichage de l'onglet", cards: "Fiches", gallery: "Galerie", details: "Détails", noImage: "Pas encore de capture", table: "Tableau", name: "Nom", section: "Section", fb: "Retours", caption: "Éléments de l'onglet « {t} », une colonne par champ commun ; trier : cliquer un en-tête." },
 	// Changements calcules par build.js (--precedent) : ce qui a bouge depuis le build precedent.
 	diff: {
 		tab: "Changements", how: "Calculé à partir des données du projet : ce qui a bougé depuis le build précédent{d}. Les Nouveautés disent pourquoi.",
@@ -340,8 +362,8 @@ const UI = {
 	origine: { equipe: "équipe", deduit: "déduit du projet", atelier: "atelier", agent: "proposé par l'agent" },
 	filter: { aria: "Filtres", statut: "Statut ou origine", all: "Tout statut", agent: "Proposé par l'agent", open: "Avec retours ouverts", none: "Aucune fiche ne correspond aux filtres dans cet onglet." },
 	copy: { btn: "Lien", aria: "Copier le lien de « {n} »", done: "Lien copié", fail: "Copie impossible ; le lien : {u}" },
-	zoom: { aria: "Agrandir l'image de « {n} »", close: "Fermer", aide: "Clique sur l'image pour poser un retour à cet endroit.", pin: "Retour {n} ({s}) : {t}", ancienne: " (posé sur une image remplacée depuis)", aucune: "{n} retour(s) épinglé(s) ; clique sur l'image pour en poser un autre." },
-	keys: { title: "Raccourcis clavier", close: "Fermer", list: [["/", "chercher"], ["j", "fiche suivante"], ["k", "fiche précédente"], ["r", "écrire un retour sur la fiche"], ["?", "cette aide"], ["Échap", "fermer"]] },
+	zoom: { aria: "Agrandir l'image de « {n} »", close: "Fermer", prev: "← Précédente", next: "Suivante →", pos: "{i} / {n}", fb: "Retour sur l'écran entier", aide: "Clique sur l'image pour poser un retour à cet endroit.", pin: "Retour {n} ({s}) : {t}", ancienne: " (posé sur une image remplacée depuis)", aucune: "{n} retour(s) épinglé(s) ; clique sur l'image pour en poser un autre." },
+	keys: { title: "Raccourcis clavier", close: "Fermer", list: [["/", "chercher"], ["j", "fiche suivante"], ["k", "fiche précédente"], ["← →", "image précédente ou suivante (image agrandie)"], ["r", "écrire un retour sur la fiche"], ["?", "cette aide"], ["Échap", "fermer"]] },
 	print: { head: "{t} · build {b} · données du {d} · imprimé le {p}", nobuild: "{t} · données du {d} · imprimé le {p}" },
 	champ: "Écrire un retour sur « {f} »",
 	versions: "Versions",
@@ -408,6 +430,7 @@ const DIFF_MOD = new Set(DIFF ? (DIFF.modifies || []).map(x => diffKey(x.tab, x.
 const DIFF_NEW = new Set(DIFF ? (DIFF.ajoutes || []).map(x => diffKey(x.tab, x.id)) : []);
 const diffCount = DIFF ? (DIFF.modifies || []).length + (DIFF.ajoutes || []).length + (DIFF.retires || []).length : 0;
 function card(tab, it) {
+	if (tab.galerie) return vignette(tab, it);
 	const pill = DIFF_NEW.has(diffKey(tab.id, it.id)) ? `<span class="chg-pill new">${esc(UI.diff.pillNew)}</span>` : DIFF_MOD.has(diffKey(tab.id, it.id)) ? `<span class="chg-pill">${esc(UI.diff.pillMod)}</span>` : "";
 	const badges = (it.badges || []).map(b => typeof b === "string" ? { text: b } : b);
 	const fields = it.fields || [];
@@ -425,6 +448,34 @@ function card(tab, it) {
 		${tbl ? tableHtml(tbl) : ""}
 		${it.list && it.list.length ? `<ul>${it.list.map(x => `<li>${esc(cell(x))}</li>`).join("")}</ul>` : ""}
 		${it.links && it.links.length ? `<div class="links">${it.links.map(linkHtml).join("")}</div>` : ""}
+		${FOOT(it.id, ancre, it.name)}
+	</article>`;
+}
+// Galerie : la meme fiche (ancre, marquage des retours, recherche, filtres), la capture en grand en tete (image_grande
+// si elle existe : deja dans la page, rien de plus a charger), le reste replie sous « Details ».
+function vignette(tab, it) {
+	const pill = DIFF_NEW.has(diffKey(tab.id, it.id)) ? `<span class="chg-pill new">${esc(UI.diff.pillNew)}</span>` : DIFF_MOD.has(diffKey(tab.id, it.id)) ? `<span class="chg-pill">${esc(UI.diff.pillMod)}</span>` : "";
+	const badges = (it.badges || []).map(b => typeof b === "string" ? { text: b } : b);
+	const fields = it.fields || [];
+	const tbl = it.table && Array.isArray(it.table.rows) ? it.table : null;
+	const etat = etatBadges(it);
+	const search = norm([it.name, it.subtitle, kindLabel(it.kind), it.id, ...badges.map(b => b.text), UI.statut[it.statut], UI.origine[it.origine], ...fields.flat().map(val), it.text, ...(it.list || []), ...(tbl ? [...(tbl.head || []), ...tbl.rows.flat()].map(cell) : [])].join(" "));
+	const ancre = itemAnchor(tab.id, it.id);
+	if (it.image) ZOOM.set(ancre, { src: it.image_grande || it.image, nom: it.name, kind: it.kind, id: String(it.id), anciennes: it.anciennes_refs || [] });
+	const img = it.image ? `<button type="button" class="zoom grande" data-zoom="${esc(ancre)}" aria-label="${esc(fmt(UI.zoom.aria, { n: it.name }))}"><img src="${esc(it.image_grande || it.image)}" alt="" loading="lazy"></button>` : `<div class="sans-image">${esc(UI.view.noImage)}</div>`;
+	const plus = it.subtitle || fields.length || it.text || tbl || (it.list && it.list.length) || (it.links && it.links.length);
+	return `<article class="card vignette${it.wide ? " wide" : ""}" id="${esc(ancre)}" data-search="${esc(search)}"${filtreAttr(it)}${fbAttr(it.kind, it.id, it.name, it.anciennes_refs)}>
+		${img}
+		<div class="card-head"><div class="ttl"><h3>${esc(it.name)}</h3>${pill}</div></div>
+		${badges.length || etat ? `<div class="badges">${etat}${badges.map(b => `<span class="badge ${esc(b.tone || "")}">${esc(b.text)}</span>`).join("")}</div>` : ""}
+		${plus ? `<details class="plus"><summary>${esc(UI.view.details)}</summary>
+			${it.subtitle ? `<span class="sub">${esc(it.subtitle)}</span>` : ""}
+			${fields.length ? `<dl class="fields">${fields.map(([l, v]) => `<dt>${RETOURS ? `<button type="button" class="fb-champ" data-fb-field="${esc(l)}" data-fb-valeur="${esc(val(v))}" title="${esc(fmt(UI.champ, { f: l }))}">${esc(l)}</button>` : esc(l)}</dt><dd>${esc(val(v))}</dd>`).join("")}</dl>` : ""}
+			${it.text ? textBlock(it.text) : ""}
+			${tbl ? tableHtml(tbl) : ""}
+			${it.list && it.list.length ? `<ul>${it.list.map(x => `<li>${esc(cell(x))}</li>`).join("")}</ul>` : ""}
+			${it.links && it.links.length ? `<div class="links">${it.links.map(linkHtml).join("")}</div>` : ""}
+		</details>` : ""}
 		${FOOT(it.id, ancre, it.name)}
 	</article>`;
 }
@@ -454,10 +505,10 @@ function tableHtmlVue(tab) {
 }
 function dataTab(tab) {
 	const secs = tab.sections || [];
-	const choix = peutTableau(tab) ? `<div class="vue-barre"><div class="vue-choix" role="group" aria-label="${esc(UI.view.aria)}"><button type="button" data-vue="fiches" aria-pressed="true">${esc(UI.view.cards)}</button><button type="button" data-vue="tableau" aria-pressed="false">${esc(UI.view.table)}</button></div></div><div class="vue-tableau" hidden></div>` : "";
+	const choix = peutTableau(tab) ? `<div class="vue-barre"><div class="vue-choix" role="group" aria-label="${esc(UI.view.aria)}"><button type="button" data-vue="fiches" aria-pressed="true">${esc(tab.galerie ? UI.view.gallery : UI.view.cards)}</button><button type="button" data-vue="tableau" aria-pressed="false">${esc(UI.view.table)}</button></div></div><div class="vue-tableau" hidden></div>` : "";
 	return (tab.intro ? `<p class="tab-intro">${esc(tab.intro)}</p>` : "") + choix + (secs.length ? secs.map(s => `<section class="sec" id="${esc(secAnchor(tab.id, s.id))}">
 		<div class="sec-head"><h2>${esc(s.title)}</h2>${s.intro ? `<p class="how">${esc(s.intro)}</p>` : ""}</div>
-		<div class="cards">${(s.items || []).map(it => card(tab, it)).join("")}</div>
+		<div class="cards${tab.galerie ? " galerie" : ""}">${(s.items || []).map(it => card(tab, it)).join("")}</div>
 	</section>`).join("") : `<p class="empty">${esc(UI.emptyTab)}</p>`);
 }
 
@@ -686,6 +737,9 @@ wrap.addEventListener("click", async e => {
 // Image agrandie (L10) : fenetre modale ; Echap, le bouton Fermer ou un clic hors de l'image la ferment.
 const zoomDlg = document.getElementById("zoom-dlg"), aideDlg = document.getElementById("aide-dlg");
 document.getElementById("zoom-close").textContent = UI.zoom.close;
+document.getElementById("zoom-prec").textContent = UI.zoom.prev;
+document.getElementById("zoom-suiv").textContent = UI.zoom.next;
+document.getElementById("zoom-fb").textContent = UI.zoom.fb;
 document.getElementById("aide-close").textContent = UI.keys.close;
 document.getElementById("aide-t").textContent = UI.keys.title;
 document.getElementById("aide-l").innerHTML = UI.keys.list.map(([k, d]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(d)}</dd>`).join("");
@@ -716,18 +770,44 @@ function dessinerEpingles() {
 }
 document.getElementById("zoom-img").addEventListener("load", () => { if (zoomDlg.open) placerCalque(); });
 window.addEventListener("resize", () => { if (zoomDlg.open) placerCalque(); });
-wrap.addEventListener("click", e => {
-	const b = e.target.closest("button.zoom[data-zoom]");
-	const z = b && ZOOM.get(b.dataset.zoom);
+// Images de l'onglet courant, dans l'ordre de la page, sans les fiches cachees par la recherche ou les filtres.
+const imagesOnglet = () => { const p = document.getElementById("tab-" + curTab); return p ? [...p.querySelectorAll(".card:not([hidden]) button.zoom[data-zoom]")].map(b => b.dataset.zoom).filter(a => ZOOM.has(a)) : []; };
+function ouvrirZoom(ancre) {
+	const z = ZOOM.get(ancre);
 	if (!z || typeof zoomDlg.showModal !== "function") return;
-	zoomCourant = { ...z, ancre: b.dataset.zoom, empreinte: empreinte(z.src) };
+	zoomCourant = { ...z, ancre, empreinte: empreinte(z.src) };
 	document.getElementById("zoom-img").src = z.src;
 	document.getElementById("zoom-img").alt = z.nom;
 	document.getElementById("zoom-t").textContent = z.nom;
 	// Epingler : seulement sur une page servie (retours branches) ; la fiche porte le marquage des retours.
-	document.getElementById("zoom-cadre").classList.toggle("epinglable", !!(RETOURS && RETOURS.ecrire && document.getElementById(b.dataset.zoom) && document.querySelector(".fb-btn")));
+	const el = document.getElementById(ancre), epinglable = !!(RETOURS && RETOURS.ecrire && el && el.querySelector(".fb-btn"));
+	document.getElementById("zoom-cadre").classList.toggle("epinglable", epinglable);
+	document.getElementById("zoom-fb").hidden = !epinglable;
+	const l = imagesOnglet(), i = l.indexOf(ancre);
+	for (const [id, j] of [["zoom-prec", i - 1], ["zoom-suiv", i + 1]]) { const b = document.getElementById(id); b.hidden = l.length < 2 || i < 0; b.disabled = j < 0 || j >= l.length; }
+	const pos = document.getElementById("zoom-pos"); pos.hidden = l.length < 2 || i < 0; pos.textContent = fmt(UI.zoom.pos, { i: i + 1, n: l.length });
 	dessinerEpingles();
-	zoomDlg.showModal();
+	if (!zoomDlg.open) zoomDlg.showModal();
+}
+function zoomPas(sens) {
+	if (!zoomCourant) return;
+	const l = imagesOnglet(), i = l.indexOf(zoomCourant.ancre), j = i + sens;
+	if (i < 0 || j < 0 || j >= l.length) return;
+	ouvrirZoom(l[j]);
+	// La fiche suit, derriere la fenetre : en la fermant, on est sur l'ecran qu'on regardait.
+	const el = document.getElementById(l[j]); if (el) { el.scrollIntoView({ block: "center" }); ficheCourante = el; }
+}
+wrap.addEventListener("click", e => {
+	const b = e.target.closest("button.zoom[data-zoom]");
+	if (b) ouvrirZoom(b.dataset.zoom);
+});
+document.getElementById("zoom-prec").addEventListener("click", () => zoomPas(-1));
+document.getElementById("zoom-suiv").addEventListener("click", () => zoomPas(1));
+zoomDlg.addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); zoomPas(e.key === "ArrowLeft" ? -1 : 1); } });
+document.getElementById("zoom-fb").addEventListener("click", () => {
+	const el = zoomCourant && document.getElementById(zoomCourant.ancre), btn = el && el.querySelector(".fb-btn");
+	zoomDlg.close();
+	if (btn) btn.click();
 });
 document.getElementById("zoom-img").addEventListener("click", e => {
 	const z = zoomCourant, cadre = document.getElementById("zoom-cadre");
@@ -746,7 +826,7 @@ document.getElementById("zoom-pins").addEventListener("click", e => {
 	if (btn) btn.click();
 });
 document.addEventListener("retours:maj", () => { if (zoomDlg.open) dessinerEpingles(); });
-for (const d of [zoomDlg, aideDlg]) d.addEventListener("click", e => { if (e.target === d || e.target.closest(".dlg-head .btn")) d.close(); });
+for (const d of [zoomDlg, aideDlg]) d.addEventListener("click", e => { if (e.target === d || e.target.closest(".dlg-head .btn:not([data-garder])")) d.close(); });
 
 // Raccourcis clavier (L12) : jamais pendant une saisie, ni avec une touche de modification, ni fenetre ouverte.
 let ficheCourante = null;
@@ -787,7 +867,8 @@ function enteteImpression() {
 	document.getElementById("print-head").textContent = fmt(/^\d+$/.test(b) ? UI.print.head : UI.print.nobuild, v);
 }
 enteteImpression();
-window.addEventListener("beforeprint", enteteImpression);
+window.addEventListener("beforeprint", () => { enteteImpression(); document.querySelectorAll("details.plus:not([open])").forEach(d => { d.open = true; d.dataset.imprime = "1"; }); });
+window.addEventListener("afterprint", () => document.querySelectorAll("details.plus[data-imprime]").forEach(d => { d.open = false; delete d.dataset.imprime; }));
 // Choix Fiches / Tableau retenu pour chaque onglet (avant le module retours : les lignes sont alors decorees avec le reste).
 if (DATA) for (const t of DATA.tabs || []) { let m = null; try { m = localStorage.getItem(cleVue(t.id)); } catch (e) { } if (m === "tableau") { const p = document.getElementById("tab-" + t.id); if (p && p.querySelector(".vue-tableau")) setVue(p, "tableau", false); } }
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";

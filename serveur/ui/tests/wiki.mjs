@@ -51,7 +51,10 @@ try {
 	const ck = prep.comptes[0].cookie, ckCamille = prep.comptes[1].cookie;
 	// Build 1 : l'exemple. Build 2 : tomate renommée (ancienne ref déclarée), courgette modifiée, poivron retiré.
 	// Étape 3.9, L4 : statut et origine, les mêmes dans les deux builds (les comptes de changements restent ceux du lot 1).
-	const marquer = x => { Object.assign(item(x, "plantes", "courgette"), { statut: "specifie", origine: "equipe" }); Object.assign(item(x, "plantes", "basilic"), { statut: "idee", origine: "agent" }); return x; };
+	// Galerie (01/12/2026) : l'onglet Écrans en galerie, trois écrans sur cinq avec une capture ; les mêmes dans les deux builds.
+	const ECRAN = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==";
+	const marquer = x => { Object.assign(item(x, "plantes", "courgette"), { statut: "specifie", origine: "equipe" }); Object.assign(item(x, "plantes", "basilic"), { statut: "idee", origine: "agent" });
+		x.tabs.find(tb => tb.id === "ecrans").galerie = true; for (const id of ["route:/", "route:/calendrier", "route:/plante/:id"]) Object.assign(item(x, "ecrans", id), { image: ECRAN, image_grande: ECRAN }); return x; };
 	await appel("POST", `/api/p/${P}/builds`, { brut: JSON.stringify(marquer(exemple())), cookie: ck });
 	const d = marquer(exemple());
 	const t = item(d, "plantes", "tomate"); t.id = "tomate-coeur"; t.name = "Tomate cœur de bœuf"; t.anciennes_refs = ["tomate"];
@@ -283,7 +286,7 @@ try {
 	ok(await ev(`document.activeElement.id === "fb-text" && document.getElementById("fb-text").value.endsWith("j")`), "L12 : jamais pendant une saisie");
 	await ev(`document.getElementById("fb-text").value = ""; document.getElementById("fb-close").click(); document.activeElement.blur(); 0`);
 	await touche("?", "Slash", 191, "?");
-	ok(await ev(`document.getElementById("aide-dlg").open && document.querySelectorAll("#aide-l dt").length === 6`), "L12 : ? ouvre l'aide des raccourcis");
+	ok(await ev(`document.getElementById("aide-dlg").open && document.querySelectorAll("#aide-l dt").length === 7 && /image précédente ou suivante/.test(document.getElementById("aide-l").textContent)`), "L12 : ? ouvre l'aide des raccourcis (dont ← → sur l'image agrandie)");
 	await capture("aide-clavier");
 	await touche("Escape", "Escape", 27);
 	await touche("/", "Slash", 191, "/");
@@ -494,6 +497,53 @@ try {
 	await ev(`document.querySelector("#zoom-pins .epingle").click(); 0`); await sleep(200);
 	ok(await ev(`!document.getElementById("zoom-dlg").open && !document.getElementById("fb-panel").hidden && document.getElementById("fb-title").textContent === "Tomate cœur de bœuf"`), "L9 : une épingle ouvre les retours de la fiche");
 	await ev(`document.getElementById("fb-close").click(); 0`);
+	// Galerie (01/12/2026) : onglet Écrans en galerie ; image agrandie, précédente / suivante, retour sur l'écran entier.
+	await s("Page.navigate", { url: `${U}/p/${P}/#ecrans` });
+	ok(await attendre(`!document.getElementById("tab-ecrans").hidden && !!document.querySelector("#tab-ecrans .fb-btn")`), "galerie : onglet Écrans ouvert, retours branchés");
+	await sleep(300);
+	const g = await ev(`(() => { const p = document.getElementById("tab-ecrans"); const b = p.querySelector("button.zoom.grande");
+		return { galerie: !!p.querySelector(".cards.galerie"), vignettes: p.querySelectorAll(".card.vignette").length, images: p.querySelectorAll("button.zoom.grande").length, sans: p.querySelectorAll(".sans-image").length,
+			choix: [...p.querySelectorAll(".vue-choix [data-vue]")].map(x => x.textContent + ":" + x.getAttribute("aria-pressed")), larg: Math.round(b.getBoundingClientRect().width),
+			replies: [...p.querySelectorAll("details.plus")].every(d => !d.open), details: p.querySelectorAll("details.plus").length, sousTitreVisible: [...p.querySelectorAll(".vignette .sub")].some(x => x.getClientRects().length > 0),
+			autres: !document.querySelector("#tab-plantes .cards.galerie") }; })()`);
+	ok(g.galerie && g.vignettes === 5 && g.images === 3 && g.sans === 2 && g.autres, "galerie : 5 fiches, 3 captures en grand, 2 « Pas encore de capture » ; Plantes reste en fiches", g);
+	ok(JSON.stringify(g.choix) === JSON.stringify(["Galerie:true", "Tableau:false"]), "galerie : bascule Galerie / Tableau", g.choix);
+	ok(g.larg >= 500, "galerie : capture d'au moins 500 px de large à 1280 px", g.larg);
+	ok(g.details === 5 && g.replies && !g.sousTitreVisible, "galerie : détails repliés (le chemin et les champs ne passent pas devant l'image)", g);
+	await capture("galerie");
+	await ev(`document.querySelector("#tab-ecrans button.zoom.grande").click(); 0`); await sleep(200);
+	const z = async () => ev(`({ open: document.getElementById("zoom-dlg").open, t: document.getElementById("zoom-t").textContent, pos: document.getElementById("zoom-pos").hidden ? "" : document.getElementById("zoom-pos").textContent,
+		prec: document.getElementById("zoom-prec").hidden ? "caché" : document.getElementById("zoom-prec").disabled ? "inactif" : "actif", suiv: document.getElementById("zoom-suiv").hidden ? "caché" : document.getElementById("zoom-suiv").disabled ? "inactif" : "actif",
+		fb: !document.getElementById("zoom-fb").hidden, epinglable: document.getElementById("zoom-cadre").classList.contains("epinglable") })`);
+	const z1 = await z();
+	ok(z1.open && z1.t === "Accueil" && z1.pos === "1 / 3" && z1.prec === "inactif" && z1.suiv === "actif" && z1.fb && z1.epinglable, "galerie : image agrandie, 1 / 3, « Précédente » inactive, retour possible", z1);
+	await capture("galerie-zoom");
+	for (const type of ["keyDown", "keyUp"]) await s("Input.dispatchKeyEvent", { type, key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+	await sleep(150);
+	const z2 = await z();
+	ok(z2.open && z2.t === "Calendrier" && z2.pos === "2 / 3", "galerie : flèche droite : écran suivant, la fenêtre reste ouverte", z2);
+	await ev(`document.getElementById("zoom-suiv").click(); 0`); await sleep(150);
+	const z3 = await z();
+	ok(z3.open && z3.t === "Fiche plante" && z3.pos === "3 / 3" && z3.suiv === "inactif" && z3.prec === "actif", "galerie : bouton « Suivante » : 3 / 3, « Suivante » inactive", z3);
+	await ev(`document.getElementById("zoom-fb").click(); 0`); await sleep(200);
+	ok(await ev(`!document.getElementById("zoom-dlg").open && !document.getElementById("fb-panel").hidden && document.getElementById("fb-title").textContent === "Fiche plante" && !document.querySelector(".fb-point-chip")`), "galerie : « Retour sur l'écran entier » ouvre le retour de la fiche, sans point");
+	await ev(`document.getElementById("fb-close").click(); document.getElementById("q").value = "calendrier"; document.getElementById("q").dispatchEvent(new Event("input")); 0`); await sleep(150);
+	await ev(`[...document.querySelectorAll("#tab-ecrans .card:not([hidden]) button.zoom.grande")][0].click(); 0`); await sleep(150);
+	const z4 = await z();
+	ok(z4.open && z4.t === "Calendrier" && z4.pos === "" && z4.prec === "caché" && z4.suiv === "caché", "galerie : avec une recherche, on ne parcourt que les écrans trouvés (un seul : pas de flèches)", z4);
+	await ev(`document.getElementById("zoom-close").click(); document.getElementById("q").value = ""; document.getElementById("q").dispatchEvent(new Event("input")); 0`);
+	await ev(`document.querySelector("#tab-ecrans details.plus").open = true; 0`); await sleep(100);
+	ok(await ev(`(() => { const d = document.querySelector("#tab-ecrans details.plus"); return d.textContent.length > 20 && d.querySelector(".fb-champ, .links, .sub") !== null; })()`), "galerie : « Détails » montre le reste de la fiche");
+	await s("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await sleep(300);
+	const g390 = await ev(`({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, larg: Math.round(document.querySelector("#tab-ecrans button.zoom.grande").getBoundingClientRect().width) })`);
+	ok(g390.sw <= g390.cw && g390.larg >= 330, "galerie à 390 px : une colonne, pas de défilement horizontal", g390);
+	await capture("galerie-390");
+	await s("Emulation.clearDeviceMetricsOverride");
+	await s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] }); await sleep(200);
+	await capture("galerie-sombre");
+	await s("Emulation.setEmulatedMedia", { features: [] });
+	const fg = await ev(`({ csp: window.__csp, err: window.__err })`);
+	ok(!fg.csp.length && !fg.err.length, "galerie : ni CSP ni erreur JS", fg);
 	// Étape 3.9, lot 6, E2 : testeur externe, invité depuis Membres sur l'onglet Plantes, puis le Wiki de son côté.
 	await s("Page.navigate", { url: `${U}/#/p/${P}/membres` });
 	ok(await attendre(`document.body.dataset.charge === "1" && !!document.querySelector('[data-role="inv-onglets"] input[data-onglet="plantes"]')`), "E2 : Membres, onglets du Wiki à cocher");
