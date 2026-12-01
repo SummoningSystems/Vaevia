@@ -15,7 +15,7 @@ const RACINE = path.resolve(import.meta.dirname, "..", "..");
 const OUTIL = path.join(RACINE, "cli", "outil.ts");
 const EXEMPLES = path.join(RACINE, "site", "examples");
 // Nombre de commandes de l'aide : 18 à l'étape 3, 21 avec brancher, publier et methode (étape 3.5), 24 avec apercu (étape 3.6), 25 avec capture (étape 3.7), 27 avec exporteur et mcp (étape 3.9), 28 avec executable (étape 3.10).
-const NB_COMMANDES = 28;
+const NB_COMMANDES = 29;
 
 type Resultat = { code: number; stdout: string; stderr: string; json: any };
 
@@ -128,6 +128,9 @@ describe("CLI vaevia", () => {
 		// Ensuite, sans OUTIL_JETON : le fichier sert.
 		const st = await outil(["statut", "--json"], { cwd: dossier });
 		assert.equal(st.code, 0, st.stderr); assert.equal(st.json.role, "agent");
+		// Mise à jour (01/12/2026) : CLI du dépôt de l'outil, même VERSION que le serveur : à jour, rien sur stderr.
+		assert.equal(st.json.versions.miseAJour, "a-jour");
+		assert.ok(!/mise à jour disponible|plus récente que le serveur/.test(st.stderr), st.stderr);
 		// Un .outil.json qui désigne un autre projet : usage (pas de réécriture silencieuse).
 		assert.equal((await outil(["connexion", "--project", "autre"], { cwd: dossier, entree: agent })).code, 2);
 		// Relancée sans options : reprend .outil.json, ne le réécrit pas.

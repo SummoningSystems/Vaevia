@@ -20,7 +20,7 @@ import {
 	CODES, ErreurCli, usage, erreur, STATUTS, ID_RETOUR, ID_PROJET, MAX_LOT, MAX_TEXTE, MAX_CORPS, MAX_IMPORT, MAX_IMPORT_OCTETS, FICHIER_CONFIG, RACINE_OUTIL,
 	chercherConfig, lireFichierConfig, chargerConfig, normaliserServeur, fichierJetons, enregistrerJeton, FORME_JETON, jetonPour, masquerJetons, requete,
 	maintenant, dateLocale, revision, coupe, emettre, lireJsonFichier, MESSAGE_AUTRE_PROJET, secondesOption, programmeGit, envEnfant, SANS_DOSSIER_COURANT, lienSurLeChemin, MESSAGE_LIEN,
-	dossierTravail, avertirHttp, erreurHttp, VERSION_CLI, versionServeur,
+	dossierTravail, avertirHttp, erreurHttp, VERSION_CLI, versionServeur, etatMiseAJour,
 } from "./commun.ts";
 import type { Contexte, Commande, Options, Config, Env } from "./commun.ts";
 import { COMMANDES_APPAIRAGE, obtenirJeton, revoquerJeton, posteParDefaut } from "./appairage.ts";
@@ -31,6 +31,7 @@ import { COMMANDES_APERCU } from "./apercu.ts";
 import { COMMANDES_EXPORTEUR } from "./exporteur.ts";
 import { COMMANDES_MCP } from "./mcp.ts";
 import { COMMANDES_EXECUTABLE, executablesDuProjet } from "./executable.ts";
+import { COMMANDES_MISE_A_JOUR, sonderMiseAJour, phraseMiseAJour } from "./miseajour.ts";
 import { commandeInterne, optionInterne, valeurInterne, nomAnglais } from "./anglais.ts";
 import { AIDE_EN, ENTETE_AIDE_EN } from "./aide-en.ts";
 // Aide affichée en anglais (aide-en.ts), le texte français de la commande à défaut.
@@ -378,14 +379,14 @@ const COMMANDES: Commande[] = [
 			} : null;
 			// Étape 3.10 : logiciels enregistrés sur ce poste (vaevia executable), pour que l'agent sache quoi lancer.
 			const executables = executablesDuProjet(ctx.env, cfg);
-			const donnees = { serveur: cfg.serveur, projet: cfg.projet, role: s.role, nom: s.nom, retours: { total: r.docs.length, parStatut }, disciplines, rev: r.rev, build: b.dernier, page, travail, executables, versions: { cli: VERSION_CLI, serveur: versionServeur || "inconnue" }, ...(veille ? { veille } : {}) };
+			const donnees = { serveur: cfg.serveur, projet: cfg.projet, role: s.role, nom: s.nom, retours: { total: r.docs.length, parStatut }, disciplines, rev: r.rev, build: b.dernier, page, travail, executables, versions: { cli: VERSION_CLI, serveur: versionServeur || "inconnue", miseAJour: etatMiseAJour }, ...(veille ? { veille } : {}) };
 			emettre(ctx, donnees, [
 				`projet ${cfg.projet} sur ${cfg.serveur} · jeton « ${s.nom} », rôle ${s.role}`,
 				`retours : ${r.docs.length} (${STATUTS.map(x => `${x} ${parStatut[x]}`).join(", ")})`,
 				`disciplines : ${disciplines.length ? disciplines.map(d => d.libelle && d.libelle !== d.nom ? `${d.nom} (${d.libelle})` : d.nom).join(", ") : "aucune"}`,
 				b.dernier ? `dernier build : n° ${b.dernier.build} du ${dateLocale(b.dernier.date)} (${b.dernier.octets} octets)` : "dernier build : aucun (vaevia export send data.json)",
 				`Wiki : ${page}`,
-				`versions : CLI ${VERSION_CLI}, serveur ${versionServeur || "inconnue (serveur plus ancien que l'étape 3.9)"}`,
+				`versions : CLI ${VERSION_CLI}, serveur ${versionServeur || "inconnue (serveur plus ancien que l'étape 3.9)"} · ${phraseMiseAJour(etatMiseAJour, cfg.serveur)}`,
 				travail ? `dossier de travail : ${travail} (hors du dépôt : copies des retours, lot, notes de la vague)` : "dossier de travail : introuvable (LOCALAPPDATA ou HOME non défini) : prendre un dossier temporaire hors du dépôt",
 				`logiciels enregistrés sur ce poste : ${Object.keys(executables).length ? Object.entries(executables).map(([n, c]) => `${n} (${c})`).join(", ") : "aucun (vaevia executable <nom> <chemin>)"}`,
 				...(veille ? [`lancé par la veille : demande ${veille.demande} · profil ${veille.profil ? `« ${veille.profil} »` : "par défaut"} · ${veille.plafond ? `plafond de ${veille.plafond} retours` : "sans plafond"} (METHODE « Lancé par la veille » : profil et plafond s'appliquent)`] : []),
@@ -885,6 +886,8 @@ COMMANDES.splice(COMMANDES.findIndex(c => c.nom === "tickets liste"), 0, COMMAND
 // installer juste après brancher ; veille après methode.
 COMMANDES.splice(COMMANDES.findIndex(c => c.nom === "brancher") + 1, 0, ...COMMANDES_INSTALLER);
 COMMANDES.splice(COMMANDES.findIndex(c => c.nom === "methode") + 1, 0, ...COMMANDES_VEILLE);
+// Mise à jour de la CLI (01/12/2026) : juste après methode.
+COMMANDES.splice(COMMANDES.findIndex(c => c.nom === "methode") + 1, 0, ...COMMANDES_MISE_A_JOUR);
 
 // --- Aide ----------------------------------------------------------------------------------------------------------
 // Toutes les commandes, dans l'ordre de l'aide (test des noms anglais, cli/test/anglais.test.ts).
@@ -898,6 +901,7 @@ const ENTETE_AIDE = [
 	"Brancher un dépôt : l'humain dit à son agent « Connect this repo to the feedback server <URL> (project <P>) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: <URL>/vaevia). » ; " +
 		"le § 0 de la méthode fait lancer « vaevia install » (connexion, AGENTS.md, raccourci Claude, .outil.json, première publication) ; sans terminal, elle s'arrête sur le code : le montrer à l'humain, puis relancer la commande affichée (… --yes).",
 	"Publier : « vaevia publish » (notes, exporteur, envoi) ; voir le Wiki publié : « vaevia preview » (captures bureau, sombre, 390 px, à regarder). La méthode : « vaevia method ».",
+	"Mise à jour : quand le serveur distribue une autre CLI, une commande le dit (« mise à jour disponible ») : « vaevia update » (avec l'accord de l'humain), puis relire « vaevia method ».",
 	"Traiter depuis l'interface : « vaevia watch -- <commande de l'agent> » (lancé une fois par l'humain sur le poste du code ; vaevia help watch pour l'exemple Claude Code).",
 ];
 // Commande d'après les premiers mots, nom anglais ou français (anglais.ts).
@@ -957,6 +961,8 @@ export async function principal(argv: string[], ctx: Omit<Contexte, "json">): Pr
 		if (c.env.OUTIL_DEMANDE && t.cmd.refuseeSousVeille?.(opt, pos))
 			throw usage(`« outil ${t.cmd.nom}${t.cmd.nom === "importer-artifact" ? " --authorize" : ""} » est refusé pendant un traitement lancé par la veille (OUTIL_DEMANDE défini) : ` +
 				(t.cmd.raisonSousVeille ?? "personne n'est là pour cliquer ni pour relire. Ni appairage, ni import, ni changement de la commande de la veille : le signaler dans le résumé (METHODE.md « Lancé par la veille »)."));
+		// Elles servent la méthode et les recettes sans parler au serveur : elles le sondent d'abord (miseajour.ts).
+		if (t.cmd.nom === "methode" || t.cmd.nom === "exporteur") await sonderMiseAJour(c);
 		return await t.cmd.faire(c, pos, opt);
 	} catch (e) {
 		const err = e instanceof ErreurCli ? e : new ErreurCli(CODES.erreur, "erreur interne : " + ((e as Error)?.stack || e));

@@ -12,6 +12,7 @@ export const ENTETE_AIDE_EN: string[] = [
 	"Connect a repository: the human tells their agent « Connect this repo to the feedback server <URL> (project <P>) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: <URL>/vaevia). »; " +
 		"§ 0 of the method runs « vaevia install » (login, AGENTS.md, Claude shortcut, .outil.json, first publish); without a terminal it stops on the code: show it to the human, then run the command it prints (… --yes).",
 	"Publish: « vaevia publish » (notes, exporter, upload); look at the published Wiki: « vaevia preview » (desktop, dark and 390 px screenshots, to look at). The method: « vaevia method ».",
+	"Update: when the server distributes another CLI, a command says so (« mise à jour disponible »): « vaevia update » (with the human's agreement), then read « vaevia method » again.",
 	"Process from the web interface: « vaevia watch -- <agent command> » (started once by the human on the code machine; vaevia help watch for the Claude Code example).",
 	"French command and option names (outil, brancher, --serveur…) are still accepted.",
 ];
@@ -136,6 +137,14 @@ export const AIDE_EN: Record<string, AideEn> = {
 			"Copied from methode/exporteurs.md (« Kit de départ »); a file already there is only replaced with --force. publier.exporteur in .outil.json is set if missing, never changed. No Git operation. " +
 			"A generic exporter only reads files: a value computed by the project needs its own exporter (METHODE § 4, step 3).",
 		exemple: "vaevia exporter data\n  vaevia exporter markdown",
+	},
+	"mettre-a-jour": {
+		usage: "vaevia update [--server URL] [--json]",
+		resume: "replaces the CLI of this machine, method and recipes included, with the one the server distributes; then read vaevia method again",
+		detail: "Server: --server, otherwise the one in .outil.json, otherwise the one that installed the CLI. Runs the server's installer (<server>/vaevia/installer.mjs) on this CLI's folder: " +
+			"the token, .outil.json and the repository files do not change. A command says by itself when the server distributes another CLI (« mise à jour disponible »); vaevia status says it too. " +
+			"Refused for a CLI run from a clone of the tool's repository (git pull), and during a run started by the watch.",
+		exemple: "vaevia update",
 	},
 	"executable": {
 		usage: "vaevia executable [<name> [<path> | --forget]] [--json]",

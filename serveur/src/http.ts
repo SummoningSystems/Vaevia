@@ -41,7 +41,7 @@ import { routeDemandes, veilleurs, masquer, creerDemande } from "./demandes.ts";
 import { lancerSauvegarde } from "./sauvegarde.ts";
 import { routeNotifications } from "./notifications.ts";
 import { enregistrerCapture, lireCapture, MAX_CAPTURE } from "./captures.ts";
-import { servirOutil } from "./distribution.ts";
+import { servirOutil, empreinteServeur } from "./distribution.ts";
 import { Freins, validerMotDePasse, empreinteMotDePasse, verifierMotDePasse, empreinteFactice, normaliserNom, tropDEssais, MAX_MOT_DE_PASSE, FRAICHEUR_SESSION_MS } from "./mot-de-passe.ts";
 import type { Notifieur } from "./notifications.ts";
 import type { EtatSauvegarde } from "./sauvegarde.ts";
@@ -73,9 +73,11 @@ export const MAX_BUILD = 16 * 1024 * 1024;       // data.json d'un build : 16 Mi
 export const MAX_IMPORT_OCTETS = 16 * 1024 * 1024; // import : 500 retours de textes longs dépassent 1 Mio
 
 // --- Réponses ---------------------------------------------------------------------------------------------
-// X-WDD-Version (étape 3.9, A4) : la CLI compare sa version à celle du serveur.
+// X-WDD-Version (étape 3.9, A4) : la CLI compare sa version à celle du serveur. X-Vaevia-Cli (01/12/2026) : l'empreinte
+// de la CLI que ce serveur distribue (distribution.ts) ; la CLI installée propose « vaevia update » si la sienne diffère.
 const DEBUT_SERVEUR = new Date().toISOString();   // étape 3.9, A5 : heure de démarrage (chargement du module)
-export const ENTETES_COMMUNS = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "Cache-Control": "no-store", "X-WDD-Version": VERSION_OUTIL };
+const EMPREINTE_CLI = empreinteServeur();
+export const ENTETES_COMMUNS = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "Cache-Control": "no-store", "X-WDD-Version": VERSION_OUTIL, ...(EMPREINTE_CLI ? { "X-Vaevia-Cli": EMPREINTE_CLI } : {}) };
 // CSP des pages HTML. Scripts : jamais 'unsafe-inline', seulement l'empreinte (sha256) de chaque <script> en ligne de
 // la page envoyée, calculée à la livraison. Un gestionnaire en ligne injecté par des données (<img onerror=…> dans un
 // libellé mal échappé) ne s'exécute donc pas. Le build est du contenu actif : cette CSP est la défense de fond (voir

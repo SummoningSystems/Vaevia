@@ -38,6 +38,58 @@ export const VERSION_CLI = (() => { try { return fs.readFileSync(path.join(RACIN
 export let versionServeur = "";
 let avertiVersion = false;
 
+// --- Mise à jour de la CLI (01/12/2026) -----------------------------------------------------------------------------
+// VERSION ne change pas à chaque retouche de la méthode : la CLI installée par le serveur porte aussi EMPREINTE
+// (empreinte de son contenu, écrite par le serveur dans l'archive) et SERVEUR (le serveur qui l'a installée). Le serveur
+// envoie l'empreinte de la CLI qu'il distribue (en-tête X-Vaevia-Cli) : si elles diffèrent, la CLI propose
+// « vaevia update ». Un dépôt de l'outil (git) n'a pas EMPREINTE : on compare alors VERSION, comme avant.
+const lireRacine = (f: string) => { try { return fs.readFileSync(path.join(RACINE_OUTIL, f), "utf8").trim().slice(0, 300); } catch { return ""; } };
+const EMPREINTE = /^[0-9a-f]{16}$/;
+export const EMPREINTE_CLI = EMPREINTE.test(lireRacine("EMPREINTE")) ? lireRacine("EMPREINTE") : "";
+export const SERVEUR_INSTALLATION = lireRacine("SERVEUR");
+// La CLI tourne depuis un dépôt de l'outil (clone git, avec le serveur) : elle se met à jour par git, pas par le serveur.
+export const DEPOT_OUTIL = fs.existsSync(path.join(RACINE_OUTIL, ".git")) || fs.existsSync(path.join(RACINE_OUTIL, "serveur", "src"));
+// (« serveur/src » : sous Windows, « serveur » trouverait aussi le fichier SERVEUR d'une CLI installée.)
+export let empreinteServeur = "";
+// a-jour ; cli-ancienne : le serveur distribue une autre CLI ; serveur-ancien : la CLI est plus récente que le serveur.
+export type EtatMiseAJour = "a-jour" | "cli-ancienne" | "serveur-ancien" | "inconnu";
+export let etatMiseAJour: EtatMiseAJour = "inconnu";
+
+// « 0.3.9 » contre « 0.4.0 » : négatif, 0 ou positif ; null si l'une n'a pas cette forme.
+export function comparerNumeros(a: string, b: string): number | null {
+	const f = /^\d{1,6}(\.\d{1,6}){0,3}$/;
+	if (!f.test(a) || !f.test(b)) return null;
+	const x = a.split(".").map(Number), y = b.split(".").map(Number);
+	for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
+	return 0;
+}
+export function calculerEtat(cli: { version: string; empreinte: string }, serveur: { version: string; empreinte: string }): EtatMiseAJour {
+	const ordre = cli.version !== "inconnue" && serveur.version ? comparerNumeros(cli.version, serveur.version) : null;
+	if (cli.empreinte && serveur.empreinte) return cli.empreinte === serveur.empreinte ? "a-jour" : ordre !== null && ordre > 0 ? "serveur-ancien" : "cli-ancienne";
+	if (!serveur.version || cli.version === "inconnue") return "inconnu";
+	if (cli.version === serveur.version) return "a-jour";
+	return ordre !== null && ordre > 0 ? "serveur-ancien" : "cli-ancienne";
+}
+// Ce qu'il faut faire, en une phrase ; null si rien.
+export function messageMiseAJour(etat: EtatMiseAJour, serveur: string): string | null {
+	const vs = versionServeur || "inconnue";
+	if (etat === "cli-ancienne") return DEPOT_OUTIL
+		? `attention : la CLI de ce poste (version ${VERSION_CLI}, dépôt de l'outil ${RACINE_OUTIL}) n'est pas celle du serveur ${serveur} (version ${vs}) : mettre à jour l'outil de ce poste comme il a été installé (dépôt cloné : git pull ; paquet hors ligne : le paquet suivant), ou le serveur`
+		: `mise à jour disponible : le serveur ${serveur} distribue une autre CLI (version ${vs}) que celle de ce poste (version ${VERSION_CLI}) ; sa méthode et ses recettes peuvent avoir changé. ` +
+			"Mettre à jour : vaevia update, puis relire vaevia method (agent : propose-le à l'humain, METHODE § 3, « Mise à jour de la CLI »)";
+	if (etat === "serveur-ancien") return `attention : la CLI de ce poste (version ${VERSION_CLI}) est plus récente que le serveur ${serveur} (version ${vs}) : c'est le serveur qui est à mettre à jour (son installeur sauvegarde avant de redémarrer)`;
+	return null;
+}
+// Appelée à chaque réponse du serveur : retient ses versions, prévient une fois par lancement.
+export function noterVersionsServeur(ctx: Contexte, serveur: string, version: string | null, empreinte: string | null): void {
+	if (version) versionServeur = version.slice(0, 40);
+	if (empreinte && EMPREINTE.test(empreinte)) empreinteServeur = empreinte;
+	if (!version && !empreinteServeur) return;
+	etatMiseAJour = calculerEtat({ version: VERSION_CLI, empreinte: EMPREINTE_CLI }, { version: versionServeur, empreinte: empreinteServeur });
+	const m = messageMiseAJour(etatMiseAJour, serveur);
+	if (m && !avertiVersion) { avertiVersion = true; ctx.stderr(m); }
+}
+
 export const CODES = { ok: 0, erreur: 1, usage: 2, conflit: 3, droits: 4 } as const;
 
 export class ErreurCli extends Error {
@@ -345,14 +397,7 @@ export async function appelServeur(ctx: Contexte, serveur: string, methode: stri
 	let r: Response;
 	try { r = await fetch(serveur + chemin, { method: methode, headers: entetes, body: o.corps, redirect: "error", signal: AbortSignal.timeout(DELAI_MS) }); }
 	catch (e) { throw erreur(`serveur injoignable (${serveur}) : ${(e as Error)?.cause ? String(((e as Error).cause as Error).message || (e as Error).cause) : (e as Error).message}`); }
-	const vs = r.headers.get("x-wdd-version");
-	if (vs) {
-		versionServeur = vs.slice(0, 40);
-		if (!avertiVersion && VERSION_CLI !== "inconnue" && versionServeur !== VERSION_CLI) {
-			avertiVersion = true;
-			ctx.stderr(`attention : la CLI (version ${VERSION_CLI}) et le serveur (version ${versionServeur}) n'ont pas la même version : mettre à jour le dépôt de l'outil sur ce poste, ou le serveur (installeur : il sauvegarde avant de redémarrer)`);
-		}
-	}
+	noterVersionsServeur(ctx, serveur, r.headers.get("x-wdd-version"), r.headers.get("x-vaevia-cli"));
 	const texte = await r.text();
 	let corps: any = null;
 	try { corps = texte ? JSON.parse(texte) : null; } catch { corps = null; }

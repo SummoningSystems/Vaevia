@@ -26,6 +26,7 @@ export const COMMANDES_EN: Record<string, string> = {
 	"tickets commit": "tickets commit",
 	"tickets critere": "tickets criterion",
 	"methode": "method",
+	"mettre-a-jour": "update",
 	"publier": "publish",
 	"veille": "watch",
 	"apercu": "preview",

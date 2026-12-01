@@ -3,7 +3,10 @@
 // authentification : la CLI ne contient aucun secret (le jeton s'obtient ensuite par « vaevia install », un clic).
 //   GET /vaevia (ou /outil)         mode d'emploi en texte (pour l'humain et pour l'agent) : la ligne à lancer
 //   GET /vaevia/installer.mjs       l'installeur, en JavaScript, que la ligne télécharge et exécute avec Node
-//   GET /vaevia/vaevia-outil.tar.gz  la CLI : cli/ (sans les tests), methode/, VERSION, les deux règles de site/
+//   GET /vaevia/vaevia-outil.tar.gz  la CLI : cli/ (sans les tests), methode/, VERSION, les deux règles de site/, EMPREINTE
+// Mise à jour (01/12/2026) : EMPREINTE est l'empreinte du contenu de la CLI (méthode comprise) ; le serveur l'envoie aussi
+// dans l'en-tête X-Vaevia-Cli de chaque réponse. La CLI installée la compare à la sienne et propose « vaevia update »
+// quand elles diffèrent : VERSION ne change pas à chaque retouche de la méthode, l'empreinte si.
 // Une seule ligne, la même dans cmd, PowerShell, Git Bash, Linux et macOS : « node -e "fetch(…).then(…import(…))" ».
 // Node est requis de toute façon par la CLI. Pas de « powershell … irm … | iex » : Microsoft Defender le classe comme
 // cheval de Troie (Trojan:Win32/Commando.B!ml) et bloque le processus (constaté le 27/11/2026).
@@ -14,10 +17,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import crypto from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { RACINE_OUTIL } from "./config.ts";
 
 export const NOM_ARCHIVE = "vaevia-outil";
+export const FICHIER_EMPREINTE = "EMPREINTE";
 
 // Les fichiers de la CLI, relatifs à la racine de l'outil ; null si la CLI n'est pas dans cette installation.
 export function fichiersCli(racine = RACINE_OUTIL): string[] | null {
@@ -34,6 +39,18 @@ export function fichiersCli(racine = RACINE_OUTIL): string[] | null {
 	if (fs.existsSync(path.join(racine, "methode"))) parcourir("methode");
 	return r.sort();
 }
+
+// Empreinte du contenu de la CLI (16 caractères hexadécimaux) : chemin et contenu de chaque fichier de fichiersCli.
+export function empreinteCli(racine = RACINE_OUTIL): string | null {
+	const fichiers = fichiersCli(racine);
+	if (!fichiers) return null;
+	const h = crypto.createHash("sha256");
+	for (const f of fichiers) { const c = fs.readFileSync(path.join(racine, f)); h.update(f + "\0" + c.length + "\0"); h.update(c); }
+	return h.digest("hex").slice(0, 16);
+}
+// Celle du serveur en marche : calculée une fois (le serveur redémarre à chaque mise à jour).
+let empreinteServie: string | null | undefined;
+export const empreinteServeur = (): string | null => empreinteServie === undefined ? (empreinteServie = empreinteCli()) : empreinteServie;
 
 // Archive tar (ustar) compressée : noms sous « vaevia-outil/ », lanceurs exécutables, dates de la VERSION.
 function entete(nom: string, taille: number, mode: number, mtime: number, type: "0" | "5"): Buffer {
@@ -60,6 +77,8 @@ export function archiveCli(racine = RACINE_OUTIL): Buffer | null {
 	try { mtime = Math.floor(fs.statSync(path.join(racine, "VERSION")).mtimeMs / 1000); } catch { }
 	const morceaux: Buffer[] = [];
 	const dossiers = new Set<string>();
+	const empreinte = Buffer.from((racine === RACINE_OUTIL ? empreinteServeur() : empreinteCli(racine)) + "\n", "utf8");
+	morceaux.push(entete(`${NOM_ARCHIVE}/${FICHIER_EMPREINTE}`, empreinte.length, 0o644, mtime, "0"), empreinte, Buffer.alloc(512 - empreinte.length));
 	for (const f of fichiers) {
 		const parties = f.split("/");
 		for (let i = 1; i < parties.length; i++) {
@@ -102,6 +121,7 @@ export function texteOutil(u: string, version: string): string {
 		`  ${ligneInstallation(u)}`,
 		"",
 		"It prints the full path of the CLI: use it in the terminal already open, whose PATH has not changed.",
+		"Once installed, « vaevia update » does the same: the CLI says when this server has a newer one.",
 		"Then, in the code repository: vaevia method, and follow § 0.",
 		"",
 	].join("\n");
@@ -162,6 +182,8 @@ async function principal() {
 			catch (e) { if (i >= 9) throw e; await new Promise(ok => setTimeout(ok, 300)); }
 		}
 	} finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+	// Le serveur d'origine : « vaevia update » le reprend quand aucun .outil.json ne le dit.
+	fs.writeFileSync(path.join(dossier, "SERVEUR"), SERVEUR + "\\n");
 	const cli = path.join(dossier, "cli");
 	const version = (() => { try { return fs.readFileSync(path.join(dossier, "VERSION"), "utf8").trim(); } catch { return "?"; } })();
 	const direct = 'node "' + path.join(cli, "outil.ts") + '"';
@@ -213,7 +235,8 @@ export function servirOutil(url: string, version: string, req: IncomingMessage, 
 	const u = origineServeur(url, req);
 	const envoyer = (type: string, corps: Buffer | string, nom?: string) => {
 		const b = typeof corps === "string" ? Buffer.from(corps, "utf8") : corps;
-		res.writeHead(200, { "Content-Type": type, "Content-Length": b.length, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+		const e = empreinteServeur();
+		res.writeHead(200, { "Content-Type": type, "Content-Length": b.length, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-WDD-Version": version, ...(e ? { "X-Vaevia-Cli": e } : {}),
 			...(nom ? { "Content-Disposition": `attachment; filename="${nom}"` } : {}) });
 		res.end(m === "HEAD" ? undefined : b);
 	};

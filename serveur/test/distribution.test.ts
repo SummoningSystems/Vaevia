@@ -5,6 +5,10 @@
 //   dossier temporaire, et la CLI installée trouve sa méthode ; Windows : PATH ajouté sur une clé de registre d'essai
 //   (jamais le vrai PATH), type REG_EXPAND_SZ et %…% gardés, rien en double à la relance ;
 // - sans Node 24 : message clair, code 1.
+// - mise à jour (01/12/2026) : EMPREINTE dans l'archive, SERVEUR écrit par l'installeur, en-têtes X-Vaevia-Cli et
+//   X-WDD-Version ; une CLI installée dont le contenu diffère est annoncée ancienne (method), vaevia update la remplace
+//   (par vaevia.cmd sous Windows), puis plus rien n'est annoncé ; refus : dépôt de l'outil, dossier sans EMPREINTE,
+//   lancée depuis ce dossier, veille.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -15,7 +19,7 @@ import { spawn, spawnSync } from "node:child_process";
 import type { SpawnOptions } from "node:child_process";
 import { dossierTemp, nettoyer, serveurTest, appel } from "./aide.ts";
 import type { Serveur } from "../src/principal.ts";
-import { fichiersCli, ligneInstallation, scriptInstallation, NOM_ARCHIVE } from "../src/distribution.ts";
+import { fichiersCli, ligneInstallation, scriptInstallation, NOM_ARCHIVE, FICHIER_EMPREINTE, empreinteCli } from "../src/distribution.ts";
 
 const RACINE = path.resolve(import.meta.dirname, "..", "..");
 const WIN = process.platform === "win32";
@@ -51,7 +55,7 @@ describe("distribution de la CLI : /outil", () => {
 	let s: Serveur, tmp: string;
 	before(async () => { tmp = dossierTemp("distribution"); s = await serveurTest(path.join(tmp, "donnees")); });
 	after(async () => { await s.arreter(); nettoyer(tmp); });
-	const envCli = () => ({ ...process.env, APPDATA: path.join(tmp, "a"), LOCALAPPDATA: path.join(tmp, "l"), XDG_CONFIG_HOME: path.join(tmp, "a"), XDG_DATA_HOME: path.join(tmp, "l"), HOME: tmp });
+	const envCli = () => ({ ...process.env, APPDATA: path.join(tmp, "a"), LOCALAPPDATA: path.join(tmp, "l"), XDG_CONFIG_HOME: path.join(tmp, "a"), XDG_DATA_HOME: path.join(tmp, "l"), HOME: tmp, VAEVIA_SANS_SONDE: "1" });
 
 	test("/outil : texte, la ligne avec l'adresse de la requête (sans WDD_URL), Node 24 dit ; POST et autres : 404", async () => {
 		const r = await appel(s.url, "/outil");
@@ -70,6 +74,14 @@ describe("distribution de la CLI : /outil", () => {
 		for (const c of ["/outil/autre", "/outil/installer.ps1", "/outil/installer.sh", "/outil/a/b"]) assert.equal((await appel(s.url, c)).status, 404, c);
 		// La ligne : ni $, ni !, ni %, ni &, ni |, ni accent grave (cmd, PowerShell et sh la lisent pareil).
 		assert.ok(!/[$!%&|`]/.test(ligneInstallation(s.url)));
+		// Mise à jour : la version et l'empreinte de la CLI distribuée, sur /vaevia comme sur l'API.
+		assert.equal(r.entetes.get("x-wdd-version"), VERSION);
+		assert.match(empreinteCli()!, /^[0-9a-f]{16}$/);
+		assert.equal(r.entetes.get("x-vaevia-cli"), empreinteCli());
+		const api = await appel(s.url, "/api/p/inconnu/session");
+		assert.equal(api.entetes.get("x-vaevia-cli"), empreinteCli());
+		assert.equal(api.entetes.get("x-wdd-version"), VERSION);
+		assert.match(r.texte, /vaevia update/);
 	});
 
 	test("installeur : module JavaScript valide, porte l'adresse du serveur", async () => {
@@ -90,17 +102,18 @@ describe("distribution de la CLI : /outil", () => {
 		const gz = Buffer.from(await r.arrayBuffer());
 		const e = entrees(zlib.gunzipSync(gz));
 		const noms = e.filter(x => x.type === "0").map(x => x.nom.slice(NOM_ARCHIVE.length + 1));
-		assert.deepEqual(noms, fichiersCli());
+		assert.deepEqual(noms, [FICHIER_EMPREINTE, ...fichiersCli()!]);
 		for (const f of ["VERSION", "cli/outil", "cli/outil.cmd", "cli/vaevia", "cli/vaevia.cmd", "cli/outil.ts", "cli/commun.ts", "methode/METHODE.md", "methode/exporteurs.md", "methode/integrations/claude/SKILL.md", "site/valider-notes.js", "site/changements.js"])
 			assert.ok(noms.includes(f), f);
 		assert.ok(!noms.some(n => /(^|\/)tests?\//.test(n)), "aucun test");
-		assert.ok(noms.every(n => /^(VERSION|cli\/|methode\/|site\/(valider-notes|changements)\.js$)/.test(n)), "rien d'autre");
+		assert.ok(noms.every(n => /^(VERSION|EMPREINTE|cli\/|methode\/|site\/(valider-notes|changements)\.js$)/.test(n)), "rien d'autre");
 		assert.equal(e.find(x => x.nom === `${NOM_ARCHIVE}/cli/outil`)!.mode, 0o755);
 		assert.equal(e.find(x => x.nom === `${NOM_ARCHIVE}/cli/vaevia`)!.mode, 0o755);
 		const dest = path.join(tmp, "extrait"); fs.mkdirSync(dest);
 		fs.writeFileSync(path.join(tmp, "a.tar.gz"), gz);
 		const x = spawnSync(TAR, ["-xzf", path.join(tmp, "a.tar.gz"), "-C", dest], { encoding: "utf8", windowsHide: true });
 		assert.equal(x.status, 0, x.stderr);
+		assert.equal(fs.readFileSync(path.join(dest, NOM_ARCHIVE, FICHIER_EMPREINTE), "utf8"), empreinteCli() + "\n");
 		const m = spawnSync(process.execPath, [path.join(dest, NOM_ARCHIVE, "cli", "outil.ts"), "methode", "--path", "--json"], { encoding: "utf8", windowsHide: true, cwd: tmp, env: envCli() });
 		assert.equal(m.status, 0, m.stderr);
 		assert.equal(JSON.parse(m.stdout).chemin, path.join(dest, NOM_ARCHIVE, "methode", "METHODE.md"));
@@ -128,6 +141,8 @@ describe("distribution de la CLI : /outil", () => {
 			const m = spawnSync(process.execPath, [path.join(dossier, "cli", "outil.ts"), "methode", "--path", "--json"], { encoding: "utf8", windowsHide: true, cwd: tmp, env: envCli() });
 			assert.equal(m.status, 0, m.stderr);
 			assert.equal(JSON.parse(m.stdout).chemin, path.join(dossier, "methode", "METHODE.md"));
+			assert.equal(fs.readFileSync(path.join(dossier, "SERVEUR"), "utf8"), s.url + "\n");
+			assert.equal(fs.readFileSync(path.join(dossier, FICHIER_EMPREINTE), "utf8"), empreinteCli() + "\n");
 			if (!WIN) {
 				// Les deux lanceurs : vaevia (commande anglaise) et outil (ancien nom, commande française).
 				for (const [lanceur, cmd] of [["vaevia", "method"], ["outil", "methode"]]) {
@@ -160,6 +175,57 @@ describe("distribution de la CLI : /outil", () => {
 			assert.match(r2.sortie, /Already on the user PATH/);
 			assert.equal(lire(), v1, "rien en double");
 		} finally { spawnSync(reg, ["delete", "HKCU\\" + cle, "/f"], { windowsHide: true }); }
+	});
+
+	test("vaevia update : CLI au contenu différent annoncée par method ; update la remplace (vaevia.cmd sous Windows) ; ensuite rien d'annoncé ; refus", async () => {
+		const dossier = path.join(tmp, "inst-maj"), bin = path.join(tmp, "bin-maj");
+		const env = { ...envCli(), VAEVIA_OUTIL_DOSSIER: dossier, VAEVIA_OUTIL_BIN: bin, VAEVIA_OUTIL_SANS_PATH: "1" };
+		const avecSonde = { ...env, VAEVIA_SANS_SONDE: "0" };
+		const f = path.join(tmp, "installeur-maj.mjs"); fs.writeFileSync(f, scriptInstallation(s.url));
+		const i = await lancer(process.execPath, [f], { env });
+		assert.equal(i.status, 0, i.sortie);
+		const cli = path.join(dossier, "cli", "outil.ts"), methode = path.join(dossier, "methode", "METHODE.md");
+		const vraie = fs.readFileSync(methode, "utf8");
+		// À jour : method ne dit rien de plus que la méthode.
+		const a = await lancer(process.execPath, [cli, "method"], { env: avecSonde, cwd: tmp });
+		assert.equal(a.status, 0, a.sortie);
+		assert.ok(!/mise à jour disponible : le serveur/.test(a.sortie), a.sortie.slice(0, 300));
+		// Une CLI installée avant une retouche de la méthode : même VERSION, autre contenu.
+		fs.writeFileSync(methode, "# Ancienne méthode\n");
+		fs.writeFileSync(path.join(dossier, FICHIER_EMPREINTE), "0123456789abcdef\n");
+		const b = await lancer(process.execPath, [cli, "method"], { env: avecSonde, cwd: tmp });
+		assert.equal(b.status, 0, b.sortie);
+		assert.match(b.sortie, /# Ancienne méthode/);
+		assert.match(b.sortie, new RegExp(`mise à jour disponible : le serveur ${echapper(s.url)} distribue une autre CLI.*vaevia update, puis relire vaevia method`));
+		// Refus : lancée depuis le dossier de la CLI ; sous la veille ; dossier sans EMPREINTE (rien n'est supprimé).
+		const dedans = await lancer(process.execPath, [cli, "update"], { env, cwd: path.join(dossier, "methode") });
+		assert.equal(dedans.status, 1, dedans.sortie); assert.match(dedans.sortie, /hors du dossier de la CLI/);
+		const veille = await lancer(process.execPath, [cli, "update"], { env: { ...env, OUTIL_DEMANDE: "abc" }, cwd: tmp });
+		assert.equal(veille.status, 2, veille.sortie);
+		fs.renameSync(path.join(dossier, FICHIER_EMPREINTE), path.join(tmp, "empreinte-de-cote"));
+		const sans = await lancer(process.execPath, [cli, "update"], { env, cwd: tmp });
+		assert.equal(sans.status, 1, sans.sortie); assert.match(sans.sortie, /EMPREINTE absent/);
+		assert.ok(fs.existsSync(cli), "rien de supprimé");
+		fs.renameSync(path.join(tmp, "empreinte-de-cote"), path.join(dossier, FICHIER_EMPREINTE));
+		// La mise à jour, sans --server (le serveur noté à l'installation), par le lanceur que tape l'humain.
+		const maj = WIN
+			? await lancer("cmd.exe", ["/d", "/s", "/c", `""${path.join(dossier, "cli", "vaevia.cmd")}" update"`], { env, cwd: tmp, windowsVerbatimArguments: true })
+			: await lancer(process.execPath, [cli, "update"], { env, cwd: tmp });
+		assert.equal(maj.status, 0, maj.sortie);
+		assert.match(maj.sortie, new RegExp(`CLI mise à jour depuis ${echapper(s.url)} : version ${echapper(VERSION)} → ${echapper(VERSION)}`));
+		assert.match(maj.sortie, /relire \(vaevia method\)/);
+		assert.ok(!/batch|introuvable|cannot find/i.test(maj.sortie), "le lanceur remplacé pendant qu'il tourne : " + maj.sortie);
+		assert.equal(fs.readFileSync(methode, "utf8"), vraie);
+		assert.equal(fs.readFileSync(path.join(dossier, FICHIER_EMPREINTE), "utf8"), empreinteCli() + "\n");
+		assert.equal(fs.readFileSync(path.join(dossier, "SERVEUR"), "utf8"), s.url + "\n");
+		const c = await lancer(process.execPath, [cli, "method"], { env: avecSonde, cwd: tmp });
+		assert.ok(!/mise à jour disponible : le serveur/.test(c.sortie), "plus rien d'annoncé");
+		const d = await lancer(process.execPath, [cli, "update", "--json"], { env, cwd: tmp });
+		assert.equal(d.status, 0, d.sortie);
+		assert.match(d.sortie, /"change": false/);
+		// La CLI du dépôt de l'outil : git pull, pas vaevia update.
+		const depot = await lancer(process.execPath, [path.join(RACINE, "cli", "outil.ts"), "update", "--server", s.url], { env, cwd: tmp });
+		assert.equal(depot.status, 1, depot.sortie); assert.match(depot.sortie, /dépôt de l'outil.*git pull/);
 	});
 
 	test("sans Node 24 : message clair, code 1, rien d'installé", async () => {
