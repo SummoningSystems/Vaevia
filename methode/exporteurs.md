@@ -593,14 +593,14 @@ kinds.ecran = "Écran";
 ```
 Une fiche sans capture reste utile (son nom, son accès, ses retours) ; le résumé de l'exporteur compte les écrans sans image.
 
-## Code existant (C++ / Qt) : la carte d'un logiciel à reprendre ou à réécrire
+## Code existant (C++ / Qt) : la carte d'un logiciel qui vit, et ce qu'en reprend une nouvelle version
 
-Pour un logiciel dont l'équipe décide le sort (refonte dans une autre pile, reprise, audit) : `METHODE.md` § 4, « Code existant ». Le Wiki montre ce que le logiciel fait et comment il est construit, pour que l'équipe dise, fiche par fiche, ce qu'elle garde, change ou abandonne.
+Pour un logiciel existant, souvent ancien, que l'équipe maintient et fait évoluer, avec parfois une nouvelle version développée à côté qui n'en reprendra qu'une partie : `METHODE.md` § 4, « Code existant ». Le Wiki montre ce que le logiciel fait et comment il est construit. L'équipe y signale bugs et évolutions de l'ancien, et, s'il y a une nouvelle version (`NOUVELLE_VERSION`), dit fiche par fiche ce qu'elle reprend, revoit ou laisse à l'ancien.
 
 - **Cinq onglets** : Écrans (un formulaire `.ui` ou un fichier QML par fiche : titre, boutons, textes affichés, composants, classes qui le portent), Fonctions (les actions des menus et barres d'outils : libellé, menu, raccourci), Classes (rangées par module, avec héritage, signaux, slots, propriétés, liens vers leurs écrans et leurs tests), Tests (une suite par fiche, ses cas, les classes qu'elle vise), Dépendances (sous-modules et leur commit fixé, modules Qt, bibliothèques, cibles de construction).
 - **Lu, pas lancé** : l'exporteur lit les sources sans rien compiler. Les tests ne sont pas exécutés ; la fiche le dit. Les lancer (`ctest`) demande l'accord de l'humain et un build.
 - **Noms et structure seulement** : ni corps de fonction, ni commentaires en masse (la première phrase du commentaire de doc d'une classe au plus, `RESUMES`), ni adresse de dépôt d'un sous-module (son nom seul).
-- **Rien d'inventé** : pas de champ « équivalent dans la nouvelle pile » rempli par l'agent. L'équipe le dit dans ses retours ; une proposition de l'agent va en point « À valider » des notes.
+- **Rien d'inventé** : pas de champ « équivalent dans la nouvelle version » rempli par l'agent. L'équipe le dit dans ses retours ; une proposition de l'agent va en point « À valider » des notes.
 - **Gros projet** : au-delà de `FICHES_MAX` classes (600), une fiche par module avec le tableau de ses classes. Vérifié avec 300 classes : le Wiki pèse moins de 1 Mio.
 - **Captures** : les fiches Écrans prennent l'image de `ecrans.json` (recette « Logiciel de bureau Windows », id = nom du formulaire), ou le PNG `ecrans-ui/<formulaire>.png` du dossier de travail (programme `QUiLoader` ci-dessous).
 - **Autre pile** (Java, C#, Rust, Delphi…) : mêmes onglets, même forme ; ce qui change, c'est où lire les écrans, les tests et les dépendances.
@@ -608,10 +608,11 @@ Pour un logiciel dont l'équipe décide le sort (refonte dans une autre pile, re
 `tools/site-retours/export-code.mjs` (vérifié avec `build.js` sur un projet Qt fabriqué pour le test : formulaires, QML, 300 classes, QTest, GoogleTest, Catch2, CMake, qmake, vcpkg, Conan, sous-module)
 ```js
 // node tools/site-retours/export-code.mjs --out=<chemin du json hors dépôt>
-// Carte d'un logiciel existant en C++ / Qt, pour décider de son sort (refonte, reprise) : écrans (.ui, .qml), fonctions
+// Carte d'un logiciel existant en C++ / Qt, pour ceux qui le maintiennent et le font évoluer, et pour dire ce que reprend
+// une nouvelle version développée à côté, s'il y en a une : écrans (.ui, .qml), fonctions
 // (actions des menus), classes par module, tests, dépendances et sous-modules. Lit les sources sans compiler ni lancer
 // quoi que ce soit ; n'exporte que des noms et la structure (ni corps de fonction, ni adresse de dépôt). À adapter :
-// les réglages ci-dessous, puis les champs utiles à la décision (METHODE § 4, « Code existant »).
+// les réglages ci-dessous, puis les champs utiles à l'équipe (METHODE § 4, « Code existant »).
 import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url"; import { execFileSync } from "node:child_process";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const TITRE = "Application existante";
@@ -622,7 +623,11 @@ const MODULE = rel => rel.split("/").slice(0, -1).slice(0, 2).join("/") || "raci
 const EST_TEST = rel => /(^|\/)(tests?|unittests?|autotests?)\//i.test(rel) || /(^|\/)(tst_|test_)[^/]*$|_test\.[a-z]+$/i.test(rel);
 const FICHES_MAX = 600;   // plus de classes que ça : une fiche par module, avec le tableau de ses classes
 const RESUMES = true;     // première phrase du commentaire /** … */ ou /// juste avant une classe (200 caractères au plus)
-const CATS = [["garder", "Garder tel quel"], ["changer", "À changer"], ["abandonner", "À abandonner"], ["manque", "Manque"], ["bug", "Bug"], ["question", "Question"]];
+// Nouvelle version développée à côté (sa pile, ex. "React + Rust") ; "" s'il n'y en a pas. Seulement si l'humain ou les
+// documents du dépôt la mentionnent : elle ajoute les types de retour qui disent, fiche par fiche, ce qu'elle reprend.
+const NOUVELLE_VERSION = "";
+const CATS = [["bug", "Bug"], ["evolution", "Évolution"], ["question", "Question"],
+	...(NOUVELLE_VERSION ? [["reprendre", "À reprendre dans la nouvelle version"], ["revoir", "À revoir dans la nouvelle version"], ["pas-repris", "Pas dans la nouvelle version"]] : [])];
 
 const out = process.argv.find(a => a.startsWith("--out="))?.slice(6);
 if (!out || path.resolve(out).startsWith(root + path.sep)) { console.error("--out=<chemin hors dépôt> obligatoire"); process.exit(2); }
@@ -808,7 +813,7 @@ if (classes.length) tabs.push({ id: "classes", label: "Classes", columns: groupe
 		? [sansVide({ id: "module:" + mod, kind: "module", name: mod, fields: [["Classes", classes.filter(c => c.module === mod).length], ["Lignes", classes.filter(c => c.module === mod).reduce((t, c) => t + c.lignes, 0)]],
 			table: { head: ["Classe", "Hérite de", "Lignes", "Signaux", "Slots"], rows: classes.filter(c => c.module === mod).map(c => [c.nom, c.bases.join(", ") || "—", c.lignes, c.signaux.length, c.slots.length]) }, wide: true })]
 		: classes.filter(c => c.module === mod).map(c => sansVide(ficheClasse(c))) })) });
-if (suites.size) tabs.push({ id: "tests", label: "Tests", intro: "Une fiche par suite : ce que le code promet aujourd'hui. Lus dans le code, pas lancés.",
+if (suites.size) tabs.push({ id: "tests", label: "Tests", intro: `Une fiche par suite : ce que le code promet aujourd'hui${NOUVELLE_VERSION ? ", et ce que la nouvelle version devra tenir là où elle reprend la fonction" : ""}. Lus dans le code, pas lancés.`,
 	sections: [...new Set([...suites.values()].map(s => path.posix.dirname(s.fichier)))].sort().map(d => ({ id: ancre(d), title: d === "." ? "racine" : d,
 		items: [...suites.values()].filter(s => path.posix.dirname(s.fichier) === d).map(s => sansVide({ id: s.id, kind: "test", name: s.id, subtitle: s.fichier,
 			fields: [["Cadre", s.cadre], ["Cas", s.cas.length]], list: plafond(s.cas, 60), links: [...s.visees].map(c => lienClasse(parNom.get(c))) })) })) });
@@ -824,7 +829,7 @@ for (const s of sectionsDeps) s.items = s.items.filter((x, i, l) => l.findIndex(
 if (sectionsDeps.length) tabs.push({ id: "dependances", label: "Dépendances", intro: "Sous-modules (commit fixé, nom du dépôt sans son adresse), modules Qt, bibliothèques et cibles, lus dans .gitmodules, CMake, qmake, vcpkg et Conan.", sections: sectionsDeps });
 
 const commit = git("rev-parse", "--short", "HEAD") || "hors git";
-const data = { title: TITRE, subtitle: `Carte du code · ${commit}`, generated: new Date().toISOString(),
+const data = { title: TITRE, subtitle: `Carte du code · ${commit}${NOUVELLE_VERSION ? ` · nouvelle version en parallèle : ${NOUVELLE_VERSION}` : ""}`, generated: new Date().toISOString(),
 	kinds: { ecran: "Écran", fonction: "Fonction", classe: "Classe", module: "Module", test: "Suite de tests", dependance: "Dépendance", cible: "Cible" },
 	ui: { fb: { cats: CATS } }, tabs };
 fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });

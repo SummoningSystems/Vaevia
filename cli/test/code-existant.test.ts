@@ -1,4 +1,4 @@
-// Code existant à reprendre ou à réécrire (30/11/2026) : l'exporteur « carte du code » C++ / Qt, extrait tel quel de
+// Code existant (30/11/2026 ; 01/12 : logiciel qui continue d'évoluer, nouvelle version éventuelle à côté) : l'exporteur « carte du code » C++ / Qt, extrait tel quel de
 // methode/exporteurs.md, tourne sur un faux projet Qt (formulaires .ui, QML, 300 classes, QTest, GoogleTest, Catch2,
 // CMake, qmake, vcpkg, Conan, un sous-module) ; build.js accepte le résultat ; rien de généré, de tiers ni de secret
 // n'en sort (adresse du sous-module, corps de fonction) ; METHODE § 4 dit quand et comment cadrer ce cas. Aucun serveur.
@@ -166,7 +166,7 @@ describe("code existant : exporteur « carte du code » C++ / Qt et METHODE § 4
 		const { r, out, data } = exporter(preparer());
 		assert.deepEqual(data.tabs.map((t: any) => t.id), ["ecrans", "fonctions", "classes", "tests", "dependances"]);
 		assert.match(r.stdout, /export OK : 5 onglets, .*3 écrans, 2 fonctions, 304 classes, 4 suites de tests/);
-		assert.deepEqual(data.ui.fb.cats.map((c: string[]) => c[1]), ["Garder tel quel", "À changer", "À abandonner", "Manque", "Bug", "Question"]);
+		assert.deepEqual(data.ui.fb.cats.map((c: string[]) => c[1]), ["Bug", "Évolution", "Question"], "sans nouvelle version : types de retour de l'ancien seulement");
 		assert.match(data.subtitle, /^Carte du code · [0-9a-f]{7,}$/);
 		const b = spawnSync(process.execPath, [path.join(RACINE, "site", "build.js"), out, "--check", "--no-notes"], { encoding: "utf8" });
 		assert.equal(b.status, 0, b.stdout + b.stderr);
@@ -227,6 +227,14 @@ describe("code existant : exporteur « carte du code » C++ / Qt et METHODE § 4
 		assert.ok(fiche(data, "classes", "CapteurBase").badges.some((b: any) => b.text === "testée"));
 	});
 
+	test("nouvelle version à côté (NOUVELLE_VERSION) : types de retour en plus, sous-titre, intro des tests ; build.js accepte", () => {
+		const { data, out } = exporter(preparer(c => c.replace('const NOUVELLE_VERSION = "";', 'const NOUVELLE_VERSION = "React + Rust";')));
+		assert.deepEqual(data.ui.fb.cats.map((c: string[]) => c[1]), ["Bug", "Évolution", "Question", "À reprendre dans la nouvelle version", "À revoir dans la nouvelle version", "Pas dans la nouvelle version"]);
+		assert.match(data.subtitle, /^Carte du code · [0-9a-f]{7,} · nouvelle version en parallèle : React \+ Rust$/);
+		assert.match(onglet(data, "tests").intro, /ce que la nouvelle version devra tenir/);
+		assert.equal(spawnSync(process.execPath, [path.join(RACINE, "site", "build.js"), out, "--check", "--no-notes"], { encoding: "utf8" }).status, 0);
+	});
+
 	test("dépendances : sous-module (nom du dépôt, commit fixé, branche), Qt (CMake et qmake), bibliothèques, cibles", () => {
 		const { data } = exporter(preparer());
 		const s = fiche(data, "dependances", "sous-module:libs/proto");
@@ -257,11 +265,14 @@ describe("code existant : exporteur « carte du code » C++ / Qt et METHODE § 4
 
 	test("METHODE § 4 : le cas « code existant » (objectif, onglets, types de retour, rien d'inventé) ; § 0 permet la question de l'objectif", () => {
 		const quatre = METHODE.slice(METHODE.indexOf("## 4. Créer ou refaire le Wiki"), METHODE.indexOf("## 5. "));
-		assert.match(quatre, /\*\*Code existant à reprendre ou à réécrire\.\*\*/);
-		assert.match(quatre, /Garder tel quel/);
+		assert.match(quatre, /\*\*Code existant\.\*\*[^\n]*fait évoluer[^\n]*les deux vivent alors en même temps/);
+		assert.match(quatre, /Ne présume jamais une réécriture complète/);
+		assert.match(quatre, /« Bug », « Évolution », « Question » pour l'ancien/);
+		assert.match(quatre, /ne veut pas dire « à retirer de l'ancien »/);
+		assert.doesNotMatch(METHODE, /reprendre ou réécrire|Garder tel quel/);
 		assert.match(quatre, /exporteurs\.md`, « Code existant/);
 		const zero = METHODE.slice(METHODE.indexOf("## 0. Mise en place"), METHODE.indexOf("## 1. Principes"));
-		assert.match(zero, /Seule question permise : le chemin d'un logiciel à lancer[^\n]*reprendre ou réécrire/);
+		assert.match(zero, /Seule question permise : le chemin d'un logiciel à lancer[^\n]*s'il continue d'évoluer et si une nouvelle version se développe à côté/);
 		assert.match(EXPORTEURS, /non vérifié ici/);
 	});
 });
