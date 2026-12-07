@@ -231,6 +231,13 @@ describe("code existant : exporteur « carte du code » C++ / Qt et METHODE § 4
 		const b = spawnSync(process.execPath, [path.join(RACINE, "site", "build.js"), out, "--check", "--no-notes"], { encoding: "utf8" });
 		assert.equal(b.status, 0, b.stdout + b.stderr);
 		assert.ok(fs.statSync(out).size < 1024 * 1024, "data.json : " + fs.statSync(out).size);
+		assert.ok(!/onglet d'écrans s'affiche en galerie/.test(b.stdout + b.stderr), "en galerie : pas d'avertissement");
+		// 07/12/2026 : un exporteur écrit avec une méthode d'avant la galerie ; build.js le dit à l'agent (avertissement).
+		const vieux = path.join(path.dirname(out), "data-sans-galerie.json");
+		fs.writeFileSync(vieux, JSON.stringify({ ...data, tabs: data.tabs.map((t: any) => t.id === "ecrans" ? { ...t, galerie: undefined, label: "Écrans" } : t) }));
+		const v = spawnSync(process.execPath, [path.join(RACINE, "site", "build.js"), vieux, "--check", "--no-notes"], { encoding: "utf8" });
+		assert.equal(v.status, 0, v.stdout + v.stderr);
+		assert.match(v.stdout + v.stderr, /attention : onglet « Écrans » : un onglet d'écrans s'affiche en galerie \(« galerie: true »/);
 	});
 
 	test("écrans et fonctions : titre, boutons, textes, composants, classe porteuse ; actions avec menu et raccourci", () => {

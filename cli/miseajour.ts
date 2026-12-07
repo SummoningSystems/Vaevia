@@ -13,7 +13,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import {
 	CODES, ErreurCli, erreur, usage, emettre, chargerConfig, normaliserServeur, noterVersionsServeur, messageMiseAJour,
-	RACINE_OUTIL, VERSION_CLI, EMPREINTE_CLI, SERVEUR_INSTALLATION, DEPOT_OUTIL,
+	RACINE_OUTIL, VERSION_CLI, EMPREINTE_CLI, ENTETE_CLI, SERVEUR_INSTALLATION, DEPOT_OUTIL,
 } from "./commun.ts";
 import type { Commande, Contexte, Options } from "./commun.ts";
 
@@ -31,7 +31,7 @@ export async function sonderMiseAJour(ctx: Contexte): Promise<void> {
 	const s = serveurDe(ctx);
 	if (!s) return;
 	try {
-		const r = await fetch(s.serveur + "/vaevia", { method: "HEAD", redirect: "error", signal: AbortSignal.timeout(3000) });
+		const r = await fetch(s.serveur + "/vaevia", { method: "HEAD", headers: { "X-Vaevia-Cli": ENTETE_CLI }, redirect: "error", signal: AbortSignal.timeout(3000) });
 		noterVersionsServeur(ctx, s.serveur, r.headers.get("x-wdd-version"), r.headers.get("x-vaevia-cli"));
 	} catch { }
 }
@@ -80,7 +80,7 @@ export const COMMANDES_MISE_A_JOUR: Commande[] = [{
 		emettre(ctx, { serveur: s.serveur, source: s.source, dossier: RACINE_OUTIL, avant, apres, change, journal }, [
 			...journal,
 			change ? `CLI mise à jour depuis ${s.serveur} : version ${avant.version} → ${apres.version} (${RACINE_OUTIL})` : `CLI déjà à jour (version ${apres.version}, ${s.serveur}) : réinstallée telle quelle`,
-			...(change ? ["La méthode a pu changer : la relire (vaevia method) avant de continuer."] : []),
+			...(change ? ["La méthode a pu changer : la relire (vaevia method) avant de continuer. Le Wiki, lui, n'a pas changé : le comparer au § 4 et proposer à l'humain de refaire le cadrage s'il y manque des onglets (METHODE § 3, « Mise à jour de la CLI »)."] : []),
 		]);
 		return CODES.ok;
 	},

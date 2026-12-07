@@ -166,6 +166,9 @@ for (const [ti, tab] of (Array.isArray(d.tabs) ? d.tabs : []).entries()) {
 	if (tab.columns !== undefined && (!Array.isArray(tab.columns) || !tab.columns.length || tab.columns.length > 12 || !tab.columns.every(isStr))) err(`onglet « ${tab.id} » : columns doit être une liste de 1 à 12 libellés de champs (vue tableau)`);
 	// Galerie (01/12/2026) : l'image de chaque fiche en grand, le reste replié ; pour un onglet d'écrans ou de visuels.
 	if (tab.galerie !== undefined && typeof tab.galerie !== "boolean") err(`onglet « ${tab.id} » : galerie doit valoir true ou false`);
+	// Un onglet d'écrans hors galerie (07/12/2026) : rendu à l'agent, qui l'aurait cadré avec une méthode d'avant la galerie.
+	else if (tab.galerie !== true && /[ée]cran|screen|capture/i.test(`${tab.id} ${isStr(tab.label) ? tab.label : ""}`) && Array.isArray(tab.sections) && tab.sections.some(s => Array.isArray(s?.items) && s.items.length))
+		warn(`onglet « ${isStr(tab.label) ? tab.label : tab.id} » : un onglet d'écrans s'affiche en galerie (« galerie: true » dans l'onglet : captures en grand, parcours d'écran en écran ; METHODE § 4, « Écrans »)`);
 	if (!Array.isArray(tab.sections)) { err(`onglet « ${tab.id} » : sections (liste) manquante`); continue; }
 	const secIds = new Set(), itemSlugs = new Map();
 	for (const [si, sec] of tab.sections.entries()) {

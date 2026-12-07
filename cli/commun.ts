@@ -46,6 +46,10 @@ let avertiVersion = false;
 const lireRacine = (f: string) => { try { return fs.readFileSync(path.join(RACINE_OUTIL, f), "utf8").trim().slice(0, 300); } catch { return ""; } };
 const EMPREINTE = /^[0-9a-f]{16}$/;
 export const EMPREINTE_CLI = EMPREINTE.test(lireRacine("EMPREINTE")) ? lireRacine("EMPREINTE") : "";
+// En-tête de chaque requête au serveur (07/12/2026) : « <VERSION> <EMPREINTE> » (« depot » pour une CLI sans EMPREINTE).
+// Le serveur reconnaît ainsi une CLI d'avant la 0.4.0 (pas d'en-tête) et le dit à son agent à la publication, seul
+// message d'une telle CLI qu'il peut faire passer (serveur/src/http.ts, avertissementCli).
+export const ENTETE_CLI = (VERSION_CLI.replace(/[^\w.+-]/g, "").slice(0, 40) || "inconnue") + " " + (EMPREINTE_CLI || "depot");
 export const SERVEUR_INSTALLATION = lireRacine("SERVEUR");
 // La CLI tourne depuis un dépôt de l'outil (clone git, avec le serveur) : elle se met à jour par git, pas par le serveur.
 export const DEPOT_OUTIL = fs.existsSync(path.join(RACINE_OUTIL, ".git")) || fs.existsSync(path.join(RACINE_OUTIL, "serveur", "src"));
@@ -391,7 +395,7 @@ export function avertirHttp(ctx: Contexte, serveur: string): void {
 export type ReponseServeur = { status: number; corps: any; texte: string; type: string };
 export async function appelServeur(ctx: Contexte, serveur: string, methode: string, chemin: string, o: { jeton?: string; corps?: string | Buffer } = {}): Promise<ReponseServeur> {
 	avertirHttp(ctx, serveur);
-	const entetes: Record<string, string> = { Accept: "application/json" };
+	const entetes: Record<string, string> = { Accept: "application/json", "X-Vaevia-Cli": ENTETE_CLI };
 	if (o.jeton) entetes.Authorization = "Bearer " + o.jeton;
 	if (o.corps !== undefined) entetes["Content-Type"] = "application/json";
 	let r: Response;

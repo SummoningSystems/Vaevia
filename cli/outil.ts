@@ -20,7 +20,7 @@ import {
 	CODES, ErreurCli, usage, erreur, STATUTS, ID_RETOUR, ID_PROJET, MAX_LOT, MAX_TEXTE, MAX_CORPS, MAX_IMPORT, MAX_IMPORT_OCTETS, FICHIER_CONFIG, RACINE_OUTIL,
 	chercherConfig, lireFichierConfig, chargerConfig, normaliserServeur, fichierJetons, enregistrerJeton, FORME_JETON, jetonPour, masquerJetons, requete,
 	maintenant, dateLocale, revision, coupe, emettre, lireJsonFichier, MESSAGE_AUTRE_PROJET, secondesOption, programmeGit, envEnfant, SANS_DOSSIER_COURANT, lienSurLeChemin, MESSAGE_LIEN,
-	dossierTravail, avertirHttp, erreurHttp, VERSION_CLI, versionServeur, etatMiseAJour,
+	dossierTravail, avertirHttp, erreurHttp, VERSION_CLI, versionServeur, etatMiseAJour, ENTETE_CLI,
 } from "./commun.ts";
 import type { Contexte, Commande, Options, Config, Env } from "./commun.ts";
 import { COMMANDES_APPAIRAGE, obtenirJeton, revoquerJeton, posteParDefaut } from "./appairage.ts";
@@ -473,7 +473,7 @@ const COMMANDES: Commande[] = [
 			const cfg = chargerConfig(ctx), jeton = jetonPour(ctx, cfg);
 			avertirHttp(ctx, cfg.serveur);
 			let r: Response;
-			try { r = await fetch(`${cfg.serveur}/api/p/${encodeURIComponent(cfg.projet)}/captures/${id}`, { headers: { Authorization: "Bearer " + jeton }, redirect: "error", signal: AbortSignal.timeout(30000) }); }
+			try { r = await fetch(`${cfg.serveur}/api/p/${encodeURIComponent(cfg.projet)}/captures/${id}`, { headers: { Authorization: "Bearer " + jeton, "X-Vaevia-Cli": ENTETE_CLI }, redirect: "error", signal: AbortSignal.timeout(30000) }); }
 			catch (e) { throw erreur(`serveur injoignable (${cfg.serveur}) : ${(e as Error).message}`); }
 			const brut = Buffer.from(await r.arrayBuffer());
 			if (!r.ok) { let c: any = null; try { c = JSON.parse(brut.toString("utf8")); } catch { c = null; } throw erreurHttp({ status: r.status, corps: c ?? { message: brut.toString("utf8").slice(0, 300) } }); }

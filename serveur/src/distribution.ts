@@ -104,6 +104,19 @@ export function origineServeur(url: string, req: IncomingMessage): string {
 
 // La ligne à lancer : sans « $ », « ! », « % », « & », « | » ni accent grave, elle se lit pareil dans cmd, PowerShell
 // et sh. L'adresse ne contient ni guillemet ni apostrophe (origineServeur, et WDD_URL validée comme une origine).
+// Publication par l'agent d'une CLI d'avant la 0.4.0 (07/12/2026) : elle n'envoie pas l'en-tête X-Vaevia-Cli, ne sait pas
+// se mettre à jour, et sa méthode ne connaît ni la galerie ni les onglets récents. Le seul texte du serveur qu'elle
+// montre à son agent sans condition : les avertissements du build (« attention (build) : … »). Le message dit donc tout :
+// proposer la mise à jour à l'humain, la ligne d'installation une fois, relire la méthode, proposer de refaire le cadrage.
+// Pas pour un jeton publieur (une CI, sans CLI) ni une session (navigateur) : seulement un appel par jeton (Bearer).
+export function avertissementCli(req: IncomingMessage, u: string, role: string): string | null {
+	if (role === "publieur" || !/^Bearer /i.test(String(req.headers.authorization || ""))) return null;
+	if (req.headers["x-vaevia-cli"] !== undefined) return null;
+	return `la CLI vaevia de ce poste date d'avant la version 0.4.0 : la méthode et les recettes qu'elle donne sont anciennes (pas d'onglet d'écrans en galerie, ni des onglets récents) et elle ne sait pas se mettre à jour seule. ` +
+		`Agent : propose à l'humain de la mettre à jour. Avec son accord, lance une fois la ligne d'installation que donne ${u}/vaevia (ensuite, « vaevia update » suffira), relis vaevia method, ` +
+		`puis compare le Wiki au § 4 de la méthode et propose-lui de refaire le cadrage du Wiki (« refais le cadrage du wiki ») : réécrire l'exporteur, republier.`;
+}
+
 export const ligneInstallation = (u: string) =>
 	`node -e "fetch('${u}/vaevia/installer.mjs').then(r=>r.text()).then(t=>import('data:text/javascript,'+encodeURIComponent(t))).catch(e=>{console.error('vaevia: cannot install from ${u}: '+(e.cause?e.cause:e).message);process.exitCode=1})"`;
 

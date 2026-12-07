@@ -550,6 +550,13 @@ async function principal() {
 	await camille.cliquer("[data-role=copier-branchement]");
 	ok(await camille.attendre(`/^(Copié\\.|Sélectionné : copie avec Ctrl\\+C\\.)$/.test(document.querySelector("[data-role=etat-copie]").textContent)`, 5000)
 		&& await camille.eval(`String(getSelection()) === ${JSON.stringify(PHRASE)}`), "bloc de branchement : Copier (presse-papiers, ou phrase sélectionnée)", await camille.texte("[data-role=etat-copie]"));
+	// Mise à jour de la CLI (07/12/2026) : la phrase pour l'agent et le lien vers la ligne d'installation.
+	const MAJ = `Update the vaevia CLI on this machine from ${U}: run vaevia update (if that command is unknown, run once the install line given by ${U}/vaevia), reread vaevia method, then compare the wiki with § 4 and propose redoing the wiki framing.`;
+	ok(await camille.texte("[data-role=phrase-mise-a-jour]") === MAJ, "bloc de branchement : la phrase de mise à jour de la CLI (vaevia update, ligne de /vaevia, méthode, cadrage)", await camille.texte("[data-role=phrase-mise-a-jour]"));
+	ok(await camille.eval(`document.querySelector("[data-role=lien-installation]").getAttribute("href") === ${JSON.stringify(U + "/vaevia")}`), "bloc de branchement : lien vers la ligne d'installation (/vaevia)");
+	await camille.cliquer("[data-role=copier-mise-a-jour]");
+	ok(await camille.attendre(`/^(Copié\\.|Sélectionné : copie avec Ctrl\\+C\\.)$/.test(document.querySelector("[data-role=etat-copie-mise-a-jour]").textContent)`, 5000)
+		&& await camille.eval(`String(getSelection()) === ${JSON.stringify(MAJ)}`), "bloc de branchement : Copier la phrase de mise à jour", await camille.texte("[data-role=etat-copie-mise-a-jour]"));
 	await exiger(U, "POST", `/api/p/${PROJET}/tickets`, { cookie: cookieAlex, corps: { titre: "Ticket créé ailleurs" } });
 	ok(await camille.attendre(`document.querySelector('.carte[data-id="T-2"]')`, 8000), "mise à jour en direct : T-2 apparaît sans recharger");
 	// L'agent de Camille (jeton créé plus haut) prend T-2 : signé « Agent de Camille · pour Camille ».

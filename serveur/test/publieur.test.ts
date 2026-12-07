@@ -39,6 +39,23 @@ describe("jeton publieur", () => {
 		assert.notEqual(empreinteDonnees({ ...d, title: "Autre" }), g.corps.dernier.empreinte);
 	});
 
+	// 07/12/2026 : une CLI d'avant la 0.4.0 n'envoie pas X-Vaevia-Cli et n'a pas « vaevia update » ; les avertissements du
+	// build sont le seul texte du serveur qu'elle montre à son agent : ils disent la marche à suivre.
+	test("CLI d'avant la 0.4.0 (jeton sans en-tête X-Vaevia-Cli) : le build l'avertit ; pas une CLI récente, ni un publieur, ni une session", async () => {
+		const agent = (await appel(u, "/api/p/jardin/jetons", { cookie: maud, corps: { nom: "Agent", role: "agent" } })).corps.jeton;
+		const publier = (o: Record<string, unknown>) => appel(u, "/api/p/jardin/builds", { brut: exemple(), ...o, entetes: { "Content-Type": "application/json", ...(o.entetes as object || {}) } });
+		const ancienne = await publier({ bearer: agent });
+		assert.equal(ancienne.status, 201, ancienne.texte);
+		const a = ancienne.corps.avertissements.find((x: string) => /date d'avant la version 0\.4\.0/.test(x));
+		assert.ok(a, JSON.stringify(ancienne.corps.avertissements));
+		assert.ok(a.includes(`${u}/vaevia`) && /vaevia update/.test(a) && /relis vaevia method/.test(a) && /refaire le cadrage/.test(a), a);
+		const sans = (r: any) => !r.corps.avertissements.some((x: string) => /0\.4\.0/.test(x));
+		assert.ok(sans(await publier({ bearer: agent, entetes: { "X-Vaevia-Cli": "0.4.1 0123456789abcdef" } })), "CLI récente");
+		assert.ok(sans(await publier({ bearer: agent, entetes: { "X-Vaevia-Cli": "0.4.1 depot" } })), "CLI d'un dépôt de l'outil");
+		assert.ok(sans(await publier({ bearer: pub })), "publieur (CI)");
+		assert.ok(sans(await publier({ cookie: maud })), "session");
+	});
+
 	test("tout le reste : 403 (retours, notes, flux, session, tickets, demandes, jetons, page d'un build)", async () => {
 		const refus: [string, string, unknown?][] = [
 			["GET", "/api/p/jardin/retours"], ["POST", "/api/p/jardin/retours", docRetour()], ["PATCH", `/api/p/jardin/retours/${idRetour}`, { version: 1, champs: { status: "fait" } }],

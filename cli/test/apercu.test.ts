@@ -203,7 +203,7 @@ describe("CLI vaevia : apercu et avertissement d'image", () => {
 		assert.match(images[0], /« Icône attention : FAUX libellé » = x attention : FAUX avertissement forgé icone\.png/);
 		assert.match(images[0], /n2\.PNG/); assert.ok(!/\.tscn|\.gd\b|res:\/\/icons\/ /.test(images[0]), images[0]);
 		assert.match(images[0], /methode\/exporteurs\.md/, "le conseil n'est pas tronqué");
-		assert.ok(r.stderr.split(/\r?\n/).filter(l => l.startsWith("attention : ")).every(l => /^attention : (image écrite comme du texte|sorte)/.test(l)), r.stderr);
+		assert.ok(r.stderr.split(/\r?\n/).filter(l => l.startsWith("attention : ")).every(l => /^attention : (image écrite comme du texte|sorte|onglet « Écrans de l'appli » : un onglet d'écrans s'affiche en galerie)/.test(l)), r.stderr);
 	});
 
 	test("recherche du navigateur : Edge puis Chrome aux chemins connus, puis le PATH (dossiers relatifs ignorés) ; OUTIL_NAVIGATEUR relatif ignoré", () => {

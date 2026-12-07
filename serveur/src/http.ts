@@ -41,7 +41,7 @@ import { routeDemandes, veilleurs, masquer, creerDemande } from "./demandes.ts";
 import { lancerSauvegarde } from "./sauvegarde.ts";
 import { routeNotifications } from "./notifications.ts";
 import { enregistrerCapture, lireCapture, MAX_CAPTURE } from "./captures.ts";
-import { servirOutil, empreinteServeur } from "./distribution.ts";
+import { servirOutil, empreinteServeur, avertissementCli } from "./distribution.ts";
 import { Freins, validerMotDePasse, empreinteMotDePasse, verifierMotDePasse, empreinteFactice, normaliserNom, tropDEssais, MAX_MOT_DE_PASSE, FRAICHEUR_SESSION_MS } from "./mot-de-passe.ts";
 import type { Notifieur } from "./notifications.ts";
 import type { EtatSauvegarde } from "./sauvegarde.ts";
@@ -549,6 +549,9 @@ async function apiProjet(ctx: Contexte, req: IncomingMessage, res: ServerRespons
 		const ouverts = new Set([...depot.index.values()].filter(d => ["nouveau", "pris", "question"].includes(String(d.donnees.status))).map(d => String(d.donnees.codex ?? "")).filter(Boolean));
 		const retires = appliquerRetention(ctx.racineProjets, projet, ctx.config.buildsGarder, ouverts);
 		if (retires.length) ctx.journal(`rétention : builds ${retires.join(", ")} du projet ${projet} supprimés`);
+		// CLI d'avant la 0.4.0 (07/12/2026) : seul message du serveur qu'elle montre à son agent (distribution.ts).
+		const ancienne = avertissementCli(req, ctx.urlPublique(req), a.role);
+		if (ancienne) r.avertissements = [ancienne, ...(r.avertissements || [])];
 		return json(res, 201, r);
 	}
 	// Étape 2 : dernier build (pour « vaevia status »), notes, import.
