@@ -49,6 +49,7 @@ function differences(a, b) {
 	for (const [k, v] of fa) if (!fb.has(k)) d.push([k, v, ""]);
 	cmp("Texte", valeur(a.text), valeur(b.text));
 	cmp("Liste", valeur(a.list || []), valeur(b.list || []));
+	if (JSON.stringify(a.schema ?? null) !== JSON.stringify(b.schema ?? null)) d.push(["Schéma", a.schema ? "schéma" : "", b.schema ? (a.schema ? "schéma modifié" : "schéma") : ""]);
 	if (JSON.stringify(a.table ?? null) !== JSON.stringify(b.table ?? null)) d.push(["Tableau", a.table ? "tableau" : "", b.table ? (a.table ? "tableau modifié" : "tableau") : ""]);
 	return d;
 }

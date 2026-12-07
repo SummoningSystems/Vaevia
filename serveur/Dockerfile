@@ -18,6 +18,7 @@ COPY serveur/ui serveur/ui
 COPY site/build.js site/build.js
 COPY site/valider-notes.js site/valider-notes.js
 COPY site/changements.js site/changements.js
+COPY site/schema-svg.js site/schema-svg.js
 COPY site/gabarit site/gabarit
 COPY site/retours site/retours
 # CLI « outil » et sa méthode (27/11/2026) : le serveur les distribue à GET /outil (distribution.ts), pour que les

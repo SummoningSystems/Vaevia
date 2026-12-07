@@ -25,6 +25,7 @@ const path = require("path");
 const { slug, isStr, isId, show, FICHIER_NOTES, trierSeries, validerNotes, totalNotes, ancresNotes } = require("./valider-notes.js");
 // Ce qui a changé depuis le build précédent (--precedent), partagé avec le serveur (refs disparues).
 const { calculerChangements } = require("./changements.js");
+const { validerSchema, imageSchema } = require("./schema-svg.js");
 
 const args = process.argv.slice(2);
 const opt = { template: "", stockage: "artifact", notesDir: "", noNotes: false, check: false, precedent: "" };
@@ -198,6 +199,11 @@ for (const [ti, tab] of (Array.isArray(d.tabs) ? d.tabs : []).entries()) {
 					else alias.push([it.kind, String(a), iw2]);
 				}
 			}
+			// Schéma (07/12/2026) : nœuds et liens dessinés en image SVG par schema-svg.js, au moment d'écrire la page.
+			if (it.schema !== undefined) {
+				validerSchema(it.schema, iw2).forEach(err);
+				if (it.image !== undefined) warn(`${iw2} : image et schema : l'image est gardée, le schéma n'est pas dessiné`);
+			}
 			if (it.image !== undefined) {
 				if (typeof it.image !== "string") err(`${iw2} : image doit être un texte`);
 				else if (/^(https?:)?\/\//i.test(it.image)) err(`${iw2} : image externe bloquée par la page publiée ; utiliser une URI data:${opt.stockage === "http" ? "" : " ou un fichier publié à côté (chemin relatif)"}`);
@@ -279,6 +285,12 @@ if (opt.precedent) {
 	try { p = JSON.parse(fs.readFileSync(opt.precedent, "utf8").replace(/^﻿/, "")); } catch (e) { warn(`--precedent : lecture impossible (${e.message}) ; page construite sans les changements`); }
 	if (p && typeof p === "object" && !Array.isArray(p)) { precedentLu = true; changements = calculerChangements(p, d); if (changements) d.changements = changements; }
 	else if (p) warn("--precedent : un objet est attendu ; page construite sans les changements");
+}
+
+// --- Schémas : dessinés après le calcul des changements (qui compare les nœuds et les liens, pas l'image) -------
+if (!errors.length) for (const tab of d.tabs) for (const sec of tab.sections || []) for (const it of sec.items || []) if (it && it.schema !== undefined) {
+	if (it.image === undefined) it.image = imageSchema(it.schema);
+	delete it.schema;
 }
 
 // --- Rapport et écriture ---------------------------------------------------------------------------------

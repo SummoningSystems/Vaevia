@@ -131,12 +131,13 @@ export const AIDE_EN: Record<string, AideEn> = {
 		exemple: "vaevia preview --json\n  vaevia preview --anchor objets",
 	},
 	"exporteur": {
-		usage: "vaevia exporter <data|markdown> [--force] [--json]",
-		resume: "puts a starter exporter in tools/site-retours/ (the project's JSON or CSV files, or Markdown documents) and declares it in .outil.json",
+		usage: "vaevia exporter <data|markdown|code> [--force] [--json]",
+		resume: "puts a starter exporter in tools/site-retours/ (the project's JSON or CSV files, Markdown documents, or the map of existing C++ / Qt code) and declares it in .outil.json",
 		detail: "data: export.mjs, which reads JSON or CSV files described in SOURCES (to fill in). markdown: export-md.mjs, for design documents (DOCS, SORTES, ORDRE). " +
+			"code: export-code.mjs, the map of existing C++ / Qt software (screens, functions, classes, tests case by case, configuration, dependencies, architecture; METHODE § 4, « Code existant »); settings at the top (TITRE, NOUVELLE_VERSION, VALEURS, COMMENTAIRES…). " +
 			"Copied from methode/exporteurs.md (« Kit de départ »); a file already there is only replaced with --force. publier.exporteur in .outil.json is set if missing, never changed. No Git operation. " +
 			"A generic exporter only reads files: a value computed by the project needs its own exporter (METHODE § 4, step 3).",
-		exemple: "vaevia exporter data\n  vaevia exporter markdown",
+		exemple: "vaevia exporter data\n  vaevia exporter markdown\n  vaevia exporter code",
 	},
 	"mettre-a-jour": {
 		usage: "vaevia update [--server URL] [--json]",

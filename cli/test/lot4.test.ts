@@ -144,6 +144,18 @@ describe("lot 4 : profils, plafond, série, kit d'exporteurs, MCP", () => {
 		assert.equal(spawnSync(process.execPath, [path.join(RACINE, "site", "build.js"), out, "--check", "--no-notes"], { encoding: "utf8" }).status, 0);
 		const m = await outil(["exporteur", "markdown", "--json"]);
 		assert.equal(m.code, 0, m.stderr); assert.equal(m.json.declare, false, "publier.exporteur déjà déclaré : inchangé");
+		// 07/12/2026 : le kit « code » pose la recette Code existant entière (copie conforme), même nom en anglais.
+		const k = await outil(["exporter", "code", "--json"]);
+		assert.equal(k.code, 0, k.stderr); assert.equal(k.json.fichier, "tools/site-retours/export-code.mjs");
+		// Un autre exporteur déjà déclaré : inchangé, mais la valeur à mettre est dite.
+		assert.equal(k.json.declare, false);
+		assert.deepEqual(k.json.exporteur_actuel, ["node", "tools/site-retours/export.mjs", "--out={data}"]);
+		assert.deepEqual(k.json.exporteur_propose, ["node", "tools/site-retours/export-code.mjs", "--out={data}"]);
+		const kt = await outil(["exporter", "code", "--force"]);
+		assert.match(kt.stdout, /déclare un autre exporteur .*le remplacer par \["node","tools\/site-retours\/export-code\.mjs","--out=\{data\}"\]/);
+		assert.equal(JSON.parse(fs.readFileSync(path.join(code, ".outil.json"), "utf8")).publier.exporteur[1], "tools/site-retours/export.mjs", "jamais changé");
+		const kc = fs.readFileSync(path.join(code, "tools", "site-retours", "export-code.mjs"), "utf8");
+		assert.ok(doc.includes(kc.trimEnd()) && /const COMMENTAIRES = true;/.test(kc) && /function detailCas/.test(kc), "recette Code existant entière");
 		assert.equal((await outil(["exporteur", "donnees"], { OUTIL_DEMANDE: "x" })).code, 2, "refusée sous la veille");
 	});
 

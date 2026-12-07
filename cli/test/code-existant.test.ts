@@ -72,10 +72,12 @@ private slots:
     void surMesure(double v) { if (v > 1) { journaliser(); } }
 private:
     Ui::FenetrePrincipale *ui;
+    ModeleMesures *modele;
     struct Interne { int a; };
 };
 `;
 const ENTETE_MODELE = `#pragma once
+#include "../ui/fenetreprincipale.h"
 #include <QAbstractTableModel>
 /**
  * @brief Modèle des mesures affichées dans le tableau.
@@ -94,6 +96,7 @@ class Avant;
 `;
 const TEST_QT = `#include <QtTest>
 #include "fenetreprincipale.h"
+/// Vérifie la fenêtre principale du banc.
 class TestFenetre : public QObject
 {
     Q_OBJECT
@@ -104,7 +107,14 @@ private slots:
     void seuil();
     void cleanup();
 };
-void TestFenetre::seuil() { FenetrePrincipale f; ModeleMesures m; }
+// Le bouton Démarrer lance une campagne de mesure.
+void TestFenetre::demarrer_lance_la_mesure() { FenetrePrincipale f; QVERIFY(!f.isVisible()); QCOMPARE(f.seuil(), 0); }
+void TestFenetre::seuil_data() { QTest::addColumn<int>("v"); QTest::newRow("nul") << 0; QTest::newRow("maximum") << 100; }
+void TestFenetre::seuil()
+{
+    // Le seuil affiché suit la valeur réglée.
+    FenetrePrincipale f; ModeleMesures m; QFETCH(int, v); QCOMPARE(f.seuil(), v);
+}
 QTEST_MAIN(TestFenetre)
 #include "tst_fenetre.moc"
 `;
@@ -116,8 +126,11 @@ const REGLAGES_H = `#pragma once
 #define DELAI_MAX_MS 2500 // millisecondes
 #define CARRE(x) ((x) * (x))
 namespace banc {
+enum class Theme { Clair, Sombre /**< pour la nuit */ };
+/// Fréquence d'échantillonnage des capteurs.
 constexpr int FREQUENCE_HZ = 50;
-const double SEUIL_ALERTE = 72.5;
+const double SEUIL_ALERTE = 72.5; // en °C, voir https://doc.interne.exemple/seuils
+constexpr Theme THEME_DEFAUT = Theme::Sombre;
 static const char *MOT_DE_PASSE_ADMIN = "pas-a-sortir";
 const char *SERVEUR_PAR_DEFAUT = "192.0.2.17";
 extern int compteurGlobal;
@@ -134,6 +147,7 @@ int calcul(int a);
 #endif
 `;
 const REGLAGES_CPP = `#include "reglages.h"
+#include "capteurs/capteurbase.h"
 #include <QSettings>
 #include <QCommandLineParser>
 namespace banc {
@@ -144,11 +158,18 @@ int calcul(int a) { int locale = a * 2; return locale; }
 void charger()
 {
     QSettings reglages;
+    // Port série choisi par l'opérateur.
     const int port = reglages.value("serie/port", 3).toInt();
-    reglages.setValue("affichage/theme", "sombre");
-    const QString chemin = qEnvironmentVariable("BANC_DONNEES");
+    reglages.setValue("affichage/theme", "sombre"); // thème de l'interface
+    reglages.setValue("affichage/mode", static_cast<int>(Mode::Mesure));
+    const bool automatique = reglages.value("affichage/auto", false).toBool();
+    // Mot de passe de maintenance : 1234 (poste 192.0.2.5).
+    const QString mdp = reglages.value("maintenance/password").toString();
+    const QString chemin = qEnvironmentVariable("BANC_DONNEES", "/var/banc");
+    // Active les traces détaillées.
     if (qgetenv("BANC_DEBUG") == "1") { }
     QCommandLineOption simulation(QStringList{"s", "simulation"}, QCoreApplication::translate("main", "Lance sans matériel."));
+    QCommandLineOption frequence(QStringList{"f", "frequence"}, "Fréquence en Hz.", "hz", "50");
 }
 }
 `;
@@ -166,7 +187,7 @@ describe("code existant : exporteur « carte du code » C++ / Qt et METHODE § 4
 		ecrire("src/ui/fenetreprincipale.ui", FENETRE);
 		ecrire("src/ui/dialoguereglages.ui", DIALOGUE);
 		ecrire("src/ui/fenetreprincipale.h", ENTETE_FENETRE);
-		ecrire("src/ui/fenetreprincipale.cpp", '#include "ui_fenetreprincipale.h"\nFenetrePrincipale::FenetrePrincipale(QWidget *p) : QMainWindow(p), ui(new Ui::FenetrePrincipale) {}\n');
+		ecrire("src/ui/fenetreprincipale.cpp", '#include "ui_fenetreprincipale.h"\n#include "fenetreprincipale.h"\n#include "../donnees/modelemesures.h"\nFenetrePrincipale::FenetrePrincipale(QWidget *p) : QMainWindow(p), ui(new Ui::FenetrePrincipale)\n{\n    connect(ui->btnDemarrer, &QPushButton::clicked, this, &FenetrePrincipale::demarrer);\n    connect(modele, &ModeleMesures::recharge, this, &FenetrePrincipale::campagneTerminee);\n    connect(modele, &ModeleMesures::recharge, this, [this] { demarrer(); });\n}\n');
 		ecrire("src/donnees/modelemesures.h", ENTETE_MODELE);
 		ecrire("qml/Tableau.qml", 'import QtQuick 2.15\n// Rectangle { faux }\nItem {\n  Text { text: qsTr("Vitesse du vent") }\n  Button { text: qsTr("Valider") }\n}\n');
 		for (let i = 0; i < 300; i++) ecrire(`src/capteurs/famille${i % 6}/capteur${i}.h`, `#pragma once\nclass Capteur${i} : public CapteurBase\n{\npublic:\n    double lire();\n};\n`);
@@ -179,7 +200,8 @@ describe("code existant : exporteur « carte du code » C++ / Qt et METHODE § 4
 		ecrire("libs/proto/z.h", "class DansLeSousModule { };\n");
 		// Configuration : constantes, globales, #define, QSettings, environnement, ligne de commande, fichiers.
 		ecrire("src/reglages.h", REGLAGES_H); ecrire("src/reglages.cpp", REGLAGES_CPP);
-		ecrire("config/banc.ini", "; réglages du poste\n[serie]\nport=COM3\nvitesse=115200\n[reseau]\nhote=192.0.2.10\nmot_de_passe=pas-a-sortir\n");
+		ecrire("config/banc.ini", "; réglages du poste\n[serie]\n; port série du banc\nport=COM3\nvitesse=115200 ; bauds\n[reseau]\n; serveur de supervision (voir 192.0.2.99 ou exploitation@interne.exemple)\nhote=192.0.2.10\n; mot de passe : abc\nmot_de_passe=pas-a-sortir\n");
+		ecrire("outils/lancer.py", 'import argparse\np = argparse.ArgumentParser()\n# Mode de lancement du banc.\np.add_argument("--mode", choices=["auto", "manuel"], default="auto", help="mode de mesure")\np.add_argument("-v", "--verbeux", action="store_true")\n');
 		ecrire("config/affichage.json", JSON.stringify({ theme: "clair", courbes: { duree_s: 60, lissage: true } }));
 		if (tests) {
 		ecrire("tests/tst_fenetre.cpp", TEST_QT);
@@ -189,12 +211,15 @@ describe("code existant : exporteur « carte du code » C++ / Qt et METHODE § 4
 		ecrire("tests/qml/tst_tableau.qml", 'import QtTest 1.0\nTestCase {\n    name: "TableauQml"\n    function test_affichage() { }\n    function test_vide() { }\n}\n');
 		ecrire("tests/ihm/suite_banc/tst_demarrage/test.py", 'def main():\n    startApplication("banc")\n');
 		ecrire("tests/ihm/suite_banc/tst_arret/test.py", 'def main():\n    startApplication("banc")\n');
-		ecrire("outils/test_conversion.py", "def test_csv():\n    pass\n\ndef aide():\n    pass\n");
-		ecrire("tests/manuel/verif_capteurs.cpp", "int main() { return 0; }\n");
-		ecrire("tests/test_capteurs.cpp", "#include <gtest/gtest.h>\nTEST(Capteurs, lecture_nominale) { Capteur1 c; }\nTEST_F(Capteurs, hors_plage) { }\nTEST(Journal, rotation) { }\n");
-		ecrire("tests/scenarios_test.cpp", '#include <catch2/catch.hpp>\nTEST_CASE("une campagne complète, de bout en bout") { CapteurBase b; }\n');
+		ecrire("outils/test_conversion.py", 'def test_csv():\n    """Convertit un CSV de mesures en tableau."""\n    assert convertir("a;b") == ["a", "b"]\n    assert True\n\ndef aide():\n    pass\n');
+		ecrire("tests/test_journal.cpp", "#include <cppunit/extensions/HelperMacros.h>\nclass TestJournal : public CppUnit::TestFixture\n{\n    CPPUNIT_TEST_SUITE(TestJournal);\n    CPPUNIT_TEST(rotation);\n    CPPUNIT_TEST_SUITE_END();\npublic:\n    /* La rotation garde 5 fichiers (voir http://wiki.interne.exemple/journal). */\n    void rotation() { CPPUNIT_ASSERT(true); CPPUNIT_ASSERT_EQUAL(5, 5); }\n};\n");
+		ecrire("tests/manuel/verif_capteurs.cpp", "#include <cassert>\n// Vérifie à la main un capteur branché.\nstatic bool verifierCapteur(int n) { return n > 0; }\nint main() { assert(verifierCapteur(1)); return 0; }\n" +
+			// Ligne qui faisait s'emballer la recherche des fonctions (07/12/2026 : 4,6 s pour 12 « x*& », le double à chaque ajout).
+			"    " + "x*&".repeat(30) + ";\n");
+		ecrire("tests/test_capteurs.cpp", "#include <gtest/gtest.h>\n// Lecture dans la plage : la valeur brute est rendue.\nTEST(Capteurs, lecture_nominale) { Capteur1 c; EXPECT_EQ(c.lire(), 1.0); EXPECT_TRUE(true); }\nTEST_F(Capteurs, hors_plage) { }\nTEST(Journal, rotation) { }\n// Jeton expiré : la session est refusée.\nTEST(Journal, token_expire) { EXPECT_FALSE(false); }\n");
+		ecrire("tests/scenarios_test.cpp", '#include <catch2/catch.hpp>\nTEST_CASE("une campagne complète, de bout en bout") { CapteurBase b; SECTION("démarrage") { REQUIRE(true); } SECTION("arrêt") { REQUIRE(true); } }\n');
 		}
-		ecrire("CMakeLists.txt", "cmake_minimum_required(VERSION 3.16)\nproject(banc)\n# find_package(Commente)\nfind_package(Qt6 REQUIRED COMPONENTS Core Widgets SerialPort)\nfind_package(Protobuf 3.21 REQUIRED)\npkg_check_modules(USB REQUIRED IMPORTED_TARGET libusb-1.0>=1.0)\nqt_add_executable(banc src/main.cpp)\noption(BANC_SIMULATION \"Construit sans matériel\" OFF)\nadd_compile_definitions(BANC_TRACE=1)\n" + (tests ? "add_test(NAME essai_capteurs COMMAND test_capteurs)\n" : "") + "add_library(capteurs STATIC src/capteurs/capteurbase.h)\ntarget_link_libraries(banc PRIVATE Qt6::Widgets Qt6::Positioning)\n");
+		ecrire("CMakeLists.txt", "cmake_minimum_required(VERSION 3.16)\nproject(banc)\n# find_package(Commente)\nfind_package(Qt6 REQUIRED COMPONENTS Core Widgets SerialPort)\nfind_package(Protobuf 3.21 REQUIRED)\npkg_check_modules(USB REQUIRED IMPORTED_TARGET libusb-1.0>=1.0)\nqt_add_executable(banc src/main.cpp)\noption(BANC_SIMULATION \"Construit sans matériel\" OFF)\nset(BANC_PROFIL \"labo\" CACHE STRING \"Profil de mesure\")\nset_property(CACHE BANC_PROFIL PROPERTY STRINGS labo terrain)\nadd_compile_definitions(BANC_TRACE=1)\n" + (tests ? "add_test(NAME essai_capteurs COMMAND test_capteurs)\n" : "") + "add_library(capteurs STATIC src/capteurs/capteurbase.h)\ntarget_link_libraries(banc PRIVATE Qt6::Widgets Qt6::Positioning)\n");
 		ecrire("banc.pro", "TEMPLATE = app\nTARGET = banc\nQT += core gui \\\n  network\ngreaterThan(QT_MAJOR_VERSION, 4): QT += widgets\nLIBS += -L/opt/x -lproj -lz\nDEFINES += BANC_QMAKE MODE_LABO=2\nCONFIG += c++17\n");
 		ecrire("vcpkg.json", JSON.stringify({ name: "banc", dependencies: ["fmt", { name: "spdlog", "version>=": "1.12" }] }));
 		ecrire("conanfile.txt", "[requires]\nboost/1.83.0\n\n[generators]\nCMakeDeps\n");
@@ -221,11 +246,11 @@ describe("code existant : exporteur « carte du code » C++ / Qt et METHODE § 4
 	const fiche = (data: any, tab: string, id: string) => fiches(data, tab).find((i: any) => i.id === id);
 	const champ = (f: any, l: string) => f.fields.find((x: any) => x[0] === l)?.[1];
 
-	test("six onglets lus dans le code ; build.js accepte ; poids sous 1 Mio avec 300 classes", () => {
+	test("sept onglets lus dans le code (Architecture comprise) ; build.js accepte ; poids sous 1 Mio avec 300 classes", () => {
 		const { r, out, data } = exporter(preparer());
-		assert.deepEqual(data.tabs.map((t: any) => t.id), ["ecrans", "fonctions", "classes", "tests", "configuration", "dependances"]);
+		assert.deepEqual(data.tabs.map((t: any) => t.id), ["ecrans", "fonctions", "classes", "architecture", "tests", "configuration", "dependances"]);
 		assert.equal(onglet(data, "ecrans").galerie, true, "Écrans en galerie : les captures passent devant");
-		assert.match(r.stdout, /export OK : 6 onglets, .*3 écrans, 2 fonctions, 305 classes, 9 suites de tests, \d+ entrées de configuration/);
+		assert.match(r.stdout, /export OK : 7 onglets, .*3 écrans, 2 fonctions, 305 classes, 10 suites de tests, \d+ entrées de configuration/);
 		assert.deepEqual(data.ui.fb.cats.map((c: string[]) => c[1]), ["Bug", "Évolution", "Question"], "sans nouvelle version : types de retour de l'ancien seulement");
 		assert.match(data.subtitle, /^Carte du code · [0-9a-f]{7,}$/);
 		const b = spawnSync(process.execPath, [path.join(RACINE, "site", "build.js"), out, "--check", "--no-notes"], { encoding: "utf8" });
@@ -279,39 +304,91 @@ describe("code existant : exporteur « carte du code » C++ / Qt et METHODE § 4
 		for (const absent of ["Mode", "Interne", "Avant", "Genere", "UiGenere", "DansLeBuild", "Tierce", "DansLeSousModule", "TestFenetre", "Ui"]) assert.ok(!noms.includes(absent), absent);
 		assert.ok(noms.includes("Tampon"));
 		const brut = fs.readFileSync(out, "utf8");
-		for (const secret of ["secret_de_calcul", "journaliser", "Détail qui ne doit pas sortir", "depots.interne.exemple", "git@", "pas-a-sortir", "192.0.2.", "dansLaMethode", "locale"]) assert.ok(!brut.includes(secret), secret);
+		for (const secret of ["secret_de_calcul", "journaliser", "Détail qui ne doit pas sortir", "interne.exemple", "Mot de passe de maintenance", "mot de passe : abc", "git@", "pas-a-sortir", "192.0.2.", "dansLaMethode", "locale"]) assert.ok(!brut.includes(secret), secret);
 	});
 
-	test("tests : QTest (slots privés sans init ni _data), GoogleTest par suite, Catch2 ; classes visées ; « lus, pas lancés »", () => {
+	// 07/12/2026 : Architecture, en galerie, des schémas (nœuds et liens) que build.js dessine.
+	test("architecture : modules et leurs inclusions (boucle signalée), connexions signal → slot, cibles de construction, classes d'un module ; build.js les dessine", () => {
+		const { data, out } = exporter(preparer());
+		const a = onglet(data, "architecture");
+		assert.equal(a.galerie, true);
+		assert.deepEqual(a.sections.map((s: any) => s.id), ["vue-d-ensemble", "classes-par-module"]);
+		const m = fiche(data, "architecture", "schema:modules");
+		assert.deepEqual(m.schema.noeuds.map((n: any) => n.id), ["src", "src/capteurs", "src/donnees", "src/ui"]);
+		assert.equal(m.schema.noeuds.find((n: any) => n.id === "src/ui").note, "1 classe · 2 fichiers");
+		const liens = m.schema.liens.map((l: any) => `${l.de}>${l.vers}`).sort();
+		assert.deepEqual(liens, ["src/donnees>src/ui", "src/ui>src/donnees", "src>src/capteurs"]);
+		assert.match(m.text, /Dépendance circulaire : src\/donnees ↔ src\/ui/); assert.equal(m.badges[0].tone, "warn");
+		assert.deepEqual(m.table.rows.find((r: any[]) => r[0] === "src/donnees"), ["src/donnees", 2, 1, 1, 1, 0.5]);
+		assert.ok(m.links.some((l: string[]) => l[1] === "#classes---src-ui"));
+		const s = fiche(data, "architecture", "schema:signaux");
+		assert.deepEqual(s.table.rows.map((r: any[]) => r.slice(0, 4)), [["QPushButton", "clicked", "FenetrePrincipale", "demarrer"], ["ModeleMesures", "recharge", "FenetrePrincipale", "campagneTerminee"]], "connect à lambda : non compté");
+		assert.equal(s.schema.noeuds.find((n: any) => n.id === "QPushButton").groupe, "Qt ou extérieur");
+		const c = fiche(data, "architecture", "schema:construction");
+		const lc = c.schema.liens.map((l: any) => `${l.de}>${l.vers}`);
+		assert.ok(lc.includes("banc>Qt Widgets") && lc.includes("banc>Qt Core") && lc.includes("banc>z"), lc.join(" "));
+		assert.equal(lc.filter((l: string) => l === "banc>Qt Widgets").length, 1, "« Qt widgets » de qmake et « Qt6::Widgets » de CMake : un nœud");
+		const k = fiche(data, "architecture", "schema:module:src/capteurs");
+		assert.equal(champ(k, "Classes du module"), 301); assert.equal(champ(k, "Dessinées"), 45);
+		assert.ok(k.schema.liens.every((l: any) => l.vers === "CapteurBase" && l.sorte === "hérite de"));
+		const u = fiche(data, "architecture", "schema:module:src/ui");
+		assert.deepEqual(u.schema.liens, [{ de: "FenetrePrincipale", vers: "ModeleMesures", sorte: "utilise" }]);
+		assert.equal(u.schema.noeuds.find((n: any) => n.id === "ModeleMesures").groupe, "autre module");
+		// build.js : les schémas deviennent des images dans la page.
+		const page = path.join(path.dirname(out), "page.html");
+		const b = spawnSync(process.execPath, [path.join(RACINE, "site", "build.js"), out, page, "--no-notes"], { encoding: "utf8" });
+		assert.equal(b.status, 0, b.stderr);
+		assert.equal((fs.readFileSync(page, "utf8").match(/data:image\/svg\+xml;base64,/g) || []).length, a.sections.reduce((n: number, x: any) => n + x.items.length, 0));
+	});
+
+	// Cas d'une suite : [cas, ce qu'il vérifie, jeux de données, vérifications, où] (07/12/2026 : avant, la liste des noms).
+	const cas = (f: any) => f.table.rows.map((r: any[]) => r[0]);
+	const ligneCas = (f: any, c: string) => f.table.rows.find((r: any[]) => r[0] === c);
+	test("tests : QTest (slots privés sans init ni _data), GoogleTest par suite, Catch2 ; chaque cas : ce qu'il vérifie, jeux de données, vérifications, où ; classes visées ; « lus, pas lancés »", () => {
 		const { data } = exporter(preparer());
 		assert.match(onglet(data, "tests").intro, /pas lancés/);
 		const q = fiche(data, "tests", "TestFenetre");
-		assert.equal(champ(q, "Cadre"), "QTest"); assert.deepEqual(q.list, ["demarrer_lance_la_mesure", "seuil"]);
+		assert.equal(champ(q, "Cadre"), "QTest"); assert.deepEqual(cas(q), ["demarrer_lance_la_mesure", "seuil"]);
+		assert.deepEqual(q.table.head, ["Cas", "Ce qu'il vérifie", "Jeux de données", "Vérifications", "Où"]);
+		assert.deepEqual(ligneCas(q, "demarrer_lance_la_mesure"), ["demarrer_lance_la_mesure", "Le bouton Démarrer lance une campagne de mesure.", "—", 2, "tests/tst_fenetre.cpp:15"]);
+		assert.deepEqual(ligneCas(q, "seuil"), ["seuil", "Le seuil affiché suit la valeur réglée.", "nul · maximum (2)", 1, "tests/tst_fenetre.cpp:17"], "commentaire en tête du corps ; lignes de seuil_data");
+		assert.equal(q.text, "Vérifie la fenêtre principale du banc."); assert.equal(champ(q, "Vérifications"), 3);
 		assert.deepEqual(q.links.map((l: string[]) => l[1]).sort(), ["#classes--FenetrePrincipale", "#classes--ModeleMesures"]);
-		assert.deepEqual(fiche(data, "tests", "Capteurs").list, ["lecture_nominale", "hors_plage"]);
+		const g = fiche(data, "tests", "Capteurs");
+		assert.deepEqual(cas(g), ["lecture_nominale", "hors_plage"]);
+		assert.deepEqual(ligneCas(g, "lecture_nominale").slice(1, 4), ["Lecture dans la plage : la valeur brute est rendue.", "—", 2]);
+		assert.equal(ligneCas(fiche(data, "tests", "Journal"), "token_expire")[1], "Jeton expiré : la session est refusée.", "un nom de test qui évoque un secret garde sa description (règle réservée à la configuration)");
+		assert.equal(champ(g, "Cas sans vérification lue"), 1);
 		assert.equal(champ(fiche(data, "tests", "Journal"), "Cadre"), "GoogleTest");
-		assert.deepEqual(fiche(data, "tests", "scenarios_test").list, ["une campagne complète, de bout en bout"]);
+		const c2 = fiche(data, "tests", "scenarios_test");
+		assert.deepEqual(ligneCas(c2, "une campagne complète, de bout en bout").slice(2, 4), ["démarrage · arrêt (2)", 2], "SECTION de Catch2");
+		const cu = fiche(data, "tests", "TestJournal");
+		assert.equal(champ(cu, "Cadre"), "CppUnit");
+		assert.deepEqual(ligneCas(cu, "rotation").slice(1, 4), ["La rotation garde 5 fichiers (voir (masqué)).", "—", 2], "adresse masquée dans le commentaire");
 		assert.ok(fiche(data, "classes", "CapteurBase").badges.some((b: any) => b.text === "testée"));
 	});
 
-	test("tests : qExec sans QTEST_MAIN, Boost.Test, Qt Quick Test, Squish, pytest ; déclarés dans la construction ; sans cadre reconnu", () => {
+	test("tests : qExec sans QTEST_MAIN, Boost.Test, Qt Quick Test, Squish, pytest ; déclarés dans la construction ; sans cadre reconnu : ses fonctions", () => {
 		const { data } = exporter(preparer());
 		const ex = fiche(data, "tests", "TestExport");
-		assert.equal(champ(ex, "Cadre"), "QTest"); assert.deepEqual(ex.list, ["csv", "vide"]);
+		assert.equal(champ(ex, "Cadre"), "QTest"); assert.deepEqual(cas(ex), ["csv", "vide"]);
+		assert.equal(ligneCas(ex, "vide")[4], "tests/runner/tst_export.h:9", "définition introuvable : la déclaration du slot");
 		const b = fiche(data, "tests", "TamponCirculaire");
-		assert.equal(champ(b, "Cadre"), "Boost.Test"); assert.deepEqual(b.list, ["debordement", "vidage"]);
+		assert.equal(champ(b, "Cadre"), "Boost.Test"); assert.deepEqual(cas(b), ["debordement", "vidage"]);
 		const q = fiche(data, "tests", "TableauQml");
-		assert.equal(champ(q, "Cadre"), "Qt Quick Test"); assert.deepEqual(q.list, ["test_affichage", "test_vide"]);
+		assert.equal(champ(q, "Cadre"), "Qt Quick Test"); assert.deepEqual(cas(q), ["test_affichage", "test_vide"]);
 		assert.ok(!fiches(data, "ecrans").some((e: any) => /tst_tableau/.test(e.id)), "un TestCase QML n'est pas un écran");
 		const sq = fiche(data, "tests", "tests/ihm/suite_banc");
 		assert.equal(champ(sq, "Cadre"), "Squish (tests d'interface)"); assert.equal(sq.subtitle, "tests/ihm/suite_banc");
-		assert.ok(onglet(data, "tests").sections.some((s: any) => s.title === "tests/ihm"), "une suite Squish se range par son dossier"); assert.deepEqual([...sq.list].sort(), ["tst_arret", "tst_demarrage"]);
+		assert.ok(onglet(data, "tests").sections.some((s: any) => s.title === "tests/ihm"), "une suite Squish se range par son dossier"); assert.deepEqual([...cas(sq)].sort(), ["tst_arret", "tst_demarrage"]);
 		const py = fiche(data, "tests", "outils/test_conversion");
-		assert.equal(champ(py, "Cadre"), "pytest"); assert.deepEqual(py.list, ["test_csv"]);
+		assert.equal(champ(py, "Cadre"), "pytest");
+		assert.deepEqual(ligneCas(py, "test_csv"), ["test_csv", "Convertit un CSV de mesures en tableau.", "—", 2, "outils/test_conversion.py:1"], "docstring ; deux assert");
 		assert.equal(champ(fiche(data, "tests", "construction:essai_capteurs"), "Déclaré par"), "CTest (add_test)");
-		const sc = fiche(data, "tests", "fichiers:tests/manuel");
-		assert.deepEqual(sc.list, ["verif_capteurs.cpp"]);
-		assert.ok(!fiches(data, "tests").some((i: any) => i.id === "fichiers:tests/runner" || i.id === "fichiers:tests/ihm/suite_banc/tst_arret"), "les fichiers d'une suite reconnue ne sont pas « sans cadre »");
+		const sc = fiche(data, "tests", "fichier:tests/manuel/verif_capteurs.cpp");
+		assert.deepEqual(sc.table.head, ["Fonction", "Commentaire", "Vérifications", "Ligne"]);
+		assert.deepEqual(sc.table.rows, [["verifierCapteur", "Vérifie à la main un capteur branché.", 0, 3], ["main", "—", 1, 4]]);
+		assert.ok(!fiches(data, "tests").some((i: any) => /^fichiers?:tests\/(runner|ihm)/.test(i.id)), "les fichiers d'une suite reconnue ne sont pas « sans cadre »");
 	});
 
 	test("tests : sans aucun test, l'onglet est là et dit ce qui a été cherché", () => {
@@ -327,26 +404,42 @@ describe("code existant : exporteur « carte du code » C++ / Qt et METHODE § 4
 		const { data, out } = exporter(preparer());
 		const c = onglet(data, "configuration");
 		assert.deepEqual(c.sections.map((s: any) => s.id), ["fichiers", "reglages", "ligne-de-commande", "environnement", "construction", "constantes", "globales"]);
+		// 07/12/2026 : description (commentaire collé, adresses masquées, rien pour un nom de secret), type, valeurs
+		// écrites, valeurs possibles (booléen, énumération, choices, STRINGS) ; colonnes facultatives vides retirées.
 		const ini = fiche(data, "configuration", "fichier:config/banc.ini");
-		assert.deepEqual(ini.table.rows, [["serie/port", "COM3"], ["serie/vitesse", "115200"], ["reseau/hote", "(masqué)"], ["reseau/mot_de_passe", "(masqué)"]]);
-		assert.deepEqual(fiche(data, "configuration", "fichier:config/affichage.json").table.rows, [["theme", "clair"], ["courbes.duree_s", "60"], ["courbes.lissage", "true"]]);
-		assert.deepEqual(fiche(data, "configuration", "reglages:serie").table.rows, [["serie/port", "3", "src/reglages.cpp", "—"]]);
-		assert.deepEqual(fiche(data, "configuration", "reglages:affichage").table.rows, [["affichage/theme", "—", "—", "src/reglages.cpp"]]);
-		assert.deepEqual(fiche(data, "configuration", "environnement").table.rows, [["BANC_DEBUG", "src/reglages.cpp"], ["BANC_DONNEES", "src/reglages.cpp"]]);
-		assert.deepEqual(fiche(data, "configuration", "options").table.rows, [["-s, --simulation", "Lance sans matériel.", "src/reglages.cpp"]]);
+		assert.deepEqual(ini.table.head, ["Clé", "Valeur", "Description"]);
+		assert.deepEqual(ini.table.rows, [["serie/port", "COM3", "port série du banc"], ["serie/vitesse", "115200", "bauds"],
+			["reseau/hote", "(masqué)", "serveur de supervision (voir (masqué) ou (masqué))"], ["reseau/mot_de_passe", "(masqué)", "—"]]);
+		assert.equal(champ(ini, "Décrites (commentaire)"), 3);
+		const json = fiche(data, "configuration", "fichier:config/affichage.json");
+		assert.deepEqual(json.table, { head: ["Clé", "Valeur"], rows: [["theme", "clair"], ["courbes.duree_s", "60"], ["courbes.lissage", "true"]] });
+		const reg = (id: string) => Object.fromEntries(fiche(data, "configuration", id).table.rows.map((r: string[]) => [r[0], r]));
+		assert.deepEqual(fiche(data, "configuration", "reglages:affichage").table.head, ["Clé", "Type", "Par défaut", "Valeurs écrites", "Valeurs possibles", "Description", "Lu dans", "Écrit dans"]);
+		const af = reg("reglages:affichage");
+		assert.deepEqual(af["affichage/auto"], ["affichage/auto", "bool", "false", "—", "true · false", "—", "src/reglages.cpp", "—"]);
+		assert.deepEqual(af["affichage/theme"], ["affichage/theme", "—", "—", '"sombre"', "—", "thème de l'interface", "—", "src/reglages.cpp"]);
+		assert.deepEqual(af["affichage/mode"].slice(3, 5), ["static_cast<int>(Mode::Mesure)", "Arret · Mesure"], "énumération nommée par la valeur écrite");
+		assert.deepEqual(fiche(data, "configuration", "reglages:serie").table.rows, [["serie/port", "int", "3", "Port série choisi par l'opérateur.", "src/reglages.cpp", "—"]]);
+		assert.deepEqual(fiche(data, "configuration", "reglages:maintenance").table.rows, [["maintenance/password", "QString", "—", "src/reglages.cpp", "—"]], "nom de secret : pas de commentaire repris");
+		assert.deepEqual(fiche(data, "configuration", "environnement").table.rows, [["BANC_DEBUG", "—", "Active les traces détaillées.", "src/reglages.cpp"], ["BANC_DONNEES", "/var/banc", "—", "src/reglages.cpp"]]);
+		assert.deepEqual(fiche(data, "configuration", "options").table.rows, [["-s, --simulation", "—", "—", "—", "Lance sans matériel.", "src/reglages.cpp"], ["-f, --frequence", "hz", "50", "—", "Fréquence en Hz.", "src/reglages.cpp"],
+			["--mode", "—", "auto", "auto · manuel", "mode de mesure", "outils/lancer.py"], ["-v, --verbeux", "(drapeau)", "—", "—", "—", "outils/lancer.py"]]);
 		const cm = fiche(data, "configuration", "construction:CMakeLists.txt").table.rows;
-		assert.ok(cm.some((r: string[]) => r[0] === "BANC_SIMULATION" && r[1] === "OFF" && r[3] === "Construit sans matériel"), JSON.stringify(cm));
+		assert.ok(cm.some((r: string[]) => r[0] === "BANC_SIMULATION" && r[1] === "OFF" && r[3] === "ON · OFF" && r[4] === "Construit sans matériel"), JSON.stringify(cm));
+		assert.ok(cm.some((r: string[]) => r[0] === "BANC_PROFIL" && r[1] === "labo" && r[3] === "labo · terrain"), "set_property … STRINGS");
 		assert.ok(cm.some((r: string[]) => r[0] === "BANC_TRACE" && r[1] === "1"));
 		const qm = fiche(data, "configuration", "construction:banc.pro").table.rows;
 		assert.ok(qm.some((r: string[]) => r[0] === "MODE_LABO" && r[1] === "2") && qm.some((r: string[]) => r[0] === "c++17"), JSON.stringify(qm));
 		const k = Object.fromEntries(fiche(data, "configuration", "constantes:src/reglages.h").table.rows.map((r: string[]) => [r[0], r.slice(1)]));
-		assert.deepEqual(k.FREQUENCE_HZ, ["constexpr int", "50"]); assert.deepEqual(k.SEUIL_ALERTE, ["const double", "72.5"]);
-		assert.deepEqual(k.MAX_CAPTEURS, ["static constexpr int", "300"]);
-		assert.deepEqual(k.BANC_VERSION, ["#define", '"2.4.1"']); assert.deepEqual(k.DELAI_MAX_MS, ["#define", "2500"]);
+		assert.deepEqual(k.FREQUENCE_HZ, ["constexpr int", "50", "—", "Fréquence d'échantillonnage des capteurs."]); assert.deepEqual(k.SEUIL_ALERTE, ["const double", "72.5", "—", "en °C, voir (masqué)"]);
+		assert.deepEqual(k.THEME_DEFAUT, ["constexpr Theme", "Theme::Sombre", "Clair · Sombre (pour la nuit)", "—"], "valeurs de l'énumération, avec leur commentaire");
+		assert.deepEqual(k.MAX_CAPTEURS.slice(0, 2), ["static constexpr int", "300"]);
+		assert.deepEqual(k.BANC_VERSION.slice(0, 2), ["#define", '"2.4.1"']); assert.deepEqual(k.DELAI_MAX_MS, ["#define", "2500", "—", "millisecondes"]);
 		assert.equal(k.MOT_DE_PASSE_ADMIN[1], "(masqué)"); assert.equal(k.SERVEUR_PAR_DEFAUT[1], "(masqué)");
 		for (const absent of ["REGLAGES_H", "CARRE", "nonStatique", "calcul", "calculer", "compteurGlobal", "instances"]) assert.ok(!(absent in k), absent);
 		const lignes = (id: string) => Object.fromEntries(fiche(data, "configuration", id).table.rows.map((r: string[]) => [r[0], r.slice(1)]));
 		const gc = lignes("globales:src/reglages.cpp"), gh = lignes("globales:src/reglages.h");
+		assert.deepEqual(fiche(data, "configuration", "globales:src/reglages.h").table.head, ["Nom", "Type", "Valeur initiale", "Portée"], "colonnes facultatives vides retirées");
 		assert.deepEqual(gc.compteurGlobal, ["int", "0", "tout le programme"]);
 		assert.deepEqual(gc.dernierFichier, ["static QString", "—", "ce fichier (static)"]);
 		assert.deepEqual(gh.compteurGlobal, ["extern int", "—", "déclarée (extern)"]);

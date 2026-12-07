@@ -6,6 +6,7 @@
 !site/build.js
 !site/valider-notes.js
 !site/changements.js
+!site/schema-svg.js
 !site/gabarit
 !site/retours
 !serveur/ui
