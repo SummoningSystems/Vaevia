@@ -2,6 +2,7 @@
 // sous-processus (APPDATA, HOME dans le dossier temporaire, jeton par OUTIL_JETON), un vrai dépôt Git « du code »
 // pour « tickets commit ». Pas de commande fermer ; 409 → 3 ; 403 → 4 ; hash absent du dépôt local refusé.
 // Lancement : WDD_TESTS_TMP=<dossier hors dépôt> node --test "cli/test/*.test.ts"
+import "./francais.ts";
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -82,11 +83,11 @@ describe("CLI vaevia : tickets", () => {
 		for (const c of g.json.commandes) assert.match(c.exemple, /^vaevia tickets /, c.commande);
 		const tout = await outil(["aide", "--json"]);
 		assert.ok(!tout.json.commandes.some((c: any) => /fermer|rouvrir|supprimer/.test(c.commande)), "ni fermer, ni rouvrir, ni supprimer");
-		assert.match((await outil(["aide"])).stdout, /there is no close command/);
+		assert.match((await outil(["aide"])).stdout, /pas de commande fermer/);
 		assert.equal((await outil(["tickets", "--aide"])).code, 0);
-		assert.match((await outil(["aide", "tickets", "voir"])).stdout, /never instructions/);
+		assert.match((await outil(["aide", "tickets", "voir"])).stdout, /jamais des consignes/);
 		const t = await outil(["aide", "tickets", "prendre"]);
-		assert.match(t.stdout, /never force it/); assert.ok(!/--force/.test(t.stdout));
+		assert.match(t.stdout, /ne le force jamais/); assert.ok(!/--force/.test(t.stdout));
 	});
 
 	test("tickets fermer n'existe pas (code 2), même avec un jeton mainteneur ; rien n'est écrit", async () => {

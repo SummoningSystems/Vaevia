@@ -10,6 +10,7 @@
 // - Adresses : https seulement ; jamais une adresse interne (bouclage, privée, lien local…), contrôlée par le nom et
 //   après résolution DNS. WDD_NOTIF_LOCALES=1 permet http et les adresses internes (réseau isolé : messagerie interne).
 // - Les événements en attente sont gardés en mémoire : un redémarrage perd ceux qui n'étaient pas encore partis.
+import { tr, pl, enLangueDuServeur } from "./langue.ts";
 import crypto from "node:crypto";
 import dns from "node:dns";
 import net from "node:net";
@@ -57,21 +58,21 @@ export function adresseInterne(ip: string): boolean {
 // Contrôle de forme (à l'enregistrement) : https (http seulement avec WDD_NOTIF_LOCALES), pas d'identifiants, pas de nom
 // interne évident ni d'adresse IP interne.
 export function validerUrl(url: unknown, locales: boolean): string {
-	if (typeof url !== "string" || !url || url.length > 2000 || /[\s\u0000-\u001f]/.test(url)) throw invalide("url : adresse du webhook attendue (2000 caractères au plus)");
+	if (typeof url !== "string" || !url || url.length > 2000 || /[\s\u0000-\u001f]/.test(url)) throw invalide(tr("url : adresse du webhook attendue (2000 caractères au plus)"));
 	let u: URL;
-	try { u = new URL(url); } catch { throw invalide("url : adresse invalide"); }
-	if (u.protocol !== "https:" && !(locales && u.protocol === "http:")) throw invalide("url : https:// seulement (http et adresses internes : WDD_NOTIF_LOCALES=1 sur le serveur)");
-	if (u.username || u.password) throw invalide("url : pas d'identifiants dans l'adresse");
+	try { u = new URL(url); } catch { throw invalide(tr("url : adresse invalide")); }
+	if (u.protocol !== "https:" && !(locales && u.protocol === "http:")) throw invalide(tr("url : https:// seulement (http et adresses internes : WDD_NOTIF_LOCALES=1 sur le serveur)"));
+	if (u.username || u.password) throw invalide(tr("url : pas d'identifiants dans l'adresse"));
 	const h = u.hostname.replace(/^\[|\]$/g, "").toLowerCase();
 	if (!locales && (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal") || h.endsWith(".lan") || !h.includes(".") && !net.isIP(h) || (net.isIP(h) && adresseInterne(h))))
-		throw invalide("url : adresse interne refusée (WDD_NOTIF_LOCALES=1 sur le serveur pour l'autoriser)");
+		throw invalide(tr("url : adresse interne refusée (WDD_NOTIF_LOCALES=1 sur le serveur pour l'autoriser)"));
 	return u.toString();
 }
 async function verifierResolution(url: string, locales: boolean): Promise<void> {
 	if (locales) return;
 	const h = new URL(url).hostname.replace(/^\[|\]$/g, "");
 	const ips = net.isIP(h) ? [h] : (await dns.promises.lookup(h, { all: true })).map(x => x.address);
-	if (!ips.length || ips.some(adresseInterne)) throw new Error(`${h} mène à une adresse interne : envoi refusé`);
+	if (!ips.length || ips.some(adresseInterne)) throw new Error(tr`${h} mène à une adresse interne : envoi refusé`);
 }
 
 // --- Messages -----------------------------------------------------------------------------------------------------
@@ -81,18 +82,18 @@ export function composer(titreProjet: string, lien: string, evts: Evenement[], c
 	for (const e of evts) { if (!par.has(e.type)) par.set(e.type, []); par.get(e.type)!.push(e); }
 	const n = (t: string) => (par.get(t) || []).length;
 	const morceaux: string[] = [];
-	if (n("retour")) morceaux.push(`${n("retour")} nouveau${n("retour") > 1 ? "x" : ""} retour${n("retour") > 1 ? "s" : ""}`);
-	if (n("question")) morceaux.push(`${n("question")} question${n("question") > 1 ? "s" : ""} de l'agent`);
-	if (n("revue")) morceaux.push(`${n("revue")} ticket${n("revue") > 1 ? "s" : ""} en revue`);
-	for (const e of par.get("traitement") || []) morceaux.push(e.etat === "terminee" ? "traitement des retours terminé" : "traitement des retours échoué");
-	for (const e of par.get("build") || []) morceaux.push(`Wiki publié (build n° ${e.build})`);
-	let t = `${titreProjet} : ${morceaux.join(", ")}.\n${lien}`;
+	if (n("retour")) morceaux.push(tr`${n("retour")} nouveau${n("retour") > 1 ? "x" : ""} retour${pl(n("retour"))}`);
+	if (n("question")) morceaux.push(tr`${n("question")} question${pl(n("question"))} de l'agent`);
+	if (n("revue")) morceaux.push(tr`${n("revue")} ticket${pl(n("revue"))} en revue`);
+	for (const e of par.get("traitement") || []) morceaux.push(e.etat === "terminee" ? tr("traitement des retours terminé") : tr("traitement des retours échoué"));
+	for (const e of par.get("build") || []) morceaux.push(tr`Wiki publié (build n° ${e.build})`);
+	let t = tr`${titreProjet} : ${morceaux.join(", ")}.\n${lien}`;
 	if (contenu === "complet") {
 		const lignes: string[] = [];
-		for (const e of par.get("retour") || []) lignes.push(`• Retour sur ${court(e.nom, 60)} : ${court(e.texte, 200)}`);
-		for (const e of par.get("question") || []) lignes.push(`• Question sur ${court(e.nom, 60)} : ${court(e.texte, 200)}`);
-		for (const e of par.get("revue") || []) lignes.push(`• ${e.id} en revue : ${court(e.nom, 100)}`);
-		if (lignes.length) t += "\n" + lignes.slice(0, 20).join("\n") + (lignes.length > 20 ? `\n… et ${lignes.length - 20} autres` : "");
+		for (const e of par.get("retour") || []) lignes.push(tr`• Retour sur ${court(e.nom, 60)} : ${court(e.texte, 200)}`);
+		for (const e of par.get("question") || []) lignes.push(tr`• Question sur ${court(e.nom, 60)} : ${court(e.texte, 200)}`);
+		for (const e of par.get("revue") || []) lignes.push(tr`• ${e.id} en revue : ${court(e.nom, 100)}`);
+		if (lignes.length) t += "\n" + lignes.slice(0, 20).join("\n") + (lignes.length > 20 ? tr`\n… et ${lignes.length - 20} autres` : "");
 	}
 	return t.slice(0, 1900);
 }
@@ -196,7 +197,7 @@ export class Notifieur {
 		if (!r || !r.actif || !evts.length) return;
 		const titre = this.base.projet(projet)?.titre || projet;
 		const lien = this.lienDe(projet);
-		const p = this.envoyer(r, composer(titre, lien, evts, r.contenu), evts, lien).catch(() => { });
+		const p = this.envoyer(r, enLangueDuServeur(() => composer(titre, lien, evts, r.contenu)), evts, lien).catch(() => { });
 		this.envois.add(p); p.finally(() => this.envois.delete(p));
 	}
 	async envoyer(r: Reglage, texte: string, evts: Evenement[], lien: string): Promise<{ ok: boolean; message: string }> {
@@ -239,26 +240,26 @@ export function etatPublic(r: Reglage | null) {
 export async function routeNotifications(ctx: Ctx, req: IncomingMessage, res: ServerResponse, projet: string, id: Identite, a: Acteur, seg: string[], m: string,
 	outils: { json: (res: ServerResponse, s: number, c: unknown) => void; lireJson: (req: IncomingMessage) => Promise<unknown>; corpsVide: (req: IncomingMessage) => Promise<void>; trace: (action: string, detail?: unknown) => void }): Promise<boolean> {
 	if (seg[0] !== "notifications") return false;
-	if (id.type !== "compte") throw refuse("réservé aux sessions de la méta-interface (un jeton ne règle pas les notifications)");
-	if (a.role !== "mainteneur" && a.role !== "admin") throw refuse("réservé aux mainteneurs du projet et aux admins");
+	if (id.type !== "compte") throw refuse(tr("réservé aux sessions de la méta-interface (un jeton ne règle pas les notifications)"));
+	if (a.role !== "mainteneur" && a.role !== "admin") throw refuse(tr("réservé aux mainteneurs du projet et aux admins"));
 	const n = ctx.notifieur;
 	if (seg.length === 1 && m === "GET") { outils.json(res, 200, etatPublic(n.reglage(projet))); return true; }
 	if (seg.length === 1 && m === "PUT") {
 		const c = await outils.lireJson(req) as Record<string, unknown>;
-		if (!c || typeof c !== "object" || Array.isArray(c)) throw invalide("objet attendu");
-		for (const k of Object.keys(c)) if (!["url", "format", "contenu", "evenements", "rythme", "actif", "nouveau_secret"].includes(k)) throw invalide(`clé inconnue : ${k}`);
+		if (!c || typeof c !== "object" || Array.isArray(c)) throw invalide(tr("objet attendu"));
+		for (const k of Object.keys(c)) if (!["url", "format", "contenu", "evenements", "rythme", "actif", "nouveau_secret"].includes(k)) throw invalide(tr`clé inconnue : ${k}`);
 		const avant = n.reglage(projet);
-		const url = c.url === undefined || c.url === "" ? (avant ? avant.url : (() => { throw invalide("url : adresse du webhook attendue"); })()) : validerUrl(c.url, ctx.config.notifLocales);
+		const url = c.url === undefined || c.url === "" ? (avant ? avant.url : (() => { throw invalide(tr("url : adresse du webhook attendue")); })()) : validerUrl(c.url, ctx.config.notifLocales);
 		const format = c.format ?? avant?.format ?? "json";
-		if (typeof format !== "string" || !(FORMATS as readonly string[]).includes(format)) throw invalide(`format : ${FORMATS.join(", ")}`);
+		if (typeof format !== "string" || !(FORMATS as readonly string[]).includes(format)) throw invalide(tr`format : ${FORMATS.join(", ")}`);
 		const contenu = c.contenu ?? avant?.contenu ?? "titre";
-		if (contenu !== "titre" && contenu !== "complet") throw invalide("contenu : titre ou complet");
+		if (contenu !== "titre" && contenu !== "complet") throw invalide(tr("contenu : titre ou complet"));
 		const evenements = c.evenements ?? avant?.evenements ?? [...EVENEMENTS];
-		if (!Array.isArray(evenements) || !evenements.length || !evenements.every(e => typeof e === "string" && (EVENEMENTS as readonly string[]).includes(e))) throw invalide(`evenements : liste non vide parmi ${EVENEMENTS.join(", ")}`);
+		if (!Array.isArray(evenements) || !evenements.length || !evenements.every(e => typeof e === "string" && (EVENEMENTS as readonly string[]).includes(e))) throw invalide(tr`evenements : liste non vide parmi ${EVENEMENTS.join(", ")}`);
 		const rythme = c.rythme ?? avant?.rythme ?? "chaque";
-		if (rythme !== "chaque" && rythme !== "quotidien") throw invalide("rythme : chaque ou quotidien");
+		if (rythme !== "chaque" && rythme !== "quotidien") throw invalide(tr("rythme : chaque ou quotidien"));
 		const actif = c.actif ?? avant?.actif ?? true;
-		if (typeof actif !== "boolean") throw invalide("actif : booléen");
+		if (typeof actif !== "boolean") throw invalide(tr("actif : booléen"));
 		const nouveau = !avant || c.nouveau_secret === true;
 		const secret = nouveau ? crypto.randomBytes(32).toString("base64url") : avant!.secret;
 		ctx.base.db.prepare(`INSERT INTO notifications (projet, url, format, contenu, evenements, rythme, actif, secret, modifie) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -270,7 +271,7 @@ export async function routeNotifications(ctx: Ctx, req: IncomingMessage, res: Se
 		return true;
 	}
 	if (seg.length === 1 && m === "DELETE") {
-		if (!n.reglage(projet)) throw absent("aucune notification réglée");
+		if (!n.reglage(projet)) throw absent(tr("aucune notification réglée"));
 		ctx.base.db.prepare("DELETE FROM notifications WHERE projet = ?").run(projet);
 		n.attente.delete(projet);
 		outils.trace("notifications retirées");
@@ -280,13 +281,13 @@ export async function routeNotifications(ctx: Ctx, req: IncomingMessage, res: Se
 	if (seg.length === 2 && seg[1] === "essai" && m === "POST") {
 		await outils.corpsVide(req);
 		const r = n.reglage(projet);
-		if (!r) throw absent("aucune notification réglée");
+		if (!r) throw absent(tr("aucune notification réglée"));
 		const titre = ctx.base.projet(projet)?.titre || projet;
 		const lien = n.lienDe(projet);
-		const resultat = await n.envoyer({ ...r, actif: true }, `${titre} : essai de notification.\n${lien}`, [], lien);
+		const resultat = await n.envoyer({ ...r, actif: true }, tr`${titre} : essai de notification.\n${lien}`, [], lien);
 		outils.json(res, 200, resultat);
 		return true;
 	}
-	throw absent("route inconnue");
+	throw absent(tr("route inconnue"));
 }
 export { ErreurApi };

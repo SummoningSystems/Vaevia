@@ -3,6 +3,7 @@
 // une note acceptée par le serveur est une note que build.js accepte, et inversement.
 // CommonJS sans dépendance (Node 18 ou plus), comme build.js ; importable depuis un module ES (export par défaut).
 "use strict";
+const { tr } = require("./langue.js");
 
 // Réducteur d'ancre : même fonction que le gabarit (lettres ASCII, chiffres, tirets simples).
 const slug = s => String(s).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "x";
@@ -42,26 +43,26 @@ function validerNotes(sets) {
 	const seen = { changes: new Map(), measures: new Map(), validations: new Map() };
 	const seenSlug = { changes: new Map(), measures: new Map(), validations: new Map() };
 	for (const { fichier: file, n } of sets) {
-		if (!n || typeof n !== "object" || Array.isArray(n)) { err(`${file} : objet attendu`); continue; }
-		if (!isStr(n.title) && !isStr(n.label)) err(`${file} : title manquant`);
-		if (!isStr(n.date)) warn(`${file} : « date » absente (AAAA-MM-JJ) : l'ordre des séries se fait alors sur le nom de fichier`);
+		if (!n || typeof n !== "object" || Array.isArray(n)) { err(tr`${file} : objet attendu`); continue; }
+		if (!isStr(n.title) && !isStr(n.label)) err(tr`${file} : title manquant`);
+		if (!isStr(n.date)) warn(tr`${file} : « date » absente (AAAA-MM-JJ) : l'ordre des séries se fait alors sur le nom de fichier`);
 		const ms = n.milestones || {};
 		for (const key of Object.keys(NOTE_TAB)) {
 			if (n[key] === undefined) { n[key] = []; continue; }
-			if (!Array.isArray(n[key])) { err(`${file} : « ${key} » doit être une liste`); n[key] = []; continue; }
+			if (!Array.isArray(n[key])) { err(tr`${file} : « ${key} » doit être une liste`); n[key] = []; continue; }
 			for (const row of n[key]) {
-				if (!row || !isId(row.id)) { err(`${file} : identifiant absent dans « ${key} »`); continue; }
+				if (!row || !isId(row.id)) { err(tr`${file} : identifiant absent dans « ${key} »`); continue; }
 				const id = String(row.id);
-				if (seen[key].has(id)) err(`${file} : identifiant en double dans « ${key} » : ${id} (aussi dans ${seen[key].get(id)}) ; une ref de retour doit rester unique`);
-				else if (seenSlug[key].has(slug(id))) err(`${file} : « ${id} » donne la même ancre #${NOTE_TAB[key]}--${slug(id)} que « ${seenSlug[key].get(slug(id))} » ; choisir un autre id`);
+				if (seen[key].has(id)) err(tr`${file} : identifiant en double dans « ${key} » : ${id} (aussi dans ${seen[key].get(id)}) ; une ref de retour doit rester unique`);
+				else if (seenSlug[key].has(slug(id))) err(tr`${file} : « ${id} » donne la même ancre #${NOTE_TAB[key]}--${slug(id)} que « ${seenSlug[key].get(slug(id))} » ; choisir un autre id`);
 				seen[key].set(id, file); seenSlug[key].set(slug(id), id);
-				if (key !== "measures" && row.milestone !== undefined && !ms[row.milestone]) err(`${file} : jalon inconnu « ${row.milestone} » pour ${id} (à déclarer dans « milestones »)`);
-				if (key === "changes" && !isStr(row.subject)) err(`${file} : nouveauté ${id} sans « subject »`);
-				if (key === "validations" && !isStr(row.text)) err(`${file} : point à valider ${id} sans texte`);
+				if (key !== "measures" && row.milestone !== undefined && !ms[row.milestone]) err(tr`${file} : jalon inconnu « ${row.milestone} » pour ${id} (à déclarer dans « milestones »)`);
+				if (key === "changes" && !isStr(row.subject)) err(tr`${file} : nouveauté ${id} sans « subject »`);
+				if (key === "validations" && !isStr(row.text)) err(tr`${file} : point à valider ${id} sans texte`);
 				if (key === "measures") {
-					if (!isStr(row.label)) err(`${file} : mesure ${id} sans « label »`);
-					if (!Array.isArray(row.steps) || !row.steps.length) err(`${file} : mesure ${id} sans « steps »`);
-					else for (const s of row.steps) if (!s || !isStr(String(s.when ?? "")) || s.value === undefined || s.value === null || s.value === "") err(`${file} : mesure ${id} : étape incomplète ${show(s)}`);
+					if (!isStr(row.label)) err(tr`${file} : mesure ${id} sans « label »`);
+					if (!Array.isArray(row.steps) || !row.steps.length) err(tr`${file} : mesure ${id} sans « steps »`);
+					else for (const s of row.steps) if (!s || !isStr(String(s.when ?? "")) || s.value === undefined || s.value === null || s.value === "") err(tr`${file} : mesure ${id} : étape incomplète ${show(s)}`);
 				}
 			}
 		}

@@ -3,6 +3,7 @@
 // - nom inconnu : code 1 et la marche à suivre (demander à l'humain, ou la dire sous la veille) ;
 // - sous la veille : lire permis, enregistrer et oublier refusés (usage, 2) ;
 // - vaevia publish lance le chemin enregistré quand publier.exporteur commence par ce nom ; vaevia status le montre.
+import "./francais.ts";
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

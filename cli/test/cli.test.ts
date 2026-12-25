@@ -3,6 +3,7 @@
 // .outil.json. Configuration et refus d'un jeton dans .outil.json, codes de sortie, lot tout ou rien, 409 → 3, heure
 // posée par la CLI, --json valide, notes, export, import ; retours liste sans --dir : <travail>/retours.
 // Lancement : WDD_TESTS_TMP=<dossier hors dépôt> node --test "cli/test/*.test.ts"
+import "./francais.ts";
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -15,7 +16,7 @@ const RACINE = path.resolve(import.meta.dirname, "..", "..");
 const OUTIL = path.join(RACINE, "cli", "outil.ts");
 const EXEMPLES = path.join(RACINE, "site", "examples");
 // Nombre de commandes de l'aide : 18 à l'étape 3, 21 avec brancher, publier et methode (étape 3.5), 24 avec apercu (étape 3.6), 25 avec capture (étape 3.7), 27 avec exporteur et mcp (étape 3.9), 28 avec executable (étape 3.10).
-const NB_COMMANDES = 29;
+const NB_COMMANDES = 30;
 
 type Resultat = { code: number; stdout: string; stderr: string; json: any };
 
@@ -85,7 +86,7 @@ describe("CLI vaevia", () => {
 		for (const c of j.json.commandes) assert.match(c.exemple, /^vaevia /, c.commande);
 		assert.deepEqual(j.json.codes, { ok: 0, erreur: 1, usage: 2, conflit: 3, droits: 4 });
 		const un = await outil(["aide", "retours", "repondre"]);
-		assert.equal(un.code, 0); assert.match(un.stdout, /example: vaevia feedback reply --batch/);
+		assert.equal(un.code, 0); assert.match(un.stdout, /exemple : vaevia feedback reply --batch/);
 		assert.equal((await outil(["retours", "liste", "--aide"])).code, 0);
 		const groupe = await outil(["aide", "notes", "--json"]);
 		assert.deepEqual(groupe.json.commandes.map((c: any) => c.commande), ["notes send", "notes list", "notes show"]);

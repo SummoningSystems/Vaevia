@@ -202,6 +202,11 @@ h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-
 	order: 4; flex: 1 1 0; min-width: 6rem; margin: 0; padding-left: 12px; text-align: right;
 	white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--barre-doux); font-size: .93rem;
 }
+.autre-langue {
+	order: 6; min-height: 30px; margin-left: 4px; padding: 0 6px; border: 0; border-radius: var(--rayon); background: none;
+	color: var(--barre-doux); font-size: .86rem; font-weight: 500;
+}
+.autre-langue:hover { color: var(--barre-texte); background: var(--barre-survol); }
 .qui #qui { color: var(--barre-texte); font-weight: 600; }
 .nav-projet {
 	order: 10; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: stretch; column-gap: 4px; min-width: 0;
@@ -542,6 +547,7 @@ h1 .id { color: var(--texte-doux); font-weight: 700; }
 	.tableau td { border: 0; padding: .12rem .7rem; white-space: normal !important; }
 	.tableau.retours td:first-child { width: 100%; }
 	.tableau td[data-label]::before { content: attr(data-label) " : "; font-weight: 500; color: var(--texte-doux); }
+	:lang(en) .tableau td[data-label]::before { content: attr(data-label) ": "; }
 	.tableau .boutons { display: flex; }
 	.tableau tbody tr:hover td { background: transparent; }
 }

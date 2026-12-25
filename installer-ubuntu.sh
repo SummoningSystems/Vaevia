@@ -123,6 +123,28 @@ demander() {   # demander <question> <défaut> : la réponse, ou le défaut avec
 	printf '%s' "${r:-$2}"
 }
 
+# Mode http : l'adresse écrite dans .env (WDD_URL) est une IP que cette machine n'a plus (DHCP, autre réseau) : elle est
+# remplacée par l'IP actuelle. Un nom (DNS) n'est jamais changé. Question posée au terminal : derrière une redirection de
+# ports, l'IP publique n'est pas une IP de la machine, et la réponse permet de la garder.
+adresse_http() {
+	[ "$(lire_env VAEVIA_MODE)" = http ] || return 0
+	local url hote port ips ip nouvelle
+	url="$(lire_env WDD_URL)"
+	[[ "$url" =~ ^http://([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+):([0-9]+)$ ]] || return 0
+	hote="${BASH_REMATCH[1]}"; port="${BASH_REMATCH[2]}"
+	ips=" $(hostname -I 2>/dev/null || true) "
+	case "$hote" in 127.*) return 0 ;; esac
+	case "$ips" in *" $hote "*) return 0 ;; esac
+	ip="$(printf '%s' "$ips" | awk '{print $1}')"; [ -n "$ip" ] || return 0
+	info "$hote is no longer an address of this machine (now: $ip)."
+	nouvelle="$(demander "Address the team opens" "http://$ip:$port")"
+	[[ "$nouvelle" =~ ^http://[A-Za-z0-9.-]+:[0-9]+$ ]] || { info "invalid address « $nouvelle »: $url kept"; return 0; }
+	[ "$nouvelle" = "$url" ] && return 0
+	poser_env WDD_URL "$nouvelle"
+	info "address changed: $url -> $nouvelle"
+	info "In each connected repo: put $nouvelle in .outil.json (\"serveur\"), then vaevia connect. Old links and bookmarks: replace the address."
+}
+
 reglages() {
 	etape "Settings (.env)"
 	if [ ! -f .env ]; then cp .env.exemple .env; info ".env created from .env.exemple"; else info "existing .env kept (only the keys below change)"; fi
@@ -144,6 +166,7 @@ reglages() {
 		[[ "$url" =~ ^http://[A-Za-z0-9.-]+:$PORT$ ]] || url="http://$ip:$PORT"
 		poser_env WDD_URL "$url"
 		poser_env WDD_URL_PAGES ""; poser_env WDD_HTTPS ""; poser_env WDD_DOMAINE ""; poser_env WDD_DOMAINE_PAGES ""
+		adresse_http; url="$(lire_env WDD_URL)"
 		info "http mode: $url, in clear text on the network (invitation links and cookies readable)."
 		info "Docker opens this port itself, before ufw: Ubuntu's firewall does not protect it."
 		return
@@ -219,9 +242,10 @@ resume() {
 	echo "   The team opens: $url"
 	if [ "$mode" = http ]; then
 		cat <<EOF
-     Nothing to install on the PCs. Always this exact address (not the machine name, not another IP): the server
-     refuses changes coming from another origin. Everything travels in clear text: trusted network only.
-     This address is written in .env: this server needs a fixed IP (or a DHCP reservation).
+     Nothing to install on the PCs. Any other address of this machine (new IP, DNS name) also works to sign in; each
+     address has its own session. Everything travels in clear text: trusted network only.
+     If the IP changes: open the new one, and run ./installer-ubuntu.sh again to write it in .env. The connected repos
+     keep the old one (.outil.json): a fixed IP, a DHCP reservation or a DNS name avoids that.
 EOF
 	else
 		cat <<EOF
@@ -259,6 +283,7 @@ case "$ACTION" in
 		[ -f .env ] || echec "not installed yet: ./installer-ubuntu.sh"
 		etape "Updating the repository"
 		git pull --ff-only || echec "git pull failed (local changes? git status)"
+		adresse_http
 		attendre_sante; racine_caddy; info "up to date: $(cat VERSION 2>/dev/null || echo '?')" ;;
 	etat)
 		choisir_docker; dc ps ;;

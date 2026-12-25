@@ -267,7 +267,7 @@ class Onglet {
 }
 
 // Onglets du bandeau du Wiki (étape 3.6, § A.2) : « nom=href », dans l'ordre.
-const ONGLETS_BANDEAU = `[...document.querySelectorAll("#wdd-bandeau [data-onglet]")].map(a => a.dataset.onglet + "=" + a.getAttribute("href"))`;
+const ONGLETS_BANDEAU = `[...document.querySelectorAll("#wdd-bandeau [data-onglet]:not([data-onglet=langue])")].map(a => a.dataset.onglet + "=" + a.getAttribute("href"))`;
 
 // Pas de défilement horizontal à 360 px.
 async function verifier360(o, nom) {

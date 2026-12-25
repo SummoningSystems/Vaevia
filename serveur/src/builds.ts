@@ -2,6 +2,7 @@
 // site/build.js --stockage=http avec les notes du dépôt de design (notes/), puis servie sur /p/<projet>/.
 // La page de build.js est un fragment (format Artifact : ni doctype, ni <head>) : le serveur l'enveloppe à la
 // livraison et y pose <meta name="wdd-api" content="/api/p/<projet>"> (voir envelopper()).
+import { tr, pl, langue } from "./langue.ts";
 import { execFile } from "node:child_process";
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -95,7 +96,7 @@ export function placeProjet(racineProjets: string, projet: string): { builds: nu
 export type InfoBuild = { build: number; octets: number; resume: string; avertissements: string[] };
 export function lireSortieBuild(stdout: string, stderr: string): { resume: string; avertissements: string[] } {
 	const derniere = String(stdout).trim().split(/\r?\n/).pop() || "";
-	const resume = derniere.split(" · stockage ")[0].trim();
+	const resume = derniere.split(/ · (?:stockage|storage) /)[0].trim();
 	const avertissements = String(stderr).split(/\r?\n/).filter(l => l.startsWith("attention : ")).map(l => l.slice("attention : ".length).trim());
 	return { resume, avertissements };
 }
@@ -156,15 +157,15 @@ export function avertissementDisparus(site: string, page: string, ouverts: Retou
 	if (!compte.size) return null;
 	const n = [...compte.values()].reduce((a, b) => a + b, 0);
 	const l = [...compte.entries()].slice(0, 8).map(([k, c]) => `${k.replace(/[\r\n]+/g, " ").slice(0, 80)} (${c})`);
-	return `${n} retour${n > 1 ? "s" : ""} ouvert${n > 1 ? "s" : ""} sur des éléments absents de ce build : ${l.join(", ")}${compte.size > 8 ? ", …" : ""}. ` +
-		"Renommage : déclarer l'ancienne ref dans « anciennes_refs » de l'élément (methode/exporteurs.md), ou l'annoncer dans la réponse ; retrait voulu : le dire dans la réponse.";
+	return tr`${n} retour${pl(n)} ouvert${pl(n)} sur des éléments absents de ce build : ${l.join(", ")}${compte.size > 8 ? ", …" : ""}. ` +
+		tr("Renommage : déclarer l'ancienne ref dans « anciennes_refs » de l'élément (methode/exporteurs.md), ou l'annoncer dans la réponse ; retrait voulu : le dire dans la réponse.");
 }
 
 export function construire(racineProjets: string, site: string, projet: string, corps: Buffer, ouverts: () => RetourOuvert[] = () => []): Promise<InfoBuild> {
 	let file = files.get(projet);
 	if (!file) files.set(projet, file = new File());
 	return file.executer(async () => {
-		try { JSON.parse(corps.toString("utf8")); } catch (e) { throw new ErreurApi(400, "invalid_document", "data.json : JSON invalide (" + (e as Error).message + ")"); }
+		try { JSON.parse(corps.toString("utf8")); } catch (e) { throw new ErreurApi(400, "invalid_document", tr("data.json : JSON invalide (") + (e as Error).message + ")"); }
 		const dir = dossierBuilds(racineProjets, projet);
 		fs.mkdirSync(dir, { recursive: true });
 		let n = 1;
@@ -179,13 +180,13 @@ export function construire(racineProjets: string, site: string, projet: string, 
 		const precedent = avant ? path.join(dir, String(avant), "data.json") : "";
 		const args = [path.join(site, "build.js"), data, page, "--stockage=http", ...(fs.existsSync(notes) ? ["--notes-dir", notes] : ["--no-notes"]),
 			...(precedent && fs.existsSync(precedent) ? ["--precedent", precedent] : [])];
-		const r = await new Promise<{ ok: boolean; sortie: string; stdout: string; stderr: string }>(ok => execFile(process.execPath, args, { windowsHide: true, timeout: 120000, maxBuffer: 4 * 1024 * 1024 },
+		const r = await new Promise<{ ok: boolean; sortie: string; stdout: string; stderr: string }>(ok => execFile(process.execPath, args, { windowsHide: true, timeout: 120000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, VAEVIA_LANG: langue() } },
 			(e, stdout, stderr) => ok({ ok: !e, stdout: String(stdout), stderr: String(stderr), sortie: (String(stderr) + (e ? "" : String(stdout))).trim() || String(e?.message || "") })));
 		if (!r.ok || !fs.existsSync(page)) {
 			fs.rmSync(b, { recursive: true, force: true });
-			echecsBuild.unshift({ projet, quand: new Date().toISOString(), message: (r.sortie || "échec du build").replace(/\s+/g, " ").slice(0, 300) });
+			echecsBuild.unshift({ projet, quand: new Date().toISOString(), message: (r.sortie || tr("échec du build")).replace(/\s+/g, " ").slice(0, 300) });
 			echecsBuild.length = Math.min(echecsBuild.length, 20);
-			throw new ErreurApi(422, "invalid_document", r.sortie || "échec du build");
+			throw new ErreurApi(422, "invalid_document", r.sortie || tr("échec du build"));
 		}
 		const lu = lireSortieBuild(r.stdout, r.stderr);
 		let disparus: string | null = null;
@@ -232,6 +233,7 @@ export function donneesAudience(d: Record<string, unknown>, onglets: string[]): 
 	const tabs = (Array.isArray(d.tabs) ? d.tabs : []).filter((t: { id?: unknown }) => typeof t?.id === "string" && garder.has(t.id)) as Record<string, unknown>[];
 	const ongletDe = (ancre: string) => ancre.replace(/^#/, "").split("--")[0];
 	const copie = JSON.parse(JSON.stringify({ ...d, tabs }));
+	delete copie.suivi;   // suivi de l'équipe (suivi.ts) : pas montré à un testeur
 	// Sortes : seulement celles des fiches gardées (les libellés des autres nommeraient ce qui est caché).
 	if (copie.kinds && typeof copie.kinds === "object" && !Array.isArray(copie.kinds)) {
 		const vues = new Set<string>();
@@ -264,7 +266,7 @@ export function pageAudience(racineProjets: string, site: string, projet: string
 		fs.writeFileSync(entree, JSON.stringify(r));
 		const ok = await new Promise<boolean>(fin => execFile(process.execPath, [path.join(site, "build.js"), entree, sortie, "--stockage=http", "--no-notes"], { windowsHide: true, timeout: 120000, maxBuffer: 4 * 1024 * 1024 }, e => fin(!e)));
 		fs.rmSync(entree, { force: true });
-		if (!ok || !fs.existsSync(sortie)) { fs.rmSync(sortie, { force: true }); throw new ErreurApi(500, "unavailable", "page de testeur : échec du build"); }
+		if (!ok || !fs.existsSync(sortie)) { fs.rmSync(sortie, { force: true }); throw new ErreurApi(500, "unavailable", tr("page de testeur : échec du build")); }
 		fs.renameSync(sortie, cache);
 		return fs.readFileSync(cache, "utf8");
 	});
@@ -279,6 +281,6 @@ const escAttr = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 // lectureSeule (étape 3.9, L3) : ancienne version ; l'adaptateur http n'y propose pas d'écrire de retour.
 // sansVersions (étape 3.9, E2) : page d'un testeur externe, qui n'a pas accès aux anciennes versions : pas de lien « Versions ».
 export function envelopper(page: string, projet: string, tete = "", build?: number, lectureSeule = false, sansVersions = false): string {
-	return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">` +
-		`<meta name="wdd-api" content="${escAttr("/api/p/" + projet)}">${build ? `<meta name="wdd-build" content="${Math.floor(build)}">` : ""}${lectureSeule ? `<meta name="wdd-lecture-seule" content="1">` : ""}${sansVersions ? `<meta name="wdd-sans-versions" content="1">` : ""}</head><body>${tete}${page}</body></html>`;
+	return `<!doctype html><html lang="${langue()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">` +
+		`<meta name="vaevia-langue" content="${langue()}"><meta name="wdd-api" content="${escAttr("/api/p/" + projet)}">${build ? `<meta name="wdd-build" content="${Math.floor(build)}">` : ""}${lectureSeule ? `<meta name="wdd-lecture-seule" content="1">` : ""}${sansVersions ? `<meta name="wdd-sans-versions" content="1">` : ""}</head><body>${tete}${page}</body></html>`;
 }

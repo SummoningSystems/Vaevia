@@ -4,6 +4,7 @@
 // - G3 : réglage traitement_serie : l'envoi d'une série lance la demande, si un veilleur est connecté.
 // - G6 : vaevia exporter data|markdown (code recopié depuis methode/exporteurs.md, déclaré dans .outil.json).
 // - G7 : vaevia mcp (JSON-RPC 2.0 sur stdio) : initialize, tools/list, tools/call ; la règle « donnée » dans chaque outil.
+import "./francais.ts";
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -54,6 +55,25 @@ describe("lot 4 : profils, plafond, série, kit d'exporteurs, MCP", () => {
 		await f();
 		return v;
 	}
+
+	test("vaevia progress : états posés par l'équipe, comptes, filtre --status, --json ; sans suivi déclaré, il le dit", async () => {
+		const publier = (d: any) => appel(u, "/api/p/jardin/builds", { cookie: maud, brut: JSON.stringify(d), entetes: { "Content-Type": "application/json" } });
+		const d = JSON.parse(fs.readFileSync(path.join(RACINE, "site", "examples", "data.json"), "utf8"));
+		assert.equal((await publier(d)).status, 201);
+		let r = await outil(["progress"]);
+		assert.equal(r.code, 0, r.stderr); assert.match(r.stdout, /pas de suivi/);
+		d.suivi = { titre: "Reprise", etats: [["a-reprendre", "À reprendre"], ["repris", "Repris", "good"]] };
+		assert.equal((await publier(d)).status, 201);
+		assert.equal((await appel(u, "/api/p/jardin/suivi", { methode: "PUT", cookie: maud, corps: { kind: "plante", ref: "tomate", etat: "repris", avant: "" } })).status, 200);
+		r = await outil(["progress", "--status", "repris"]);
+		assert.equal(r.code, 0, r.stderr); assert.match(r.stdout, /^Reprise\n {2}À reprendre +0\n {2}Repris +1\n/);
+		assert.match(r.stdout, /repris +plantes {2}plante\/tomate {2}Tomate {2}\(Maud, 2/); assert.ok(!r.stdout.includes("courgette"));
+		r = await outil(["progress", "--status", "aucun", "--json"]);
+		const f = JSON.parse(r.stdout).fiches;
+		assert.ok(f.length > 3 && f.every((x: any) => x.etat === "" && x.ref !== "tomate"));
+		r = await outil(["progress", "--status", "fini"]);
+		assert.equal(r.code, 2); assert.match(r.stderr, /fini inconnu ; états : a-reprendre, repris, aucun/);
+	});
 
 	test("G5, G4 : profils mémorisés et annoncés ; la demande « textes » lance sa commande (OUTIL_PROFIL) ; plafond de 2 sur 5, les plus anciens d'abord", async () => {
 		for (let i = 5; i >= 1; i--) await appel(u, "/api/p/jardin/retours", { cookie: maud, corps: docRetour({ text: `retour ${i}`, created: `2026-11-0${i}T10:00:00Z` }) });

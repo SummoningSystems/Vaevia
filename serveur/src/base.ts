@@ -5,6 +5,7 @@
 // Les retours et les tickets n'y sont pas : ils vivent dans le dépôt Git de design de chaque projet (depot.ts).
 // Tout secret (session, invitation, jeton, jeton d'entrée) est stocké haché (SHA-256) ; le secret en clair n'est montré
 // qu'une fois, et n'entre jamais dans le journal.
+import { tr } from "./langue.ts";
 import { DatabaseSync } from "node:sqlite";
 import crypto from "node:crypto";
 import path from "node:path";
@@ -453,10 +454,10 @@ export class Base {
 	// l'administration ou de lien.ts (projet null) n'a pas ces règles.
 	refusReconnexion(inv: Invitation, cible: Compte): string | null {
 		if (inv.projet === null) return null;
-		if (cible.admin) return "le compte visé est administrateur : son lien se crée dans l'administration";
-		if (!this.roleProjet(cible.id, inv.projet)) return "le compte visé n'est plus membre du projet";
+		if (cible.admin) return tr("le compte visé est administrateur : son lien se crée dans l'administration");
+		if (!this.roleProjet(cible.id, inv.projet)) return tr("le compte visé n'est plus membre du projet");
 		const par = inv.par ? this.compte(inv.par) : undefined;
-		if (!par || par.desactive || this.projetsHorsDe(cible.id, par).length) return "son créateur ne gère plus tous les projets du compte visé : demander un nouveau lien";
+		if (!par || par.desactive || this.projetsHorsDe(cible.id, par).length) return tr("son créateur ne gère plus tous les projets du compte visé : demander un nouveau lien");
 		return null;
 	}
 	// Consomme un lien de reconnexion (une seule fois, même en concurrence) et rend le compte visé. Compte désactivé :

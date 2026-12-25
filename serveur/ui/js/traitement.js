@@ -8,13 +8,14 @@
 //   (data-cle) et les résumés dépliés.
 // - journal, resume et raison viennent du poste du code : textes non sûrs, affichés en texte brut (nœuds texte),
 //   jamais en Markdown. Le serveur ne les donne qu'au demandeur, aux mainteneurs et aux admins.
+import { tr } from "./langue.js";
 import { h, remplacer, date } from "./dom.js";
 import { lire, ecrire, seg } from "./api.js";
 import { zoneMessage, nomPersonne, ilYa, duree, cleDuFocus, rendreFocus, estMainteneur } from "./commun.js";
 import { ecouter, relireReglages, actualiserMoi } from "./projet.js";
 
 // « En attente d'un agent » : « En attente » seul nomme déjà l'état d'un retour (STATUTS_RETOUR), juste au-dessus.
-export const LIBELLE_ETAT_DEMANDE = { attente: "En attente d'un agent", "en-cours": "En cours", terminee: "Terminée", echouee: "Échouée", annulee: "Annulée" };
+export const LIBELLE_ETAT_DEMANDE = { attente: tr("En attente d'un agent"), "en-cours": tr("En cours"), terminee: tr("Terminée"), echouee: tr("Échouée"), annulee: tr("Annulée") };
 const RELECTURE_MS = 10000;
 
 // Comme le serveur (demandes.ts, peutLancer) : un admin toujours, sauf « personne ». Le serveur reste juge.
@@ -35,7 +36,7 @@ export function bandeauTraitement(p) {
 	const base = `/api/p/${seg(p.id)}`;
 	const msg = zoneMessage();
 	const corps = h("div", { class: "traitement-corps" });
-	const titre = h("h2", { id: "traitement-titre", tabindex: "-1" }, "Traitement des retours");
+	const titre = h("h2", { id: "traitement-titre", tabindex: "-1" }, tr("Traitement des retours"));
 	const section = h("section", { class: "traitement", "aria-labelledby": "traitement-titre", dataset: { role: "traitement", etat: "chargement" } }, titre, corps, msg);
 	let etat = null, erreur = "", vivant = true, numero = 0, envoi = false, recentesOuvertes = false;
 	const resumesOuverts = new Set();
@@ -82,11 +83,11 @@ export function bandeauTraitement(p) {
 	function raisonBouton() {
 		const t = p.reglages.traitement || "mainteneur";
 		const role = p.moi ? p.moi.role : "";
-		if (t === "personne") return "Traitement désactivé pour ce projet (réglage dans Membres → Réglages).";
-		if (!peutLancer(role, t)) return t === "contributeur" ? "Réservé aux contributeurs, aux mainteneurs et aux admins (réglage du projet)." : "Réservé aux mainteneurs et aux admins (réglage du projet).";
-		if (etat && etat.active) return "Une demande est déjà active : attends sa fin, ou annule-la.";
-		if (envoi) return "Envoi de la demande…";
-		if (!etat) return "Chargement de l'état du traitement…";
+		if (t === "personne") return tr("Traitement désactivé pour ce projet (réglage dans Membres → Réglages).");
+		if (!peutLancer(role, t)) return t === "contributeur" ? tr("Réservé aux contributeurs, aux mainteneurs et aux admins (réglage du projet).") : tr("Réservé aux mainteneurs et aux admins (réglage du projet).");
+		if (etat && etat.active) return tr("Une demande est déjà active : attends sa fin, ou annule-la.");
+		if (envoi) return tr("Envoi de la demande…");
+		if (!etat) return tr("Chargement de l'état du traitement…");
 		return "";
 	}
 
@@ -99,8 +100,8 @@ export function bandeauTraitement(p) {
 			if (!vivant) return;
 			marquer(r);
 			msg.dire(r && r.sans_veilleur
-				? "Demande envoyée. Aucun agent en veille : elle attend qu'un poste lance vaevia watch (24 h au plus)."
-				: "Demande envoyée : l'agent en veille va la prendre.", "succes");
+				? tr("Demande envoyée. Aucun agent en veille : elle attend qu'un poste lance vaevia watch (24 h au plus).")
+				: tr("Demande envoyée : l'agent en veille va la prendre."), "succes");
 		} catch (err) {
 			if (!vivant) return;
 			msg.dire(err.message, "erreur");
@@ -118,7 +119,7 @@ export function bandeauTraitement(p) {
 			const x = r && r.demande;
 			// Annulée tout de suite : plus de demande active ; en cours : annulation demandée.
 			marquer(x && x.etat === "en-cours" ? x : null);
-			msg.dire(x && x.etat === "en-cours" ? "Annulation demandée : l'agent s'arrête à son prochain battement." : "Demande annulée.", "succes");
+			msg.dire(x && x.etat === "en-cours" ? tr("Annulation demandée : l'agent s'arrête à son prochain battement.") : tr("Demande annulée."), "succes");
 		} catch (err) {
 			if (!vivant) return;
 			msg.dire(err.message, "erreur");
@@ -130,24 +131,24 @@ export function bandeauTraitement(p) {
 	function ligneVeille() {
 		const v = etat ? etat.veilleurs || [] : [];
 		if (!v.length) return h("p", { class: "veille aucune", dataset: { role: "veille", veilleurs: "0" } },
-			"Aucun agent en veille : sur le poste du code, lancer ", h("code", null, "vaevia watch"), ".");
+			tr("Aucun agent en veille : sur le poste du code, lancer "), h("code", null, "vaevia watch"), ".");
 		return h("ul", { class: "veille", dataset: { role: "veille", veilleurs: String(v.length) } }, v.map(x =>
-			h("li", null, "Agent en veille : ", nomPersonne(x), x.poste ? `, sur ${x.poste}` : "", ", vu ", age(x.vu))));
+			h("li", null, tr("Agent en veille : "), nomPersonne(x), x.poste ? tr`, sur ${x.poste}` : "", tr(", vu "), age(x.vu))));
 	}
 
 	function blocActive(d, veilleurs) {
 		const moi = p.moi || {};
 		const peutAnnuler = !d.annulation_demandee && (estMainteneur(moi) || (d.demandeur && d.demandeur.id === moi.id));
-		const parQui = (d.demandeur && d.demandeur.nom ? `, demandée par ${d.demandeur.nom}` : "") + (d.profil ? `, profil « ${d.profil} »` : "");
+		const parQui = (d.demandeur && d.demandeur.nom ? tr`, demandée par ${d.demandeur.nom}` : "") + (d.profil ? tr`, profil « ${d.profil} »` : "");
 		const lignes = d.etat === "attente"
-			? [h("p", null, h("strong", null, LIBELLE_ETAT_DEMANDE.attente), " depuis ", age(d.cree, "duree"), parQui, "."),
-				veilleurs ? null : h("p", { class: "aide" }, "Aucun agent en veille : elle sera prise quand un poste lancera vaevia watch.")]
-			: [h("p", null, h("strong", null, "En cours"), " depuis ", age(d.pris || d.cree, "duree"),
-				d.preneur ? `, par ${nomPersonne(d.preneur)}` : "", d.poste ? ` sur ${d.poste}` : "", parQui, ".")];
-		if (d.annulation_demandee) lignes.push(h("p", { dataset: { role: "annulation-demandee" } }, "Annulation demandée : l'agent s'arrête à son prochain battement."));
-		if (typeof d.journal === "string" && d.journal) lignes.push(texteDepliable(d.id + ":journal", "Dernière sortie de l'agent", d.journal, "journal"));
+			? [h("p", null, h("strong", null, LIBELLE_ETAT_DEMANDE.attente), tr(" depuis "), age(d.cree, "duree"), parQui, "."),
+				veilleurs ? null : h("p", { class: "aide" }, tr("Aucun agent en veille : elle sera prise quand un poste lancera vaevia watch."))]
+			: [h("p", null, h("strong", null, tr("En cours")), tr(" depuis "), age(d.pris || d.cree, "duree"),
+				d.preneur ? tr`, par ${nomPersonne(d.preneur)}` : "", d.poste ? tr` sur ${d.poste}` : "", parQui, ".")];
+		if (d.annulation_demandee) lignes.push(h("p", { dataset: { role: "annulation-demandee" } }, tr("Annulation demandée : l'agent s'arrête à son prochain battement.")));
+		if (typeof d.journal === "string" && d.journal) lignes.push(texteDepliable(d.id + ":journal", tr("Dernière sortie de l'agent"), d.journal, "journal"));
 		return h("div", { class: "demande-active", dataset: { role: "demande-active", etat: d.etat, id: d.id } }, lignes,
-			peutAnnuler ? h("div", { class: "actions" }, h("button", { type: "button", dataset: { cle: "annuler", role: "annuler-demande" }, on: { click: () => annuler(d) } }, "Annuler la demande")) : null);
+			peutAnnuler ? h("div", { class: "actions" }, h("button", { type: "button", dataset: { cle: "annuler", role: "annuler-demande" }, on: { click: () => annuler(d) } }, tr("Annuler la demande"))) : null);
 	}
 
 	// Texte brut dépliable (résumé, journal) ; l'état déplié survit aux nouveaux dessins.
@@ -161,15 +162,15 @@ export function bandeauTraitement(p) {
 	function blocRecentes() {
 		const l = etat ? etat.recentes || [] : [];
 		const d = h("details", { class: "recentes", open: recentesOuvertes, dataset: { role: "recentes" } },
-			h("summary", { dataset: { cle: "recentes" } }, `Dernières demandes (${l.length})`),
+			h("summary", { dataset: { cle: "recentes" } }, tr`Dernières demandes (${l.length})`),
 			l.length ? h("ul", { class: "liste-demandes" }, l.map(x => h("li", { dataset: { id: x.id, etat: x.etat } },
 				h("p", null, h("strong", null, LIBELLE_ETAT_DEMANDE[x.etat] || x.etat), " · ", date(x.fini || x.cree),
-					x.demandeur && x.demandeur.nom ? ` · demandée par ${x.demandeur.nom}` : "",
-					x.preneur ? ` · ${nomPersonne(x.preneur)}${x.poste ? " sur " + x.poste : ""}` : "",
+					x.demandeur && x.demandeur.nom ? tr` · demandée par ${x.demandeur.nom}` : "",
+					x.preneur ? ` · ${nomPersonne(x.preneur)}${x.poste ? tr(" sur ") + x.poste : ""}` : "",
 					typeof x.raison === "string" && x.raison ? ` · ${x.raison}` : "",
-					x.etat === "echouee" && x.code_sortie !== null && x.code_sortie !== undefined ? ` · code de sortie ${x.code_sortie}` : ""),
-				typeof x.resume === "string" && x.resume ? texteDepliable(x.id, "Résumé", x.resume, "resume") : null)))
-				: h("p", { class: "vide" }, "Aucune demande finie pour l'instant."));
+					x.etat === "echouee" && x.code_sortie !== null && x.code_sortie !== undefined ? tr` · code de sortie ${x.code_sortie}` : ""),
+				typeof x.resume === "string" && x.resume ? texteDepliable(x.id, tr("Résumé"), x.resume, "resume") : null)))
+				: h("p", { class: "vide" }, tr("Aucune demande finie pour l'instant.")));
 		d.addEventListener("toggle", () => { recentesOuvertes = d.open; });
 		return d;
 	}
@@ -182,9 +183,9 @@ export function bandeauTraitement(p) {
 		if (!l.length) return null;
 		if (profilChoisi && !l.includes(profilChoisi)) profilChoisi = "";
 		const s = h("select", { id: "traitement-profil", dataset: { cle: "profil", role: "profil" } },
-			[["", "Profil par défaut"], ...l.map(x => [x, `Profil « ${x} »`])].map(([v, lib]) => h("option", { value: v, selected: v === profilChoisi }, lib)));
+			[["", tr("Profil par défaut")], ...l.map(x => [x, tr`Profil « ${x} »`])].map(([v, lib]) => h("option", { value: v, selected: v === profilChoisi }, lib)));
 		s.addEventListener("change", () => { profilChoisi = s.value; });
-		return h("div", { class: "champ ligne" }, h("label", { for: "traitement-profil" }, "Profil"), s);
+		return h("div", { class: "champ ligne" }, h("label", { for: "traitement-profil" }, tr("Profil")), s);
 	}
 	function dessiner() {
 		if (!vivant) return;
@@ -193,10 +194,10 @@ export function bandeauTraitement(p) {
 		const raison = raisonBouton();
 		const bouton = h("button", { type: "button", class: "principal", disabled: !!raison, dataset: { cle: "traiter", role: "traiter" },
 			"aria-describedby": raison ? "traitement-raison" : null, on: { click: lancer } },
-			n === null ? "Traiter les retours" : `Traiter les retours (${n} en attente)`);
+			n === null ? tr("Traiter les retours") : tr`Traiter les retours (${n} en attente)`);
 		section.dataset.etat = !etat ? (erreur ? "erreur" : "chargement") : etat.active ? etat.active.etat : "libre";
 		remplacer(corps,
-			erreur ? h("p", { class: "message erreur" }, "État du traitement illisible : " + erreur) : null,
+			erreur ? h("p", { class: "message erreur" }, tr("État du traitement illisible : ") + erreur) : null,
 			etat ? ligneVeille() : null,
 			h("div", { class: "actions" }, raison ? null : choixProfil(), bouton, raison ? h("p", { class: "aide", id: "traitement-raison", dataset: { role: "raison" } }, raison) : null),
 			etat && etat.active ? blocActive(etat.active, (etat.veilleurs || []).length > 0) : null,

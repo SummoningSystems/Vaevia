@@ -7,7 +7,7 @@ import type { ServerResponse } from "node:http";
 // Étape 3 : un flux de l'hôte principal reçoit aussi l'événement « tickets » (liste complète des tickets, à la connexion
 // et après chaque commit qui en touche un) ; un flux de l'hôte des pages ne le reçoit jamais (tickets: false).
 // filtre (étape 3.9, E2) : corps propre à ce client (un testeur ne reçoit que ses propres retours).
-type Client = { res: ServerResponse; projet: string; valide?: () => boolean; tickets: boolean; filtre?: (corps: unknown) => unknown };
+type Client = { res: ServerResponse; projet: string; valide?: () => boolean; tickets: boolean; suivi?: boolean; filtre?: (corps: unknown) => unknown };
 
 export class Flux {
 	clients = new Set<Client>();
@@ -22,7 +22,7 @@ export class Flux {
 
 	// Ouvre le flux (en-têtes envoyés tout de suite) et livre le premier instantané si fourni. « valide » dit si le
 	// client a toujours accès au projet.
-	ouvrir(res: ServerResponse, projet: string, corps?: unknown, valide?: () => boolean, tickets?: unknown, filtre?: (corps: unknown) => unknown): Client {
+	ouvrir(res: ServerResponse, projet: string, corps?: unknown, valide?: () => boolean, tickets?: unknown, filtre?: (corps: unknown) => unknown, suivi?: unknown): Client {
 		res.writeHead(200, {
 			"Content-Type": "text/event-stream; charset=utf-8",
 			"Cache-Control": "no-cache, no-store",
@@ -30,11 +30,12 @@ export class Flux {
 			"Connection": "keep-alive",
 		});
 		res.write("retry: 2000\n\n");
-		const c: Client = { res, projet, valide, tickets: tickets !== undefined, filtre };
+		const c: Client = { res, projet, valide, tickets: tickets !== undefined, suivi: suivi !== undefined, filtre };
 		this.clients.add(c);
 		res.on("close", () => this.clients.delete(c));
 		if (corps !== undefined) this.envoyer(c, corps);
 		if (tickets !== undefined) this.ecrire(c, `event: tickets\ndata: ${JSON.stringify(tickets)}\n\n`);
+		if (suivi !== undefined) this.ecrire(c, `event: suivi\ndata: ${JSON.stringify(suivi)}\n\n`);
 		return c;
 	}
 
@@ -50,6 +51,12 @@ export class Flux {
 		this.observer("tickets", projet, corps);
 		const s = `event: tickets\ndata: ${JSON.stringify(corps)}\n\n`;
 		for (const c of [...this.clients]) if (c.projet === projet && c.tickets && this.encoreValide(c)) this.ecrire(c, s);
+	}
+
+	// Suivi par fiche (suivi.ts), sur les deux hôtes : tout membre, jamais un testeur externe.
+	diffuserSuivi(projet: string, corps: unknown): void {
+		const s = `event: suivi\ndata: ${JSON.stringify(corps)}\n\n`;
+		for (const c of [...this.clients]) if (c.projet === projet && c.suivi && this.encoreValide(c)) this.ecrire(c, s);
 	}
 
 	// Étape 3.5 (§ 5.2) : changement d'état d'une demande de traitement ({ id, etat }), aux seuls flux de l'hôte

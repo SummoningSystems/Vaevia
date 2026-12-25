@@ -39,6 +39,16 @@ window.RetoursStockage = (() => {
 		// Après l'envoi d'une série (étape 3.7, R1) : où demander le traitement sur le serveur.
 		serieNext: "Pour la faire traiter : onglet Retours du bandeau, bouton « Traiter les retours ».",
 	});
+	const textesEn = Object.freeze({
+		offline: "Feedback unavailable here: this page is open as a file. Open the page published on the feedback server to write feedback.",
+		offlineForm: "Feedback unavailable here: open the page published on the feedback server to write feedback on this item.",
+		unavailable: "Feedback unavailable for this reader (your session has ended or this account has no access to the project: sign in again from the home page).",
+		replyQ: "Your answer to the agent's question; the feedback goes back to waiting.",
+		claude: "The agent's reply",
+		help: "When you have finished a series, ask the agent to process the feedback: it reads it, changes the project, then replies here in each item.",
+		fab: "Feedback follow-up",
+		serieNext: "To have it processed: Feedback tab of the top bar, “Process the feedback” button.",
+	});
 	const CODES = { 400: "invalid_document", 401: "revoked", 403: "permission_denied", 404: "not_found", 409: "conflict", 413: "quota_exceeded", 422: "invalid_document", 507: "quota_exceeded" };
 	const DELAI_MS = 30000; // une écriture qui ne répond pas finit en « unavailable » (le bouton d'envoi est rendu)
 	const echec = (code, message, extra) => Object.assign(new Error(message || code), { code, message: message || code }, extra || {});
@@ -86,6 +96,13 @@ window.RetoursStockage = (() => {
 		try { const t = sessionStorage.getItem(CLE); const o = t && JSON.parse(t); if (o && Array.isArray(o.docs)) copie = o.docs; } catch (e) { copie = null; }
 		const memoriser = docs => { copie = docs; try { sessionStorage.setItem(CLE, JSON.stringify({ docs })); } catch (e) { } };
 		const instantane = (docs, cache) => ({ depuisCache: cache, docs: docs.map(d => ({ id: d.id, donnees: d.donnees, version: d.version })) });
+		// Suivi par fiche (25/12/2026) : { entrees: { "sorte:ref": { etat, nom, le } } }, livré par le même flux.
+		let suiviVu = null, suiviSuivant = null;
+		const suivi = Object.freeze({
+			ecriture: s.suivi === true && identite.ecriture !== false,
+			ecouter(f) { suiviSuivant = f; if (suiviVu) f(suiviVu); },
+			async poser(kind, ref, etat, avant) { await appel("PUT", "/suivi", { kind, ref, etat, avant }); },
+		});
 		// Abonnement en cours (un seul à la fois : le module ne se réabonne qu'après une erreur, qui ferme le précédent).
 		let actif = null;
 
@@ -107,6 +124,7 @@ window.RetoursStockage = (() => {
 		const versionDe = o => (o && o.version !== undefined && o.version !== null ? o.version : undefined);
 
 		const retours = Object.freeze({
+			suivi,
 			async ajouter(donnees) {
 				const r = await ecriture("POST", "/retours", donnees);
 				if (!r || r.id === undefined || r.id === null || r.id === "") throw echec("unavailable", "réponse du serveur sans id");
@@ -189,6 +207,14 @@ window.RetoursStockage = (() => {
 					memoriser(docs);
 					try { suivant(instantane(docs, false)); } catch (x) { }
 				});
+				es.addEventListener("suivi", ev => {
+					if (abo.fini) return;
+					let corps;
+					try { corps = JSON.parse(ev.data); } catch (e) { return; }
+					if (!corps || !corps.entrees || typeof corps.entrees !== "object") return;
+					suiviVu = corps.entrees;
+					if (suiviSuivant) try { suiviSuivant(suiviVu); } catch (x) { }
+				});
 				es.onerror = abandonner;
 				return fermer;
 			},
@@ -196,10 +222,10 @@ window.RetoursStockage = (() => {
 		// Étape 3.9, E2 : un testeur externe n'a ni tickets, ni noms des membres, ni approbations, ni « Moi aussi », ni
 		// fusion (le serveur les lui refuse) : le module ne les propose pas.
 		if (s.testeur === true) {
-			const { tickets, noms, approbations, aussi, fusionner, ...reste } = retours;
+			const { tickets, noms, approbations, aussi, fusionner, suivi: sansSuivi, ...reste } = retours;
 			return { identite, retours: Object.freeze(reste) };
 		}
 		return { identite, retours };
 	}
-	return Object.freeze({ nom: "http", textes, connecter });
+	return Object.freeze({ nom: "http", textes, textesEn, connecter });
 })();

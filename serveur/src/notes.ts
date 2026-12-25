@@ -7,6 +7,7 @@
 // les fichiers, jalons déclarés, champs obligatoires.
 // Le fichier est écrit tel que reçu (JSON indenté, LF), sans trier les clés : l'ordre de « milestones » est l'ordre
 // d'affichage des jalons.
+import { langue, tr } from "./langue.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -28,7 +29,11 @@ const exiger = createRequire(import.meta.url);
 const cache = new Map<string, Regles>();
 export function regles(site: string): Regles {
 	let r = cache.get(site);
-	if (!r) cache.set(site, r = exiger(path.join(site, "valider-notes.js")) as Regles);
+	if (!r) {
+		cache.set(site, r = exiger(path.join(site, "valider-notes.js")) as Regles);
+		// Les messages de ces règles suivent la requête (site/langue.js ; absent d'un site plus ancien, WDD_SITE).
+		if (fs.existsSync(path.join(site, "langue.js"))) (exiger(path.join(site, "langue.js")) as { regler: (f: () => string) => void }).regler(langue);
+	}
 	return r;
 }
 // Fichiers lus par build.js dans notes/.
@@ -63,7 +68,7 @@ export function listerNotes(depot: Depot): { notes: { nom: string; date: string;
 // Contenu brut d'un fichier de notes (nom cherché dans la liste du dossier), ou 404.
 export function lireNotes(depot: Depot, nom: string): string {
 	const trouve = fichiersNotes(depot).find(f => f === nom);
-	if (!trouve) throw absent("notes introuvables");
+	if (!trouve) throw absent(tr("notes introuvables"));
 	return fs.readFileSync(path.join(dossierNotes(depot), trouve), "utf8");
 }
 
@@ -92,28 +97,28 @@ export async function commiterNotes(depot: Depot, nom: string, texte: string, au
 // ?remplacer=1. Rend { nom, rev, cree, inchange, avertissements }.
 export function ecrireNotes(depot: Depot, site: string, auteur: Auteur, nom: string, corps: unknown, remplacer: boolean, journal: (m: string) => void):
 	Promise<{ nom: string; rev: string; cree: boolean; inchange: boolean; avertissements: string[] }> {
-	if (!regles(site).nomNotesValide(nom)) return Promise.reject(invalide("nom : notes_AAAA-MM-JJ.json ou notes_AAAA-MM-JJ_<suffixe>.json (date valide ; suffixe : a-z, 0-9, -)"));
-	if (!corps || typeof corps !== "object" || Array.isArray(corps)) return Promise.reject(invalide("notes : objet JSON attendu"));
+	if (!regles(site).nomNotesValide(nom)) return Promise.reject(invalide(tr("nom : notes_AAAA-MM-JJ.json ou notes_AAAA-MM-JJ_<suffixe>.json (date valide ; suffixe : a-z, 0-9, -)")));
+	if (!corps || typeof corps !== "object" || Array.isArray(corps)) return Promise.reject(invalide(tr("notes : objet JSON attendu")));
 	const texte = JSON.stringify(corps, null, 2) + "\n";
 	return depot.file.executer(async () => {
 		const presents = fichiersNotes(depot);
 		const homonyme = presents.find(f => f.toLowerCase() === nom.toLowerCase());
-		if (homonyme && homonyme !== nom) throw new ErreurApi(409, "conflict", `un fichier de notes de même nom à la casse près existe : ${homonyme}`);
+		if (homonyme && homonyme !== nom) throw new ErreurApi(409, "conflict", tr`un fichier de notes de même nom à la casse près existe : ${homonyme}`);
 		const existe = !!homonyme;
-		if (existe && !remplacer) throw new ErreurApi(409, "conflict", `notes déjà présentes : ${nom} (?remplacer=1 pour les remplacer)`);
+		if (existe && !remplacer) throw new ErreurApi(409, "conflict", tr`notes déjà présentes : ${nom} (?remplacer=1 pour les remplacer)`);
 		// L'ensemble que lira le build : les autres fichiers tels qu'ils sont, plus le nouveau contenu.
 		const series: Serie[] = [];
 		for (const f of presents) {
 			if (f === nom) continue;
 			let n: unknown;
 			try { n = JSON.parse(fs.readFileSync(path.join(dossierNotes(depot), f), "utf8").replace(/^﻿/, "")); }
-			catch (e) { throw invalide(`notes déjà présentes illisibles : ${f} (${(e as Error).message}) ; le build échouerait aussi`); }
+			catch (e) { throw invalide(tr`notes déjà présentes illisibles : ${f} (${(e as Error).message}) ; le build échouerait aussi`); }
 			series.push({ fichier: f, n });
 		}
 		series.push({ fichier: nom, n: structuredClone(corps) });
 		const r = regles(site);
 		const { erreurs, avertissements } = r.validerNotes(r.trierSeries(series));
-		if (erreurs.length) throw invalide(`notes refusées (règles de site/build.js) : ${erreurs.slice(0, 20).join(" ; ")}${erreurs.length > 20 ? ` ; … et ${erreurs.length - 20} autres` : ""}`, { erreurs });
+		if (erreurs.length) throw invalide(tr`notes refusées (règles de site/build.js) : ${erreurs.slice(0, 20).join(" ; ")}${erreurs.length > 20 ? tr` ; … et ${erreurs.length - 20} autres` : ""}`, { erreurs });
 		if (existe && fs.readFileSync(path.join(dossierNotes(depot), nom), "utf8") === texte) return { nom, rev: depot.rev, cree: false, inchange: true, avertissements };
 		const rev = await commiterNotes(depot, nom, texte, auteur, `notes : ${nom}${existe ? " (remplacement)" : ""}`, journal).catch(indisponible);
 		return { nom, rev, cree: !existe, inchange: false, avertissements };

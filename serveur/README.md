@@ -26,7 +26,7 @@ Admin perdu (cookies effacés, aucun autre admin, pas de mot de passe) : `node s
 
 | `WDD_PORT` | port d'écoute | `8080` |
 | `WDD_HOTE` | adresse d'écoute | `127.0.0.1` (`0.0.0.0` dans Docker) |
-| `WDD_URL` | adresse publique (`https://retours.exemple.fr`) : liens d'invitation, contrôle d'`Origin` derrière un proxy | déduite de `Host` |
+| `WDD_URL` | adresse publique (`https://retours.exemple.fr`) : liens d'invitation, contrôle d'`Origin` derrière un proxy. En `http://`, sans `WDD_URL_PAGES` ni `WDD_HTTPS`, l'adresse par laquelle on joint le serveur est acceptée aussi (l'IP de la machine a changé, autre nom), et une IP de `WDD_URL` laisse la place, dans les liens, à celle par laquelle on arrive | déduite de `Host` |
 | `WDD_HTTPS` | `1` derrière un proxy HTTPS : cookie `Secure` | — |
 | `WDD_TEST` | `1` active l'API de test `/__test/*` (404 sinon). Jamais en production ; refusé si `WDD_HOTE` n'est pas une adresse de bouclage | — |
 | `WDD_SITE` | dossier `site/` de l'outil (pour `build.js`) | `../site` |
@@ -35,6 +35,7 @@ Admin perdu (cookies effacés, aucun autre admin, pas de mot de passe) : `node s
 | `WDD_SAUVEGARDE` | dossier des sauvegardes (étape 3.7, A1) : jamais dans les données ni dans le dépôt de l'outil ; de préférence sur un autre disque | `<WDD_DONNEES>-sauvegardes` (`/sauvegardes` dans Docker, volume à part) |
 | `WDD_SAUVEGARDE_HEURES` | intervalle de la sauvegarde planifiée par le serveur, en heures ; `0` = jamais | `24` (`0` avec `WDD_TEST=1`) |
 | `WDD_NOTIF_LOCALES` | `1` : notifications par webhook permises vers `http` et des adresses internes (étape 3.7, I1 ; réseau isolé). Sinon `https` vers une adresse publique seulement | — |
+| `WDD_LANGUE` | `fr` (défaut) ou `en` : langue des notifications, et des réponses de l'API quand la requête n'en demande aucune. L'interface, les pages et le bandeau du Wiki suivent chaque navigateur (cookie `vaevia_langue` posé par le bouton EN / FR, sinon `Accept-Language`) |
 | `WDD_SAUVEGARDE_GARDER` | nombre de sauvegardes gardées (les plus anciennes sont supprimées) | `7` |
 
 ### Isolement des pages (`WDD_URL_PAGES`)
@@ -162,7 +163,7 @@ Chaque test démarre un serveur sur un port libre dans un dossier temporaire : `
 
 Erreurs : `{ "code", "message" }` (+ `document` sur un 409, + `index`/`id` dans un batch). Codes : 400/422 `invalid_document`, 401 `revoked`, 403 `permission_denied`, 404 `not_found`, 409 `conflict`, 413/507 `quota_exceeded`, 503/5xx `unavailable` ; étape 3.5 : 410 `expired` ou `refused` (livraison d'un appairage), 429 `slow_down` (interrogation trop rapprochée) ou `quota_exceeded` (limites de l'appairage).
 
-**Anti-CSRF** : toute requête POST, PATCH, PUT ou DELETE qui porte un cookie doit envoyer `X-WDD: 1`, et un `Origin` égal à l'hôte s'il est présent (sinon 403). Sur `/__test/*`, `X-WDD: 1` est exigé même sans cookie. Un agent (Bearer, sans cookie) n'est pas concerné. Tout corps JSON exige `Content-Type: application/json` (sinon 400 ; sauf les builds et le formulaire d'invitation).
+**Anti-CSRF** : toute requête POST, PATCH, PUT ou DELETE qui porte un cookie doit envoyer `X-WDD: 1`, et un `Origin` égal à `WDD_URL` (ou à l'hôte appelé : sans `WDD_URL`, ou en http simple, voir `WDD_URL`) s'il est présent (sinon 403). Sur `/__test/*`, `X-WDD: 1` est exigé même sans cookie. Un agent (Bearer, sans cookie) n'est pas concerné. Tout corps JSON exige `Content-Type: application/json` (sinon 400 ; sauf les builds et le formulaire d'invitation).
 
 **Page servie** : la CSP n'a pas `'unsafe-inline'` pour les scripts. Le serveur autorise par empreinte (`sha256`) chaque `<script>` en ligne de la page qu'il envoie. Le build est du contenu actif servi sur la même origine que l'API admin : voir l'écart 28 de la spécification.
 
@@ -190,6 +191,8 @@ Erreurs : `{ "code", "message" }` (+ `document` sur un 409, + `index`/`id` dans 
 | `POST /api/p/<projet>/retours/serie` | session (contributeur et plus), aussi sur l'hôte des pages | étape 3.7 (R1) : `{ retours: [documents] }`, 50 au plus, tout ou rien, un commit « série : n retours », une diffusion → `201 { ids, rev }` (ids dans l'ordre reçu) ; une entrée invalide → `400` avec son `index` |
 | `POST /api/p/<projet>/builds` | agent, mainteneur, admin | corps = `data.json` (≤ 16 Mio) → `201 { build, octets, resume, avertissements }` (`resume` : ligne finale de `build.js` sans les chemins du serveur, avec « changements : n modifiés, n ajoutés, n retirés » depuis le build précédent ; `avertissements` : ses lignes « attention : … », plus celle des retours ouverts sur des éléments absents du build, étape 3.7) ; image en chemin relatif refusée (422) : le serveur ne sert que la page |
 | `GET /api/p/<projet>/builds` | session, agent, publieur | `{ dernier: { build, date, octets, empreinte } \| null, page }` (étape 2 ; `empreinte`, étape 3.7 G2 : SHA-256 des données sans `generated`) |
+| `GET /api/p/<projet>/suivi` | membre (sauf testeur), agent | suivi par fiche (`serveur/src/suivi.ts`) : `{ entrees: { "sorte:ref": { etat, par, nom, le } }, rev }` ; `?fiches=1` : `{ titre, etats, fiches }` du dernier build. Le flux livre le même corps (événement `suivi`), sur les deux hôtes |
+| `PUT /api/p/<projet>/suivi` | contributeur, mainteneur, admin, en session | `{ kind, ref, etat, avant }` (`etat` vide : retirer ; `avant` : l'état affiché) → `{ etat, rev }`, un commit de `suivi.json` ; 409 s'il a changé entre-temps, 404 si la fiche n'est pas dans le dernier build |
 | `GET /api/p/<projet>/builds/<n>/page` | session, agent | étape 3.6 (`vaevia preview`) : `{ build, html, csp }`, la page du build `<n>` telle que `GET /p/<projet>/` la sert à l'appelant (enveloppe, bandeau, fins de ligne LF) et la CSP qui l'accompagnerait. En JSON, jamais en `text/html` : la page ne s'exécute pas sur l'origine de la méta-interface. Hôte principal seulement (404 sur l'hôte des pages), donc aussi avec `WDD_URL_PAGES` ; 404 si `<n>` n'est pas un build construit |
 | `GET /api/p/<projet>/notes` | session, agent | `{ notes: [{ nom, date, titre, jalons, octets }], rev }` : les `notes_*.json` du dépôt (`jalons` : clés de `milestones`, dans l'ordre) |
 | `GET /api/p/<projet>/notes/<nom>` | session, agent | le fichier tel qu'il est dans le dépôt (JSON) ; 404 si absent |

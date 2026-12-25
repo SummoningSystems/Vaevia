@@ -13,6 +13,7 @@ Node 24, TypeScript exécuté directement, **aucune dépendance**. Git (pour `ti
 | `apercu.ts` | `vaevia preview` (étape 3.6) : dernier build téléchargé, captures par Edge ou Chrome sans fenêtre (protocole DevTools sur un tube) |
 | `installer.ts` | `vaevia install` (dépôt, connexion par `brancher`, blocs d'`AGENTS.md` et `CLAUDE.md`, raccourci Claude, ancien site, `.outil.json`, première publication par `publier`) |
 | `executable.ts` | `vaevia executable` (étape 3.10) : chemins des logiciels à lancer (moteur, application), propres au poste, dans `executables.json` du dossier utilisateur ; repris par `vaevia publish` pour un exporteur nommé par son nom nu |
+| `langue.ts`, `en.ts`, `aide-en.ts` | langue des messages et de l'aide : celle du poste (français, sinon anglais), ou `VAEVIA_LANG=fr` ou `en` ; envoyée au serveur (`Accept-Language`). Le français est écrit dans le code et sert de clé au dictionnaire anglais ; un texte sans traduction fait échouer `serveur/test/langue.test.ts` |
 | `veille.ts` | `vaevia watch` (commande mémorisée dans `veille.json`, boucle, lancement de l'agent, battements, masquage, arrêt de l'arbre de processus) |
 
 ```sh

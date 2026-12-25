@@ -1,6 +1,7 @@
 // Retours : validation des documents (CONTRAT.md § 9), droits par rôle (docs/etape1-serveur.md § 3.1) et opérations
 // d'écriture (création, modification, suppression, batch), chacune passée par la file d'attente du projet.
 // Les fonctions de validation et de droits sont pures (testées cas par cas dans test/droits.test.ts).
+import { tr, pl } from "./langue.ts";
 import fs from "node:fs";
 import path from "node:path";
 import type { Role } from "./base.ts";
@@ -29,8 +30,8 @@ export const FORME_CAPTURES = /^[0-9a-f]{64}\.(png|webp)( [0-9a-f]{64}\.(png|web
 // (projets/<projet>/captures/, à côté du dépôt).
 export function verifierCapturesCitees(racineProjets: string, projet: string, valeur: unknown): void {
 	if (valeur === undefined || valeur === "") return;
-	if (typeof valeur !== "string" || !FORME_CAPTURES.test(valeur)) throw invalide("captures : de 1 à 3 ids de capture séparés par une espace");
-	for (const id of valeur.split(" ")) if (!fs.existsSync(path.join(racineProjets, projet, "captures", id))) throw invalide(`captures : ${id} inconnue dans ce projet (l'envoyer d'abord)`);
+	if (typeof valeur !== "string" || !FORME_CAPTURES.test(valeur)) throw invalide(tr("captures : de 1 à 3 ids de capture séparés par une espace"));
+	for (const id of valeur.split(" ")) if (!fs.existsSync(path.join(racineProjets, projet, "captures", id))) throw invalide(tr`captures : ${id} inconnue dans ce projet (l'envoyer d'abord)`);
 }
 const capturesDe = (depot: Depot, d: Donnees) => verifierCapturesCitees(path.dirname(path.dirname(depot.dossier)), depot.projet, d.captures);
 export const STATUTS = ["nouveau", "pris", "question", "fait", "refuse"];
@@ -46,7 +47,7 @@ export type Acteur = { id: string; nom: string; role: Role; email: string; agent
 
 // Auteur des commits d'un acteur : « Agent (pour Benoît) » pour un jeton à propriétaire, sinon le nom affiché.
 // Seul endroit où ce nom est calculé (retours, tickets, notes, import, réglages).
-export const nomCommit = (a: Acteur): string => a.pour ? `${a.nom} (pour ${a.pour.nom})` : a.nom;
+export const nomCommit = (a: Acteur): string => a.pour ? tr`${a.nom} (pour ${a.pour.nom})` : a.nom;
 export const auteurDe = (a: Acteur): Auteur => ({ nom: nomCommit(a), email: a.email });
 
 // Erreur d'API : statut HTTP, code du contrat (CONTRAT.md § 6), données en plus (document à jour d'un 409…).
@@ -58,50 +59,50 @@ export class ErreurApi extends Error {
 }
 export const invalide = (m: string, extra: Record<string, unknown> = {}) => new ErreurApi(400, "invalid_document", m, extra);
 export const refuse = (m: string, extra: Record<string, unknown> = {}) => new ErreurApi(403, "permission_denied", m, extra);
-export const absent = (m = "retour introuvable", extra: Record<string, unknown> = {}) => new ErreurApi(404, "not_found", m, extra);
+export const absent = (m = tr("retour introuvable"), extra: Record<string, unknown> = {}) => new ErreurApi(404, "not_found", m, extra);
 export const conflit = (id: string, d: Doc | undefined, extra: Record<string, unknown> = {}) =>
-	d ? new ErreurApi(409, "conflict", "version périmée : le retour a changé entre-temps", { ...extra, document: { id, version: d.version, donnees: d.donnees } })
-		: absent("retour introuvable", extra);
+	d ? new ErreurApi(409, "conflict", tr("version périmée : le retour a changé entre-temps"), { ...extra, document: { id, version: d.version, donnees: d.donnees } })
+		: absent(tr("retour introuvable"), extra);
 
 const estObjet = (v: unknown): v is Donnees => !!v && typeof v === "object" && !Array.isArray(v);
 
 // Un champ isolé : texte, longueur, forme (statut, dates).
 export function validerChamp(k: string, v: unknown): void {
-	if (!ENSEMBLE_CHAMPS.has(k)) throw invalide(`champ inconnu : ${k}`);
-	if (typeof v !== "string") throw invalide(`${k} : texte attendu`);
+	if (!ENSEMBLE_CHAMPS.has(k)) throw invalide(tr`champ inconnu : ${k}`);
+	if (typeof v !== "string") throw invalide(tr`${k} : texte attendu`);
 	const max = LONGS.has(k) ? MAX_LONG : MAX_COURT;
-	if (v.length > max) throw invalide(`${k} : ${v.length} caractères, ${max} au plus`);
-	if (k === "status" && !STATUTS.includes(v)) throw invalide(`status inconnu : ${v}`);
-	if ((k === "created" || k === "updated") && !estIso(v)) throw invalide(`${k} : date ISO 8601 attendue`);
-	if (k === "replied" && v !== "" && !estIso(v)) throw invalide("replied : date ISO 8601 ou vide attendue");
-	if (k === "field" && v.length > 200) throw invalide("field : 200 caractères au plus (le libellé du champ visé)");
-	if (k === "pour" && v !== "" && !ID_COMPTE.test(v)) throw invalide("pour : id de compte attendu, ou vide");
-	if (k === "fusionne_dans" && v !== "" && !ID_RETOUR.test(v)) throw invalide("fusionne_dans : id de retour attendu, ou vide");
-	if (k === "externe" && v !== "" && v !== "testeur") throw invalide("externe : « testeur » ou vide");
-	if (k === "point" && v !== "" && !FORME_POINT.test(v)) throw invalide("point : « x,y » de 0 à 1 (4 décimales au plus), suivi au besoin de « @ » et de 8 caractères hexadécimaux");
+	if (v.length > max) throw invalide(tr`${k} : ${v.length} caractères, ${max} au plus`);
+	if (k === "status" && !STATUTS.includes(v)) throw invalide(tr`status inconnu : ${v}`);
+	if ((k === "created" || k === "updated") && !estIso(v)) throw invalide(tr`${k} : date ISO 8601 attendue`);
+	if (k === "replied" && v !== "" && !estIso(v)) throw invalide(tr("replied : date ISO 8601 ou vide attendue"));
+	if (k === "field" && v.length > 200) throw invalide(tr("field : 200 caractères au plus (le libellé du champ visé)"));
+	if (k === "pour" && v !== "" && !ID_COMPTE.test(v)) throw invalide(tr("pour : id de compte attendu, ou vide"));
+	if (k === "fusionne_dans" && v !== "" && !ID_RETOUR.test(v)) throw invalide(tr("fusionne_dans : id de retour attendu, ou vide"));
+	if (k === "externe" && v !== "" && v !== "testeur") throw invalide(tr("externe : « testeur » ou vide"));
+	if (k === "point" && v !== "" && !FORME_POINT.test(v)) throw invalide(tr("point : « x,y » de 0 à 1 (4 décimales au plus), suivi au besoin de « @ » et de 8 caractères hexadécimaux"));
 	if (k === "aussi" && v !== "") {
 		const l = v.split(" ");
-		if (l.length > MAX_AUSSI || !l.every(x => ID_COMPTE.test(x)) || new Set(l).size !== l.length) throw invalide(`aussi : ids de compte distincts séparés par une espace (${MAX_AUSSI} au plus)`);
+		if (l.length > MAX_AUSSI || !l.every(x => ID_COMPTE.test(x)) || new Set(l).size !== l.length) throw invalide(tr`aussi : ids de compte distincts séparés par une espace (${MAX_AUSSI} au plus)`);
 	}
 }
 
 // Création : document complet (15 champs ; « by » facultatif, réécrit par le serveur), sans id ni version.
 export function validerCreation(corps: unknown, acteur: Acteur): Donnees {
-	if (!estObjet(corps)) throw invalide("objet attendu");
+	if (!estObjet(corps)) throw invalide(tr("objet attendu"));
 	for (const [k, v] of Object.entries(corps)) validerChamp(k, v);
-	for (const k of CHAMPS) if (k !== "by" && corps[k] === undefined) throw invalide(`champ manquant : ${k}`);
-	if (!corps.kind || !corps.ref) throw invalide("kind et ref ne peuvent pas être vides");
-	if (corps.status !== "nouveau") throw invalide("un nouveau retour a le statut « nouveau »");
-	if (corps.reply !== "" || corps.replied !== "") throw invalide("reply et replied sont vides à la création");
-	for (const k of PAR_LE_SERVEUR) if (corps[k] !== undefined && corps[k] !== "") throw invalide(`${k} : posé par le serveur seulement (« Moi aussi », fusion, testeur externe)`);
+	for (const k of CHAMPS) if (k !== "by" && corps[k] === undefined) throw invalide(tr`champ manquant : ${k}`);
+	if (!corps.kind || !corps.ref) throw invalide(tr("kind et ref ne peuvent pas être vides"));
+	if (corps.status !== "nouveau") throw invalide(tr("un nouveau retour a le statut « nouveau »"));
+	if (corps.reply !== "" || corps.replied !== "") throw invalide(tr("reply et replied sont vides à la création"));
+	for (const k of PAR_LE_SERVEUR) if (corps[k] !== undefined && corps[k] !== "") throw invalide(tr`${k} : posé par le serveur seulement (« Moi aussi », fusion, testeur externe)`);
 	return { ...corps, by: acteur.id };
 }
 
 // Modification : champs à fusionner (au moins un), chacun valide.
 export function validerChamps(champs: unknown): Donnees {
-	if (!estObjet(champs)) throw invalide("champs : objet attendu");
+	if (!estObjet(champs)) throw invalide(tr("champs : objet attendu"));
 	const cles = Object.keys(champs);
-	if (!cles.length) throw invalide("champs : au moins un champ");
+	if (!cles.length) throw invalide(tr("champs : au moins un champ"));
 	for (const k of cles) validerChamp(k, champs[k]);
 	return champs;
 }
@@ -123,42 +124,42 @@ const AUTRE = new Set(["text", "status", "updated"]);
 
 // Droits (§ 3.1). Rendent null si permis, sinon la raison du refus (403).
 export function droitCreer(a: Acteur): string | null {
-	return ECRIVAINS.includes(a.role) ? null : `le rôle ${a.role} ne crée pas de retour`;
+	return ECRIVAINS.includes(a.role) ? null : tr`le rôle ${a.role} ne crée pas de retour`;
 }
 export function droitSupprimer(a: Acteur, d: Donnees): string | null {
 	if (a.role === "mainteneur" || a.role === "admin") return null;
-	if (a.role === "contributeur" || a.role === "testeur") return d.by === a.id ? null : "seul l'auteur (ou un mainteneur) supprime ce retour";
-	return `le rôle ${a.role} ne supprime pas de retour`;
+	if (a.role === "contributeur" || a.role === "testeur") return d.by === a.id ? null : tr("seul l'auteur (ou un mainteneur) supprime ce retour");
+	return tr`le rôle ${a.role} ne supprime pas de retour`;
 }
 export function droitModifier(a: Acteur, d: Donnees, champs: Donnees): string | null {
 	const cles = Object.keys(champs);
 	const hors = (permis: Set<string>) => cles.filter(k => !permis.has(k));
 	if (a.role === "agent") {
 		const h = hors(AGENT);
-		return h.length ? `l'agent ne modifie que status, reply, replied, updated (refusé : ${h.join(", ")})` : null;
+		return h.length ? tr`l'agent ne modifie que status, reply, replied, updated (refusé : ${h.join(", ")})` : null;
 	}
-	if (!ECRIVAINS.includes(a.role)) return `le rôle ${a.role} ne modifie pas de retour`;
+	if (!ECRIVAINS.includes(a.role)) return tr`le rôle ${a.role} ne modifie pas de retour`;
 	if ((a.role === "mainteneur" || a.role === "admin") && !hors(CONFIER).length) return null;
 	if (a.role === "testeur") {
-		if (d.by !== a.id) return "un testeur ne modifie que ses propres retours";
+		if (d.by !== a.id) return tr("un testeur ne modifie que ses propres retours");
 		const h = hors(SIEN_TESTEUR);
-		if (h.length) return `champs non modifiables par un testeur : ${h.join(", ")}`;
-		if (champs.status !== undefined && champs.status !== "nouveau") return "l'auteur ne peut remettre le statut qu'à « nouveau »";
+		if (h.length) return tr`champs non modifiables par un testeur : ${h.join(", ")}`;
+		if (champs.status !== undefined && champs.status !== "nouveau") return tr("l'auteur ne peut remettre le statut qu'à « nouveau »");
 		return null;
 	}
 	if (d.by === a.id) {
 		// Son retour : texte, proposition, type ; le statut seulement remis à « nouveau » (réponse à une question).
 		const h = hors(SIEN);
-		if (h.length) return `champs non modifiables par l'auteur : ${h.join(", ")}`;
-		if (champs.status !== undefined && champs.status !== "nouveau") return "l'auteur ne peut remettre le statut qu'à « nouveau »";
+		if (h.length) return tr`champs non modifiables par l'auteur : ${h.join(", ")}`;
+		if (champs.status !== undefined && champs.status !== "nouveau") return tr("l'auteur ne peut remettre le statut qu'à « nouveau »");
 		return null;
 	}
 	// Retour d'un autre : seulement ajouter à la fin du texte, le statut repassant à « nouveau ».
 	const h = hors(AUTRE);
-	if (h.length) return `sur le retour d'un autre, seul un ajout au texte est permis (refusé : ${h.join(", ")})`;
+	if (h.length) return tr`sur le retour d'un autre, seul un ajout au texte est permis (refusé : ${h.join(", ")})`;
 	const avant = String(d.text ?? "");
-	if (typeof champs.text !== "string" || !champs.text.startsWith(avant) || champs.text.length <= avant.length) return "sur le retour d'un autre, le nouveau texte doit commencer par l'ancien et l'allonger";
-	if (champs.status !== "nouveau") return "un ajout au retour d'un autre le remet au statut « nouveau »";
+	if (typeof champs.text !== "string" || !champs.text.startsWith(avant) || champs.text.length <= avant.length) return tr("sur le retour d'un autre, le nouveau texte doit commencer par l'ancien et l'allonger");
+	if (champs.status !== "nouveau") return tr("un ajout au retour d'un autre le remet au statut « nouveau »");
 	return null;
 }
 
@@ -169,7 +170,7 @@ const sujet = (id: string, action: string, d: Donnees) => `retour ${id} : ${acti
 export const MESSAGE_INDISPONIBLE = "écriture impossible dans le dépôt, réessaie";
 export const indisponible = (e: unknown): never => {
 	if (e instanceof ErreurApi) throw e;
-	if (e instanceof ErreurGit) throw new ErreurApi(503, "unavailable", MESSAGE_INDISPONIBLE);
+	if (e instanceof ErreurGit) throw new ErreurApi(503, "unavailable", tr(MESSAGE_INDISPONIBLE));
 	throw e;
 };
 
@@ -177,7 +178,7 @@ export const indisponible = (e: unknown): never => {
 // (l'agent et l'équipe savent qu'il vient de l'extérieur, et que la réponse lui sera lue).
 function sansConfier(a: Acteur, d: Donnees): void {
 	if (a.role !== "testeur" && !a.externe) return;
-	if (d.pour) throw refuse("un testeur ne confie pas de retour (champ pour)");
+	if (d.pour) throw refuse(tr("un testeur ne confie pas de retour (champ pour)"));
 	d.externe = "testeur";
 }
 
@@ -203,10 +204,10 @@ export function creerSerie(depot: Depot, a: Acteur, corps: unknown, diffuser: Di
 	let liste: Donnees[];
 	try {
 		if (!estObjet(corps)) throw invalide("objet { retours } attendu");
-		for (const k of Object.keys(corps)) if (k !== "retours") throw invalide(`clé inconnue : ${k}`);
+		for (const k of Object.keys(corps)) if (k !== "retours") throw invalide(tr`clé inconnue : ${k}`);
 		const l = corps.retours;
-		if (!Array.isArray(l) || !l.length) throw invalide("retours : liste non vide attendue");
-		if (l.length > MAX_BATCH) throw invalide(`retours : ${MAX_BATCH} au plus (reçu ${l.length})`);
+		if (!Array.isArray(l) || !l.length) throw invalide(tr("retours : liste non vide attendue"));
+		if (l.length > MAX_BATCH) throw invalide(tr`retours : ${MAX_BATCH} au plus (reçu ${l.length})`);
 		liste = l.map((x: unknown, i: number) => {
 			try { const d = validerCreation(x, a); sansConfier(a, d); capturesDe(depot, d); return d; }
 			catch (err) { if (err instanceof ErreurApi) err.extra = { index: i, ...err.extra }; throw err; }
@@ -220,7 +221,7 @@ export function creerSerie(depot: Depot, a: Acteur, corps: unknown, diffuser: Di
 			pris.add(id);
 			return { id, doc: { version: 1, donnees } };
 		});
-		const rev = await depot.appliquer(ecritures, auteurDe(a), `série : ${ecritures.length} retour${ecritures.length > 1 ? "s" : ""}`).catch(indisponible);
+		const rev = await depot.appliquer(ecritures, auteurDe(a), `série : ${ecritures.length} retour${pl(ecritures.length)}`).catch(indisponible);
 		diffuser(depot);
 		return { ids: ecritures.map(e => e.id), rev };
 	});
@@ -228,9 +229,9 @@ export function creerSerie(depot: Depot, a: Acteur, corps: unknown, diffuser: Di
 
 // Vérifie une écriture sur un retour existant (id, existence, version, champs, droits) ; rend le nouveau document.
 function preparerModif(depot: Depot, a: Acteur, id: unknown, version: unknown, champs: unknown, extra: Record<string, unknown> = {}): Ecriture {
-	if (typeof id !== "string" || !ID_RETOUR.test(id)) throw absent("retour introuvable (id invalide)", extra);
+	if (typeof id !== "string" || !ID_RETOUR.test(id)) throw absent(tr("retour introuvable (id invalide)"), extra);
 	const d = depot.index.get(id);
-	if (!d) throw absent("retour introuvable", extra);
+	if (!d) throw absent(tr("retour introuvable"), extra);
 	const v = validerVersion(version);
 	const c = validerChamps(champs);
 	const r = droitModifier(a, d.donnees, c); if (r) throw refuse(r, extra);
@@ -241,7 +242,7 @@ function preparerModif(depot: Depot, a: Acteur, id: unknown, version: unknown, c
 export function modifier(depot: Depot, a: Acteur, id: string, corps: unknown, diffuser: Diffuseur): Promise<{ version: number; rev: string }> {
 	return depot.file.executer(async () => {
 		if (!estObjet(corps)) throw invalide("objet { champs, version } attendu");
-		for (const k of Object.keys(corps)) if (k !== "champs" && k !== "version") throw invalide(`clé inconnue : ${k}`);
+		for (const k of Object.keys(corps)) if (k !== "champs" && k !== "version") throw invalide(tr`clé inconnue : ${k}`);
 		const e = preparerModif(depot, a, id, corps.version, corps.champs);
 		const rev = await depot.appliquer([e], auteurDe(a), sujet(id, "modification", e.doc!.donnees)).catch(indisponible);
 		diffuser(depot);
@@ -251,7 +252,7 @@ export function modifier(depot: Depot, a: Acteur, id: string, corps: unknown, di
 
 export function supprimer(depot: Depot, a: Acteur, id: string, version: unknown, diffuser: Diffuseur): Promise<{ rev: string }> {
 	return depot.file.executer(async () => {
-		if (!ID_RETOUR.test(id)) throw absent("retour introuvable (id invalide)");
+		if (!ID_RETOUR.test(id)) throw absent(tr("retour introuvable (id invalide)"));
 		const d = depot.index.get(id);
 		if (!d) throw absent();
 		const v = validerVersion(version);
@@ -268,16 +269,16 @@ export function supprimer(depot: Depot, a: Acteur, id: string, version: unknown,
 export function batch(depot: Depot, a: Acteur, corps: unknown, diffuser: Diffuseur): Promise<{ versions: { id: string; version: number }[]; rev: string }> {
 	return depot.file.executer(async () => {
 		if (!estObjet(corps)) throw invalide("objet { ecritures } attendu");
-		for (const k of Object.keys(corps)) if (k !== "ecritures") throw invalide(`clé inconnue : ${k}`);
+		for (const k of Object.keys(corps)) if (k !== "ecritures") throw invalide(tr`clé inconnue : ${k}`);
 		const liste = corps.ecritures;
-		if (!Array.isArray(liste) || !liste.length) throw invalide("ecritures : liste non vide attendue");
-		if (liste.length > MAX_BATCH) throw invalide(`ecritures : ${MAX_BATCH} au plus (reçu ${liste.length})`);
+		if (!Array.isArray(liste) || !liste.length) throw invalide(tr("ecritures : liste non vide attendue"));
+		if (liste.length > MAX_BATCH) throw invalide(tr`ecritures : ${MAX_BATCH} au plus (reçu ${liste.length})`);
 		const vus = new Set<string>();
 		const ecritures: Ecriture[] = liste.map((x: unknown, i: number) => {
 			const extra = { index: i, id: estObjet(x) ? x.id : undefined };
-			if (!estObjet(x)) throw invalide("entrée : objet { id, version, champs } attendu", extra);
-			for (const k of Object.keys(x)) if (!["id", "version", "champs"].includes(k)) throw invalide(`entrée : clé inconnue ${k}`, extra);
-			if (typeof x.id === "string" && vus.has(x.id)) throw invalide("le même retour deux fois dans un batch", extra);
+			if (!estObjet(x)) throw invalide(tr("entrée : objet { id, version, champs } attendu"), extra);
+			for (const k of Object.keys(x)) if (!["id", "version", "champs"].includes(k)) throw invalide(tr`entrée : clé inconnue ${k}`, extra);
+			if (typeof x.id === "string" && vus.has(x.id)) throw invalide(tr("le même retour deux fois dans un batch"), extra);
 			try {
 				const e = preparerModif(depot, a, x.id, x.version, x.champs, extra);
 				vus.add(e.id);
@@ -287,7 +288,7 @@ export function batch(depot: Depot, a: Acteur, corps: unknown, diffuser: Diffuse
 				throw err;
 			}
 		});
-		const rev = await depot.appliquer(ecritures, auteurDe(a), `batch : ${ecritures.length} retour${ecritures.length > 1 ? "s" : ""}`).catch(indisponible);
+		const rev = await depot.appliquer(ecritures, auteurDe(a), `batch : ${ecritures.length} retour${pl(ecritures.length)}`).catch(indisponible);
 		diffuser(depot);
 		return { versions: ecritures.map(e => ({ id: e.id, version: e.doc!.version })), rev };
 	});
@@ -299,14 +300,14 @@ const sansVide = (s: unknown) => String(s ?? "").split(" ").filter(Boolean);
 // « Moi aussi » : l'acteur (un compte qui écrit, pas un agent, pas l'auteur) s'ajoute à « aussi », ou s'en retire.
 // Le statut, le texte et la réponse ne changent pas. Déjà dans l'état demandé : rien n'est écrit (inchange).
 export function droitAussi(a: Acteur, d: Donnees): string | null {
-	if (a.agent || a.role === "agent") return "un agent ne dit pas « Moi aussi »";
-	if (!ECRIVAINS.includes(a.role) || a.role === "testeur") return `le rôle ${a.role} ne dit pas « Moi aussi »`;
-	if (d.by === a.id) return "c'est ton retour";
+	if (a.agent || a.role === "agent") return tr("un agent ne dit pas « Moi aussi »");
+	if (!ECRIVAINS.includes(a.role) || a.role === "testeur") return tr`le rôle ${a.role} ne dit pas « Moi aussi »`;
+	if (d.by === a.id) return tr("c'est ton retour");
 	return null;
 }
 export function aussi(depot: Depot, a: Acteur, id: string, version: unknown, ajouter: boolean, diffuser: Diffuseur): Promise<{ version: number; rev?: string; inchange?: boolean }> {
 	return depot.file.executer(async () => {
-		if (!ID_RETOUR.test(id)) throw absent("retour introuvable (id invalide)");
+		if (!ID_RETOUR.test(id)) throw absent(tr("retour introuvable (id invalide)"));
 		const d = depot.index.get(id);
 		if (!d) throw absent();
 		const v = validerVersion(version);
@@ -315,7 +316,7 @@ export function aussi(depot: Depot, a: Acteur, id: string, version: unknown, ajo
 		const l = sansVide(d.donnees.aussi);
 		if (l.includes(a.id) === ajouter) return { version: d.version, inchange: true };
 		const n = ajouter ? [...l, a.id] : l.filter(x => x !== a.id);
-		if (n.length > MAX_AUSSI) throw invalide(`aussi : ${MAX_AUSSI} au plus`);
+		if (n.length > MAX_AUSSI) throw invalide(tr`aussi : ${MAX_AUSSI} au plus`);
 		const doc = { version: d.version + 1, donnees: { ...d.donnees, aussi: n.join(" ") } };
 		const rev = await depot.appliquer([{ id, doc }], auteurDe(a), sujet(id, ajouter ? "moi aussi" : "plus concerné", d.donnees)).catch(indisponible);
 		diffuser(depot);
@@ -327,22 +328,22 @@ export function aussi(depot: Depot, a: Acteur, id: string, version: unknown, ajo
 // « fait », avec une réponse qui dit où il est passé et fusionne_dans ; son texte n'est jamais réécrit. Le principal
 // reçoit dans « aussi » les auteurs des doublons (et leurs « aussi »), sauf son propre auteur. Tout ou rien, un commit.
 export function droitFusionner(a: Acteur): string | null {
-	if (a.agent || a.role === "agent") return "un agent ne fusionne pas de retours (c'est un geste humain)";
-	return a.role === "mainteneur" || a.role === "admin" ? null : "seul un mainteneur fusionne des retours";
+	if (a.agent || a.role === "agent") return tr("un agent ne fusionne pas de retours (c'est un geste humain)");
+	return a.role === "mainteneur" || a.role === "admin" ? null : tr("seul un mainteneur fusionne des retours");
 }
 export function fusionner(depot: Depot, a: Acteur, id: string, corps: unknown, maintenant: string, diffuser: Diffuseur): Promise<{ versions: { id: string; version: number }[]; rev: string }> {
 	return depot.file.executer(async () => {
 		const r = droitFusionner(a); if (r) throw refuse(r);
 		if (!estObjet(corps)) throw invalide("objet { version, doublons: [{ id, version }] } attendu");
-		for (const k of Object.keys(corps)) if (k !== "version" && k !== "doublons") throw invalide(`clé inconnue : ${k}`);
-		if (!ID_RETOUR.test(id)) throw absent("retour introuvable (id invalide)");
+		for (const k of Object.keys(corps)) if (k !== "version" && k !== "doublons") throw invalide(tr`clé inconnue : ${k}`);
+		if (!ID_RETOUR.test(id)) throw absent(tr("retour introuvable (id invalide)"));
 		const p = depot.index.get(id);
-		if (!p) throw absent("retour principal introuvable");
+		if (!p) throw absent(tr("retour principal introuvable"));
 		if (validerVersion(corps.version) !== p.version) throw conflit(id, p);
-		if (p.donnees.fusionne_dans) throw invalide("le principal est lui-même fusionné dans un autre retour");
+		if (p.donnees.fusionne_dans) throw invalide(tr("le principal est lui-même fusionné dans un autre retour"));
 		const l = corps.doublons;
-		if (!Array.isArray(l) || !l.length) throw invalide("doublons : liste non vide attendue");
-		if (l.length > MAX_BATCH - 1) throw invalide(`doublons : ${MAX_BATCH - 1} au plus`);
+		if (!Array.isArray(l) || !l.length) throw invalide(tr("doublons : liste non vide attendue"));
+		if (l.length > MAX_BATCH - 1) throw invalide(tr`doublons : ${MAX_BATCH - 1} au plus`);
 		const vus = new Set<string>([id]);
 		const ecritures: Ecriture[] = [];
 		const aussiP = sansVide(p.donnees.aussi);
@@ -351,18 +352,18 @@ export function fusionner(depot: Depot, a: Acteur, id: string, corps: unknown, m
 		for (const [i, x] of l.entries()) {
 			const extra = { index: i, id: estObjet(x) ? x.id : undefined };
 			if (!estObjet(x) || typeof x.id !== "string" || !ID_RETOUR.test(x.id)) throw invalide("doublon : { id, version } attendu", extra);
-			if (vus.has(x.id)) throw invalide(x.id === id ? "un retour ne se fusionne pas dans lui-même" : "le même doublon deux fois", extra);
+			if (vus.has(x.id)) throw invalide(x.id === id ? tr("un retour ne se fusionne pas dans lui-même") : tr("le même doublon deux fois"), extra);
 			vus.add(x.id);
 			const d = depot.index.get(x.id);
-			if (!d) throw absent("doublon introuvable", extra);
+			if (!d) throw absent(tr("doublon introuvable"), extra);
 			if (validerVersion(x.version) !== d.version) throw conflit(x.id, d, extra);
-			if (d.donnees.fusionne_dans) throw invalide("ce doublon est déjà fusionné", extra);
+			if (d.donnees.fusionne_dans) throw invalide(tr("ce doublon est déjà fusionné"), extra);
 			ajouter(d.donnees.by);
 			for (const s of sansVide(d.donnees.aussi)) ajouter(s);
 			ecritures.push({ id: x.id, doc: { version: d.version + 1, donnees: { ...d.donnees, status: "fait", fusionne_dans: id,
-				reply: `Fusionné dans le retour « ${ligne(nom, 80)} » (${id}), qui reprend le même point : la suite y est suivie.`, replied: maintenant, updated: maintenant } } });
+				reply: tr`Fusionné dans le retour « ${ligne(nom, 80)} » (${id}), qui reprend le même point : la suite y est suivie.`, replied: maintenant, updated: maintenant } } });
 		}
-		if (aussiP.length > MAX_AUSSI) throw invalide(`aussi : ${MAX_AUSSI} au plus`);
+		if (aussiP.length > MAX_AUSSI) throw invalide(tr`aussi : ${MAX_AUSSI} au plus`);
 		ecritures.unshift({ id, doc: { version: p.version + 1, donnees: { ...p.donnees, aussi: aussiP.join(" "), updated: maintenant } } });
 		const rev = await depot.appliquer(ecritures, auteurDe(a), `fusion : ${ecritures.length - 1} retour${ecritures.length > 2 ? "s" : ""} dans ${id}`).catch(indisponible);
 		diffuser(depot);

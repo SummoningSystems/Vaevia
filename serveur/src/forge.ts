@@ -6,6 +6,7 @@
 // X-Hub-Signature-256 (HMAC-SHA256 du corps) ; Gitea, Forgejo : X-Gitea-Signature, X-Forgejo-Signature (même HMAC, hex) ;
 // GitLab : X-Gitlab-Token (le secret lui-même). Comparaisons à temps constant. Table « forges » de outil.sqlite (hors de
 // Git : un secret n'entre jamais dans le dépôt de design).
+import { tr } from "./langue.ts";
 import crypto from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Base } from "./base.ts";
@@ -57,11 +58,11 @@ export const ticketsCites = (message: string): string[] => [...new Set([...messa
 // Reçoit un envoi : vérifie la signature, attache les commits aux tickets cités qui existent. Rend { tickets: { T-n: ajoutés } }.
 export async function recevoirForge(base: Base, depot: Depot, projet: string, corps: Buffer, entetes: IncomingMessage["headers"], ctxTickets: (a: Acteur) => ContexteTickets, journal: (m: string) => void): Promise<{ statut: number; corps: Record<string, unknown> }> {
 	const r = base.db.prepare("SELECT secret FROM forges WHERE projet = ?").get(projet) as { secret: string } | undefined;
-	if (!r || !signatureValide(r.secret, corps, entetes)) return { statut: 401, corps: { code: "revoked", message: "signature absente ou invalide (secret du webhook de la forge)" } };
+	if (!r || !signatureValide(r.secret, corps, entetes)) return { statut: 401, corps: { code: "revoked", message: tr("signature absente ou invalide (secret du webhook de la forge)") } };
 	const evenement = String(entetes["x-github-event"] || entetes["x-gitea-event"] || entetes["x-forgejo-event"] || entetes["x-gitlab-event"] || "");
 	if (/^ping$/i.test(evenement)) return { statut: 200, corps: { pong: true } };
 	let o: unknown;
-	try { o = JSON.parse(corps.toString("utf8")); } catch { throw invalide("corps : JSON attendu"); }
+	try { o = JSON.parse(corps.toString("utf8")); } catch { throw invalide(tr("corps : JSON attendu")); }
 	const commits = commitsDuPush(o);
 	const parTicket = new Map<string, { hash: string; message: string; depot: string }[]>();
 	for (const c of commits) for (const t of ticketsCites(c.message)) if (depot.tickets.has(t)) parTicket.set(t, [...(parTicket.get(t) || []), c]);
@@ -74,7 +75,7 @@ export async function recevoirForge(base: Base, depot: Depot, projet: string, co
 			catch (err) { if (!(err instanceof ErreurApi && err.statut === 409) || essai) { res[t] = -1; journal(`forge ${projet} : ${t} non mis à jour (${(err as Error).message})`); break; } }
 		}
 	}
-	const resume = commits.length ? `${commits.length} commit(s), tickets : ${Object.entries(res).map(([t, n]) => `${t} ${n < 0 ? "échec" : "+" + n}`).join(", ") || "aucun cité"}` : `événement ${evenement || "?"} sans commit`;
+	const resume = commits.length ? tr`${commits.length} commit(s), tickets : ${Object.entries(res).map(([t, n]) => `${t} ${n < 0 ? tr("échec") : "+" + n}`).join(", ") || tr("aucun cité")}` : tr`événement ${evenement || "?"} sans commit`;
 	base.db.prepare("UPDATE forges SET dernier = ?, dernier_resultat = ? WHERE projet = ?").run(new Date().toISOString(), resume.slice(0, 300), projet);
 	if (Object.keys(res).length) base.journaliser({ qui: ACTEUR_FORGE.id, action: "commits de la forge", projet, cible: Object.keys(res).join(" "), detail: res });
 	return { statut: 200, corps: { tickets: res } };
@@ -82,12 +83,12 @@ export async function recevoirForge(base: Base, depot: Depot, projet: string, co
 
 // Réglage (mainteneur, en session) : GET l'état ; POST crée ou remplace le secret (montré une fois) ; DELETE retire.
 export function routeConfigForge(base: Base, a: Acteur, projet: string, m: string, urlPublique: string): { statut: number; corps?: unknown } {
-	if (a.agent) throw refuse("réservé aux sessions (mainteneur)");
-	if (a.role !== "mainteneur" && a.role !== "admin") throw refuse("seul un mainteneur règle le webhook de la forge");
+	if (a.agent) throw refuse(tr("réservé aux sessions (mainteneur)"));
+	if (a.role !== "mainteneur" && a.role !== "admin") throw refuse(tr("seul un mainteneur règle le webhook de la forge"));
 	const url = `${urlPublique}/api/forge/${projet}`;
 	if (m === "GET") return { statut: 200, corps: { ...etatForge(base, projet), url } };
 	if (m === "POST") { const secret = nouveauSecretForge(base, projet); base.journaliser({ qui: a.id, action: "webhook de la forge (secret)", projet, cible: projet }); return { statut: 201, corps: { url, secret, ...etatForge(base, projet) } }; }
-	if (m === "DELETE") { if (!retirerForge(base, projet)) throw absent("aucun webhook de la forge"); base.journaliser({ qui: a.id, action: "webhook de la forge retiré", projet, cible: projet }); return { statut: 204 }; }
-	throw absent("route inconnue");
+	if (m === "DELETE") { if (!retirerForge(base, projet)) throw absent(tr("aucun webhook de la forge")); base.journaliser({ qui: a.id, action: "webhook de la forge retiré", projet, cible: projet }); return { statut: 204 }; }
+	throw absent(tr("route inconnue"));
 }
 export type { ServerResponse };

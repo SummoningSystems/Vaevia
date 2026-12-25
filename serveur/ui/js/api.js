@@ -1,5 +1,6 @@
 // Appels à l'API du serveur (même origine). Toute écriture envoie X-WDD: 1 (anti-CSRF) et un corps JSON.
 // Une erreur rend une ErreurApi avec le statut HTTP, le code et le message du serveur (CONTRAT.md § 6).
+import { tr } from "./langue.js";
 
 export class ErreurApi extends Error {
 	constructor(statut, corps) {
@@ -11,12 +12,12 @@ export class ErreurApi extends Error {
 }
 
 function messageParDefaut(statut) {
-	if (statut === 0) return "Serveur injoignable. Vérifie ta connexion.";
-	if (statut === 401) return "Session expirée : reconnecte-toi depuis l'accueil (mot de passe), ou demande un lien de reconnexion à un mainteneur du projet.";
-	if (statut === 403) return "Action refusée.";
-	if (statut === 404) return "Introuvable.";
-	if (statut === 409) return "Quelqu'un a modifié ce ticket entre-temps.";
-	return "Erreur du serveur (" + statut + ").";
+	if (statut === 0) return tr("Serveur injoignable. Vérifie ta connexion.");
+	if (statut === 401) return tr("Session expirée : reconnecte-toi depuis l'accueil (mot de passe), ou demande un lien de reconnexion à un mainteneur du projet.");
+	if (statut === 403) return tr("Action refusée.");
+	if (statut === 404) return tr("Introuvable.");
+	if (statut === 409) return tr("Quelqu'un a modifié ce ticket entre-temps.");
+	return tr("Erreur du serveur (") + statut + ").";
 }
 
 export async function api(methode, chemin, corps) {

@@ -4,6 +4,7 @@
 // .outil.json acceptée (pas prise pour un secret) ; .cmd refusé sous Windows sans jamais être lancé ; OUTIL_JETON
 // jamais passé à l'exporteur ; aucun jeton dans les sorties.
 // Lancement : WDD_TESTS_TMP=<dossier hors dépôt> node --test "cli/test/*.test.ts"
+import "./francais.ts";
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

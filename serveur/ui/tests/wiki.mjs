@@ -76,7 +76,7 @@ try {
 
 	// Navigateur.
 	const profil = path.join(SORTIE, "profil"); fs.mkdirSync(profil);
-	nav = spawn(NAV, ["--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "--window-size=1280,900", "--hide-scrollbars", "about:blank"], { stdio: "ignore", windowsHide: true });
+	nav = spawn(NAV, ["--headless=new", "--disable-gpu", "--no-first-run", "--lang=fr", "--accept-lang=fr", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "--window-size=1280,900", "--hide-scrollbars", "about:blank"], { stdio: "ignore", windowsHide: true });
 	let ws; for (let i = 0; i < 150 && !ws; i++) { try { const [pp, c] = fs.readFileSync(path.join(profil, "DevToolsActivePort"), "utf8").split(/\r?\n/); if (pp && c) ws = `ws://127.0.0.1:${pp}${c}`; } catch { } await sleep(200); }
 	const sock = new WebSocket(ws); await new Promise((r, ko) => { sock.onopen = r; sock.onerror = ko; });
 	let n = 0; const att = new Map();
@@ -582,6 +582,35 @@ try {
 	await capture("appairage-application");
 	await ev(`document.querySelector('[data-role="autoriser"]').click(); 0`);
 	ok(await attendre(`/retourne dans l'application/.test((document.querySelector('[data-role="appairage-fini"]') || {}).textContent || "")`), "I2 : autorisé, « retourne dans l'application »");
+	// Suivi par fiche (25/12/2026) : build qui déclare des états ; Camille en pose un, Benoît le voit arriver par le flux.
+	const ds = marquer(exemple());
+	ds.suivi = { titre: "Reprise dans <React>", etats: [["a-reprendre", "À reprendre", "warn"], ["en-cours", "En cours", "accent"], ["repris", "Repris", "good"], ["pas-repris", "Ne sera pas repris", "muted"]] };
+	ds.tabs.find(x => x.id === "regles").suivi = false;
+	await appel("POST", `/api/p/${P}/builds`, { brut: JSON.stringify(ds), cookie: ck });
+	await s("Page.navigate", { url: `${U}/p/${P}/#plantes` });
+	ok(await attendre(`!!document.querySelector('#plantes--tomate [data-suivi-choix]')`), "suivi : une liste d'états sur la fiche");
+	const sv = await ev(`({ regles: document.querySelectorAll('#tab-regles [data-suivi]').length, ecrans: document.querySelectorAll('#tab-ecrans [data-suivi-choix]').length, n: SUIVIES.size,
+		bilans: [...document.querySelectorAll(".suivi-bilan:not([hidden])")].map(b => b.textContent), filtre: [...document.querySelectorAll('#f-statut optgroup option')].map(o => o.value) })`);
+	ok(sv.regles === 0 && sv.ecrans === 5 && sv.bilans.length === 3 && sv.bilans[0].startsWith("Reprise dans <React> · Tout le Wiki") && sv.filtre.length === 5, "suivi : pas dans l'onglet exclu ; bilan du Wiki et de chaque onglet suivi, titre échappé", sv);
+	await ev(`{ const c = document.querySelector('#plantes--tomate [data-suivi-choix]'); c.focus(); c.value = "repris"; c.dispatchEvent(new Event("change", { bubbles: true })); } 0`);
+	ok(await attendre(`document.querySelector('#plantes--tomate').dataset.suiviEtat === "repris" && /Benoît/.test(document.querySelector('#plantes--tomate .suivi').textContent) && !document.querySelector('#plantes--tomate [data-suivi-choix]').disabled`), "suivi : état posé, avec le nom et la date");
+	ok(await ev(`document.activeElement === document.querySelector('#plantes--tomate [data-suivi-choix]')`), "suivi : le focus reste sur la liste");
+	await appel("PUT", `/api/p/${P}/suivi`, { corps: { kind: "plante", ref: "basilic", etat: "en-cours", avant: "" }, cookie: "wdd_session=" + (await appel("POST", "/__test/session", { corps: { projet: P, compte: "camille", role: "contributeur", nom: "Camille" } })).session });
+	ok(await attendre(`document.querySelector('#plantes--basilic [data-suivi-choix]').value === "en-cours" && /Camille/.test(document.querySelector('#plantes--basilic .suivi').textContent)`), "suivi : l'état posé par Camille arrive sans recharger");
+	await capture("suivi");
+	// Conflit : la page croit encore l'ancien état.
+	await ev(`document.querySelector('#plantes--basilic .suivi').dataset.etat = ""; { const c = document.querySelector('#plantes--basilic [data-suivi-choix]'); c.value = "repris"; c.dispatchEvent(new Event("change", { bubbles: true })); } 0`);
+	ok(await attendre(`/État non enregistré : état changé entre-temps par Camille/.test((document.querySelector('#plantes--basilic .suivi-err') || {}).textContent || "") && document.querySelector('#plantes--basilic [data-suivi-choix]').value === "en-cours"`), "suivi : conflit dit sur la fiche, l'état réel remis");
+	await ev(`document.querySelector('[data-suivi-bilan="plantes"] [data-suivi-filtre="repris"]').click(); 0`); await sleep(150);
+	const vus = await ev(`[...document.querySelectorAll('#tab-plantes .card')].filter(c => !c.hidden).map(c => c.id)`);
+	ok(JSON.stringify(vus) === '["plantes--tomate"]' && await ev(`document.querySelector('[data-suivi-bilan="plantes"] [data-suivi-filtre="repris"]').getAttribute("aria-pressed") === "true"`), "suivi : un clic sur « Repris » ne garde que ces fiches", vus);
+	await ev(`document.querySelector('[data-suivi-bilan="plantes"] [data-suivi-filtre="repris"]').click(); document.querySelector('#tab-plantes [data-vue="tableau"]').click(); document.getElementById("f-statut").value = "v:"; document.getElementById("f-statut").dispatchEvent(new Event("change")); 0`); await sleep(150);
+	ok(await ev(`{ const l = [...document.querySelectorAll('#tab-plantes .vt-ligne')]; l.length > 2 && l.filter(x => x.hidden).length === 2; }`), "suivi : « Aucun état » filtre aussi le tableau");
+	await ev(`document.querySelector('#tab-plantes [data-vue="fiches"]').click(); document.getElementById("f-statut").value = ""; document.getElementById("f-statut").dispatchEvent(new Event("change")); document.getElementById("t-ecrans").click(); 0`); await sleep(200);
+	await s("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await sleep(200);
+	ok(await ev(`document.documentElement.scrollWidth <= 390`), "suivi : pas de débordement à 390 px", await ev(`document.documentElement.scrollWidth`));
+	await capture("suivi-390");
+	await s("Emulation.clearDeviceMetricsOverride");
 	const fin3 = await ev(`({ csp: window.__csp, err: window.__err })`);
 	ok(!fin3.csp.length && !fin3.err.length, "lot 3 : ni CSP ni erreur JS", fin3);
 	await cdp("Browser.close").catch(() => { });

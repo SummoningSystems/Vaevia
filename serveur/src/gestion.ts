@@ -5,6 +5,7 @@
 // geste humain ». Exception : GET …/reglages est lisible par tout membre du projet (voir écarts).
 // Garde-fous : on ne retire ni ne rétrograde le dernier mainteneur (sauf admin) ; un mainteneur ne change pas son
 // propre rôle. Le journal ne reçoit jamais de secret (ni jeton, ni lien d'invitation).
+import { tr } from "./langue.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Contexte } from "./http.ts";
 import type { Depot } from "./depot.ts";
@@ -72,11 +73,11 @@ const SEMAINE_MS = 7 * 24 * 3600 * 1000;
 function validerTesteur(ctx: Contexte, projet: string, c: Record<string, unknown>): { onglets: string[]; jours: number } {
 	const connus = new Set(ongletsDuDernierBuild(ctx.racineProjets, projet).map(o => o.id));
 	if (!Array.isArray(c.onglets) || !c.onglets.length || c.onglets.length > 50 || !c.onglets.every(o => typeof o === "string"))
-		throw invalide("onglets : liste des onglets du Wiki que le testeur verra (au moins un)");
+		throw invalide(tr("onglets : liste des onglets du Wiki que le testeur verra (au moins un)"));
 	const inconnus = (c.onglets as string[]).filter(o => !connus.has(o));
-	if (inconnus.length) throw invalide(`onglets inconnus dans le dernier build du Wiki : ${inconnus.join(", ")}`);
+	if (inconnus.length) throw invalide(tr`onglets inconnus dans le dernier build du Wiki : ${inconnus.join(", ")}`);
 	const jours = c.jours === undefined ? 14 : c.jours;
-	if (typeof jours !== "number" || !Number.isInteger(jours) || jours < 1 || jours > MAX_JOURS_TESTEUR) throw invalide(`jours : durée de l'accès, de 1 à ${MAX_JOURS_TESTEUR}`);
+	if (typeof jours !== "number" || !Number.isInteger(jours) || jours < 1 || jours > MAX_JOURS_TESTEUR) throw invalide(tr`jours : durée de l'accès, de 1 à ${MAX_JOURS_TESTEUR}`);
 	return { onglets: [...new Set(c.onglets as string[])], jours };
 }
 function testeurInvitation(ctx: Contexte, id: string): { onglets?: string[]; jours?: number } {
@@ -94,14 +95,14 @@ const estObjet = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
 export function validerExpiration(v: unknown): string {
 	if (v === undefined) return new Date(Date.now() + SEMAINE_MS).toISOString();
 	const t = typeof v === "string" ? Date.parse(v) : NaN;
-	if (Number.isNaN(t) || t <= Date.now() || t > Date.now() + MAX_EXPIRATION_MS) throw invalide("expire : date ISO future, dans 30 jours au plus");
+	if (Number.isNaN(t) || t <= Date.now() || t > Date.now() + MAX_EXPIRATION_MS) throw invalide(tr("expire : date ISO future, dans 30 jours au plus"));
 	return new Date(t).toISOString();
 }
 
 // Corps vide ou {} (routes sans paramètre, comme les liens de reconnexion).
 export async function corpsVide(req: IncomingMessage): Promise<void> {
 	const c = await lireJson(req);
-	if (c !== undefined && (!estObjet(c) || Object.keys(c).length)) throw invalide("corps : vide ou {} attendu");
+	if (c !== undefined && (!estObjet(c) || Object.keys(c).length)) throw invalide(tr("corps : vide ou {} attendu"));
 }
 // Réponse d'une création de lien de reconnexion (étape 3.5, § 2.4) : comme une invitation, plus le compte visé.
 export function reponseReconnexion(ctx: Contexte, req: IncomingMessage, r: { id: string; jeton: string; expire: string }, compte: Compte, projet: string | null) {
@@ -117,8 +118,8 @@ export function journaliser(ctx: Contexte, a: Acteur, action: string, projet: st
 // GET /api/moi : qui suis-je, mes projets (rôle, retours nouveaux, tickets à faire), isolement des pages.
 export function apiMoi(ctx: Contexte, req: IncomingMessage) {
 	const id = identifier(req, ctx.base);
-	if (id.type === "agent") throw refuse("réservé aux sessions (méta-interface)");
-	if (id.type === "aucun") throw new ErreurApi(401, "revoked", id.cookie ? "session expirée : demande un lien de reconnexion à un mainteneur du projet" : "session requise (lien d'invitation ou de reconnexion)");
+	if (id.type === "agent") throw refuse(tr("réservé aux sessions (méta-interface)"));
+	if (id.type === "aucun") throw new ErreurApi(401, "revoked", id.cookie ? tr("session expirée : demande un lien de reconnexion à un mainteneur du projet") : tr("session requise (lien d'invitation ou de reconnexion)"));
 	const c = id.compte;
 	const projets = ctx.base.projetsDe(c).filter(p => ctx.base.roleSur(c, p.id)).map(p => {
 		const d = ctx.depots.get(p.id);
@@ -164,12 +165,12 @@ export async function routeGestion(ctx: Contexte, req: IncomingMessage, res: Ser
 	if (!["membres", "invitations", "jetons", "reglages"].includes(r0)) return false;
 	// Lecture des réglages : tout membre du projet (le Kanban en a besoin : couloirs, liens des commits).
 	if (r0 === "reglages" && seg.length === 1 && m === "GET") { json(res, 200, { ...lireReglages(depot), rev: depot.rev }); return true; }
-	if (id.type !== "compte") throw refuse("réservé aux sessions de la méta-interface : un jeton ne gère ni membres, ni invitations, ni jetons, ni réglages");
-	if (a.role !== "mainteneur" && a.role !== "admin") throw refuse("réservé aux mainteneurs du projet et aux admins");
+	if (id.type !== "compte") throw refuse(tr("réservé aux sessions de la méta-interface : un jeton ne gère ni membres, ni invitations, ni jetons, ni réglages"));
+	if (a.role !== "mainteneur" && a.role !== "admin") throw refuse(tr("réservé aux mainteneurs du projet et aux admins"));
 	const moi = id.compte;
 	const corpsObjet = async (): Promise<Record<string, unknown>> => {
 		const c = await lireJson(req);
-		if (!estObjet(c)) throw invalide("objet JSON attendu");
+		if (!estObjet(c)) throw invalide(tr("objet JSON attendu"));
 		return c;
 	};
 	const trace = (action: string, cible: string, detail?: unknown) => journaliser(ctx, a, action, projet, cible, detail);
@@ -178,7 +179,7 @@ export async function routeGestion(ctx: Contexte, req: IncomingMessage, res: Ser
 	const gardeDernier = (compte: string) => {
 		if (a.role === "admin") return;
 		if (ctx.base.roleProjet(compte, projet) === "mainteneur" && !ctx.base.compte(compte)?.desactive && ctx.base.mainteneursActifs(projet) <= 1)
-			throw invalide("dernier mainteneur du projet : ni retiré ni rétrogradé (nommer d'abord un autre mainteneur)");
+			throw invalide(tr("dernier mainteneur du projet : ni retiré ni rétrogradé (nommer d'abord un autre mainteneur)"));
 	};
 
 	if (r0 === "membres" && seg.length === 1 && m === "GET") {
@@ -200,12 +201,12 @@ export async function routeGestion(ctx: Contexte, req: IncomingMessage, res: Ser
 	if (r0 === "membres" && seg.length === 3 && seg[2] === "reconnexion" && m === "POST") {
 		await corpsVide(req);
 		const cible = ctx.base.roleProjet(r1, projet) ? ctx.base.compte(r1) : undefined;
-		if (!cible) throw absent("ce compte n'est pas membre du projet");
-		if (cible.admin) throw refuse("compte administrateur : son lien de reconnexion se crée dans l'administration");
-		if (cible.desactive) throw invalide("compte désactivé : un admin doit le réactiver d'abord");
+		if (!cible) throw absent(tr("ce compte n'est pas membre du projet"));
+		if (cible.admin) throw refuse(tr("compte administrateur : son lien de reconnexion se crée dans l'administration"));
+		if (cible.desactive) throw invalide(tr("compte désactivé : un admin doit le réactiver d'abord"));
 		// Le lien donne la session entière du compte, sur tous ses projets : refusé s'il a un rôle sur un projet que le
 		// créateur ne gère pas (revérifié à l'utilisation, Base.refusReconnexion). Les projets ne sont pas nommés.
-		if (ctx.base.projetsHorsDe(cible.id, moi).length) throw refuse("ce compte a aussi un rôle sur un projet que tu ne gères pas : son lien de reconnexion se crée dans l'administration (demander à un admin)");
+		if (ctx.base.projetsHorsDe(cible.id, moi).length) throw refuse(tr("ce compte a aussi un rôle sur un projet que tu ne gères pas : son lien de reconnexion se crée dans l'administration (demander à un admin)"));
 		const r = ctx.base.nouvelleReconnexion(cible.id, projet, moi.id);
 		trace("reconnexion créée", cible.id, { invitation: r.id, expire: r.expire });
 		json(res, 201, reponseReconnexion(ctx, req, r, cible, projet));
@@ -214,13 +215,13 @@ export async function routeGestion(ctx: Contexte, req: IncomingMessage, res: Ser
 	if (r0 === "membres" && seg.length === 2 && (m === "PUT" || m === "DELETE")) {
 		const compte = r1;
 		const actuel = ctx.base.roleProjet(compte, projet);
-		if (!actuel) throw absent("ce compte n'est pas membre du projet (inviter d'abord)");
-		if (compte === moi.id && a.role !== "admin") throw refuse("un mainteneur ne change pas son propre rôle");
+		if (!actuel) throw absent(tr("ce compte n'est pas membre du projet (inviter d'abord)"));
+		if (compte === moi.id && a.role !== "admin") throw refuse(tr("un mainteneur ne change pas son propre rôle"));
 		if (m === "PUT") {
 			const c = await corpsObjet();
 			// Étape 3.9, E2 : { onglets, jours } sur un testeur : nouveaux onglets, fin recomptée à partir de maintenant.
 			if (c.role === undefined && actuel === "testeur") {
-				for (const k of Object.keys(c)) if (k !== "onglets" && k !== "jours") throw invalide(`clé inconnue : ${k}`);
+				for (const k of Object.keys(c)) if (k !== "onglets" && k !== "jours") throw invalide(tr`clé inconnue : ${k}`);
 				const t = validerTesteur(ctx, projet, c);
 				const fin = new Date(Date.now() + t.jours * 24 * 3600 * 1000).toISOString();
 				ctx.base.modifierRestriction(compte, projet, { onglets: t.onglets, fin });
@@ -229,8 +230,8 @@ export async function routeGestion(ctx: Contexte, req: IncomingMessage, res: Ser
 				json(res, 200, { compte, role: "testeur", testeur: { onglets: t.onglets, fin } });
 				return true;
 			}
-			for (const k of Object.keys(c)) if (k !== "role") throw invalide(`clé inconnue : ${k}`);
-			if (typeof c.role !== "string" || !(ROLES_PROJET as readonly string[]).includes(c.role)) throw invalide(`role : ${ROLES_PROJET.join(", ")}`);
+			for (const k of Object.keys(c)) if (k !== "role") throw invalide(tr`clé inconnue : ${k}`);
+			if (typeof c.role !== "string" || !(ROLES_PROJET as readonly string[]).includes(c.role)) throw invalide(tr`role : ${ROLES_PROJET.join(", ")}`);
 			if (c.role === actuel) { json(res, 200, { compte, role: actuel, inchange: true }); return true; }
 			if (c.role !== "mainteneur") gardeDernier(compte);
 			const role = c.role;
@@ -268,10 +269,10 @@ export async function routeGestion(ctx: Contexte, req: IncomingMessage, res: Ser
 	}
 	if (r0 === "invitations" && seg.length === 1 && m === "POST") {
 		const c = await corpsObjet();
-		for (const k of Object.keys(c)) if (k !== "role" && k !== "expire" && k !== "onglets" && k !== "jours") throw invalide(`clé inconnue : ${k}`);
+		for (const k of Object.keys(c)) if (k !== "role" && k !== "expire" && k !== "onglets" && k !== "jours") throw invalide(tr`clé inconnue : ${k}`);
 		// Un mainteneur invite jusqu'à mainteneur ; jamais admin (rôle global, API admin). Étape 3.9, E2 : ou un testeur.
 		if (typeof c.role !== "string" || ![...ROLES_PROJET, "testeur"].includes(c.role)) throw invalide(`role : ${ROLES_PROJET.join(", ")}, testeur`);
-		if (c.role !== "testeur" && (c.onglets !== undefined || c.jours !== undefined)) throw invalide("onglets, jours : seulement pour une invitation de testeur");
+		if (c.role !== "testeur" && (c.onglets !== undefined || c.jours !== undefined)) throw invalide(tr("onglets, jours : seulement pour une invitation de testeur"));
 		const t = c.role === "testeur" ? validerTesteur(ctx, projet, c) : undefined;
 		const expire = validerExpiration(c.expire);
 		const inv = ctx.base.nouvelleInvitation(projet, c.role, expire, moi.id, t);
@@ -282,8 +283,8 @@ export async function routeGestion(ctx: Contexte, req: IncomingMessage, res: Ser
 	}
 	if (r0 === "invitations" && seg.length === 2 && m === "DELETE") {
 		const inv = /^[A-Za-z0-9]{1,40}$/.test(r1) ? ctx.base.invitationParId(r1) : undefined;
-		if (!inv || inv.projet !== projet) throw absent("invitation introuvable");
-		if (inv.etat !== "attente") throw invalide(`invitation déjà ${inv.etat === "utilisee" ? "utilisée" : inv.etat === "annulee" ? "annulée" : "expirée"}`);
+		if (!inv || inv.projet !== projet) throw absent(tr("invitation introuvable"));
+		if (inv.etat !== "attente") throw invalide(tr`invitation déjà ${inv.etat === "utilisee" ? tr("utilisée") : inv.etat === "annulee" ? tr("annulée") : tr("expirée")}`);
 		ctx.base.annulerInvitation(inv.id);
 		trace("invitation annulée", inv.id, { role: inv.role });
 		ctx.verifierLienAdmin();
@@ -293,10 +294,10 @@ export async function routeGestion(ctx: Contexte, req: IncomingMessage, res: Ser
 	if (r0 === "jetons" && seg.length === 1 && m === "GET") { json(res, 200, { jetons: ctx.base.jetons(projet) }); return true; }
 	if (r0 === "jetons" && seg.length === 1 && m === "POST") {
 		const c = await corpsObjet();
-		for (const k of Object.keys(c)) if (k !== "nom" && k !== "role") throw invalide(`clé inconnue : ${k}`);
+		for (const k of Object.keys(c)) if (k !== "nom" && k !== "role") throw invalide(tr`clé inconnue : ${k}`);
 		const nom = validerNom(c.nom);
 		const role = c.role === undefined ? "agent" : c.role;
-		if (typeof role !== "string" || !(ROLES_JETON as readonly string[]).includes(role)) throw invalide(`role : ${ROLES_JETON.join(" ou ")}`);
+		if (typeof role !== "string" || !(ROLES_JETON as readonly string[]).includes(role)) throw invalide(tr`role : ${ROLES_JETON.join(tr(" ou "))}`);
 		// Propriétaire : le compte qui le crée (§ 1.4). La valeur n'est montrée qu'ici, une fois.
 		const j = ctx.base.creerJeton(projet, nom, role as RoleJeton, moi.id);
 		ctx.journal(`jeton ${role} créé : ${j.id} sur ${projet} (pour ${moi.id})`);
@@ -306,7 +307,7 @@ export async function routeGestion(ctx: Contexte, req: IncomingMessage, res: Ser
 	}
 	if (r0 === "jetons" && seg.length === 2 && m === "DELETE") {
 		const info = ctx.base.jetonParId(r1);
-		if (!info || info.projet !== projet || info.revoque) throw absent("jeton introuvable ou déjà révoqué");
+		if (!info || info.projet !== projet || info.revoque) throw absent(tr("jeton introuvable ou déjà révoqué"));
 		ctx.base.revoquerJeton(r1);
 		ctx.flux.reverifier();
 		trace("jeton révoqué", r1, { nom: info.nom });

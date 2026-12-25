@@ -8,6 +8,7 @@
 // Le bloc donne aussi la phrase à dire à l'agent pour mettre à jour la CLI de son poste (vaevia update, ou la ligne
 // de <url>/vaevia pour une CLI d'avant la 0.4.0, qui n'a pas cette commande), relire la méthode et proposer de
 // refaire le cadrage du Wiki ; et le lien vers <url>/vaevia, où se trouve la ligne.
+import { tr } from "./langue.js";
 import { h, copier } from "./dom.js";
 
 export function phraseMiseAJour(url) {
@@ -48,19 +49,19 @@ export function blocBranchement(p, app) {
 		const etat = h("span", { class: "aide", role: "status", dataset: { role: etatRole } });
 		const bouton = h("button", { type: "button", dataset: { role: "copier-" + r }, on: { click: async () => {
 			selectionner(texte);
-			etat.textContent = await copier(phrase) ? "Copié." : "Sélectionné : copie avec Ctrl+C.";
-		} } }, "Copier");
+			etat.textContent = await copier(phrase) ? tr("Copié.") : tr("Sélectionné : copie avec Ctrl+C.");
+		} } }, tr("Copier"));
 		return [texte, h("div", { class: "actions" }, bouton, etat)];
 	};
 	const lien = h("a", { href: url + "/vaevia", target: "_blank", rel: "noopener", dataset: { role: "lien-installation" } }, url + "/vaevia");
 	const bloc = h("details", { class: "branchement", dataset: { role: "branchement" } },
-		h("summary", null, "Brancher un dépôt de code · mettre à jour la CLI"),
-		h("p", null, "Dis à ton agent de code (Claude Code, Codex…), ouvert dans le dossier du dépôt :"),
+		h("summary", null, tr("Brancher un dépôt de code · mettre à jour la CLI")),
+		h("p", null, tr("Dis à ton agent de code (Claude Code, Codex…), ouvert dans le dossier du dépôt :")),
 		...aCopier(phraseBranchement(url, p.id), "branchement", "etat-copie"),
-		h("p", { class: "aide" }, "Il faut la CLI « vaevia » dans le PATH du poste du code : la ligne d'installation de ", lien, " l'installe et l'y ajoute."),
-		h("p", null, "Mettre à jour la CLI d'un poste déjà branché (sa méthode et ses recettes comprises), puis le Wiki :"),
+		h("p", { class: "aide" }, tr("Il faut la CLI « vaevia » dans le PATH du poste du code : la ligne d'installation de "), lien, tr(" l'installe et l'y ajoute.")),
+		h("p", null, tr("Mettre à jour la CLI d'un poste déjà branché (sa méthode et ses recettes comprises), puis le Wiki :")),
 		...aCopier(phraseMiseAJour(url), "mise-a-jour", "etat-copie-mise-a-jour"),
-		h("p", { class: "aide" }, "Une CLI récente prévient d'elle-même quand le serveur en a une plus récente. Une CLI d'avant la 0.4.0 ne sait pas se mettre à jour : l'agent relance une fois la ligne de la page ci-dessus, ou toi dans un terminal du poste."));
+		h("p", { class: "aide" }, tr("Une CLI récente prévient d'elle-même quand le serveur en a une plus récente. Une CLI d'avant la 0.4.0 ne sait pas se mettre à jour : l'agent relance une fois la ligne de la page ci-dessus, ou toi dans un terminal du poste.")));
 	bloc.open = !replies().has(p.id);
 	bloc.addEventListener("toggle", () => retenir(p.id, !bloc.open));
 	return bloc;

@@ -1,5 +1,5 @@
-// Aide de la CLI en anglais (30/11/2026) : ce que « vaevia help » affiche. Les textes français restent dans la définition
-// des commandes (pour une version bilingue). Clé : le nom interne de la commande (anglais.ts donne son nom anglais).
+// Aide de la CLI en anglais (30/11/2026) : ce que « vaevia help » affiche sur un poste qui n'est pas en français (langue.ts).
+// Les textes français sont dans la définition des commandes. Clé : le nom interne de la commande (anglais.ts donne son nom anglais).
 // Les statuts des retours et des tickets (nouveau, pris, fait…) sont des données : ils restent tels quels.
 export type AideEn = { usage: string; resume: string; detail?: string; exemple: string };
 
@@ -12,9 +12,9 @@ export const ENTETE_AIDE_EN: string[] = [
 	"Connect a repository: the human tells their agent « Connect this repo to the feedback server <URL> (project <P>) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: <URL>/vaevia). »; " +
 		"§ 0 of the method runs « vaevia install » (login, AGENTS.md, Claude shortcut, .outil.json, first publish); without a terminal it stops on the code: show it to the human, then run the command it prints (… --yes).",
 	"Publish: « vaevia publish » (notes, exporter, upload); look at the published Wiki: « vaevia preview » (desktop, dark and 390 px screenshots, to look at). The method: « vaevia method ».",
-	"Update: when the server distributes another CLI, a command says so (« mise à jour disponible »): « vaevia update » (with the human's agreement), then read « vaevia method » again.",
+	"Update: when the server distributes another CLI, a command says so (« update available »): « vaevia update » (with the human's agreement), then read « vaevia method » again.",
 	"Process from the web interface: « vaevia watch -- <agent command> » (started once by the human on the code machine; vaevia help watch for the Claude Code example).",
-	"French command and option names (outil, brancher, --serveur…) are still accepted.",
+	"Message language: the one of the system, or VAEVIA_LANG=fr or en. French command and option names (outil, brancher, --serveur…) are still accepted.",
 ];
 
 const STATUTS_RETOURS = "Statuses (data, unchanged): nouveau (new), pris (taken), question, fait (done), refuse (refused).";
@@ -63,6 +63,13 @@ export const AIDE_EN: Record<string, AideEn> = {
 			"not found (LOCALAPPDATA or HOME undefined): the list only, no file written. <id>.json files written by a previous list and absent from the new one are removed (the folder mirrors the last list); other files are never touched. " +
 			"--json: { docs, rev, dossier, ecrits, retires } (dossier null and neither ecrits nor retires if nothing is written).",
 		exemple: "vaevia feedback list --status nouveau,pris   (files in <work>/retours, path printed)\n  vaevia feedback list --dir <work>/all",
+	},
+	"suivi": {
+		usage: "vaevia progress [--status a,b] [--json]",
+		resume: "per-card progress set by the team in the Wiki (for example what a new version has taken over): count per state, then each card",
+		detail: "Read only: the team sets a card's state in the Wiki, never an agent. The states are those declared by data.json (key « suivi », site/SCHEMA.md); « none »: cards without a state. " +
+			"--json: { titre, etats: [{ id, libelle }], fiches: [{ kind, ref, name, tab, etat, nom, le }] } (empty etat: nothing set).",
+		exemple: "vaevia progress --status a-reprendre,en-cours",
 	},
 	"capture": {
 		usage: "vaevia capture <id> [--json]",
@@ -143,7 +150,7 @@ export const AIDE_EN: Record<string, AideEn> = {
 		usage: "vaevia update [--server URL] [--json]",
 		resume: "replaces the CLI of this machine, method and recipes included, with the one the server distributes; then read vaevia method again",
 		detail: "Server: --server, otherwise the one in .outil.json, otherwise the one that installed the CLI. Runs the server's installer (<server>/vaevia/installer.mjs) on this CLI's folder: " +
-			"the token, .outil.json and the repository files do not change. A command says by itself when the server distributes another CLI (« mise à jour disponible »); vaevia status says it too. " +
+			"the token, .outil.json and the repository files do not change. A command says by itself when the server distributes another CLI (« update available »); vaevia status says it too. " +
 			"Refused for a CLI run from a clone of the tool's repository (git pull), and during a run started by the watch.",
 		exemple: "vaevia update",
 	},
@@ -168,8 +175,8 @@ export const AIDE_EN: Record<string, AideEn> = {
 	},
 	"methode": {
 		usage: "vaevia method [--path] [--json]",
-		resume: "prints the working method (METHODE.md of the tool); --path: its path only",
-		detail: "The file is found from the CLI's location (<tool>/methode/METHODE.md): AGENTS.md says « vaevia method » instead of a machine-specific path. With --json: { chemin, texte } ({ chemin } with --path).",
+		resume: "prints the working method (the tool's own document, in the system's language); --path: its path only",
+		detail: "The file is found from the CLI's location (<tool>/methode/METHODE.en.md, METHODE.md in French): AGENTS.md says « vaevia method » instead of a machine-specific path. With --json: { chemin, texte } ({ chemin } with --path).",
 		exemple: "vaevia method",
 	},
 	"veille": {

@@ -9,6 +9,7 @@
 //   #/admin                administration (admin)
 //   #/appairage[/<code>]   autoriser un poste (étape 3.5, § 2.2) ; sans code, un champ pour le taper
 // Aucune donnée du serveur n'est insérée comme HTML : tout passe par des nœuds texte (js/dom.js).
+import { tr, pl, langue, changerLangue } from "./js/langue.js";
 import { h, remplacer } from "./js/dom.js";
 import { lire, seg } from "./js/api.js";
 import { ouvrirProjet, fermerProjet, ecouter, actualiserMoi } from "./js/projet.js";
@@ -36,6 +37,15 @@ const ROUTES = [
 	[new RegExp(`^/p/${ID_PROJET}/membres$`), "membres"],
 ];
 
+// Textes fixes d'index.html (écrits en français) et bouton de l'autre langue.
+document.documentElement.lang = langue;
+for (const el of document.querySelectorAll("[data-tr]")) el.textContent = tr(el.textContent);
+for (const el of document.querySelectorAll("nav[aria-label]")) el.setAttribute("aria-label", tr(el.getAttribute("aria-label")));
+const autreLangue = document.getElementById("autre-langue"), versLangue = langue === "fr" ? "en" : "fr";
+autreLangue.textContent = versLangue.toUpperCase(); autreLangue.lang = versLangue;
+autreLangue.title = versLangue === "en" ? "Interface in English" : "Interface en français";
+autreLangue.addEventListener("click", () => changerLangue(versLangue));
+
 const vue = document.getElementById("vue");
 const navProjet = document.getElementById("nav-projet");
 const qui = document.getElementById("qui");
@@ -55,10 +65,10 @@ const app = {
 	projet: null,
 	noms: new Map(),
 	// Titre de l'onglet du navigateur : la vue, puis le projet ouvert (pas de nom de produit).
-	titre(t) { const p = this.projet && this.moi && this.moi.projets.find(x => x.id === this.projet.id); document.title = [t, p ? p.titre : ""].filter(Boolean).join(" · ") || "Accueil"; },
+	titre(t) { const p = this.projet && this.moi && this.moi.projets.find(x => x.id === this.projet.id); document.title = [t, p ? p.titre : ""].filter(Boolean).join(" · ") || tr("Accueil"); },
 	naviguer(hash) { if (location.hash === hash) afficher(); else location.hash = hash; },
 	// Nom d'un compte (auteur d'un retour) : connu par la liste des membres, ou soi-même ; sinon l'id.
-	nomCompte(id) { return id ? this.noms.get(id) || id : "inconnu"; },
+	nomCompte(id) { return id ? this.noms.get(id) || id : tr("inconnu"); },
 	retenirMembres(liste) { for (const m of liste) this.noms.set(m.compte, m.nom); },
 	async relireMoi() { this.moi = await lire("/api/moi"); },
 };
@@ -79,15 +89,15 @@ async function afficher() {
 	marquerBarre(route);
 	if (!route) {
 		fermerProjet(); app.projet = null; dessinerNavProjet(null);
-		app.titre("Page introuvable");
-		remplacer(vue, h("h1", { tabindex: "-1" }, "Page introuvable"), h("p", null, h("a", { href: "#/" }, "Retour à l'accueil")));
+		app.titre(tr("Page introuvable"));
+		remplacer(vue, h("h1", { tabindex: "-1" }, tr("Page introuvable")), h("p", null, h("a", { href: "#/" }, tr("Retour à l'accueil"))));
 		return focaliser();
 	}
 	// Étape 3.6 (§ A.2, point 19) : un projet s'ouvre sur son Wiki, comme depuis l'Accueil. Même adresse que l'onglet Wiki.
 	if (route === "wiki") {
 		fermerProjet(); app.projet = null; dessinerNavProjet(null);
 		const cible = `/p/${encodeURIComponent(params[0])}/`;
-		remplacer(vue, h("p", { role: "status" }, "Ouverture du Wiki…"));
+		remplacer(vue, h("p", { role: "status" }, tr("Ouverture du Wiki…")));
 		location.replace(cible);
 		return;
 	}
@@ -102,8 +112,8 @@ async function afficher() {
 			const id = params[0];
 			// Étape 3.9, E2 : un testeur externe n'a que le Wiki (le serveur lui refuse les autres vues) : on l'y envoie.
 			const pm = app.moi && app.moi.projets ? app.moi.projets.find(x => x.id === id) : null;
-			if (pm && pm.role === "testeur") { remplacer(vue, h("p", { role: "status" }, "Ouverture du Wiki…")); location.replace(pm.page); return; }
-			if (!app.projet || app.projet.id !== id) remplacer(vue, h("p", { class: "chargement", role: "status" }, "Chargement du projet…"));
+			if (pm && pm.role === "testeur") { remplacer(vue, h("p", { role: "status" }, tr("Ouverture du Wiki…"))); location.replace(pm.page); return; }
+			if (!app.projet || app.projet.id !== id) remplacer(vue, h("p", { class: "chargement", role: "status" }, tr("Chargement du projet…")));
 			const dejaOuvert = !!app.projet && app.projet.id === id;
 			const p = await ouvrirProjet(id);
 			if (n !== numeroAffichage) return;
@@ -131,9 +141,9 @@ async function afficher() {
 	} catch (err) {
 		if (n !== numeroAffichage) return;
 		fermerProjet(); app.projet = null; dessinerNavProjet(null);
-		app.titre("Impossible d'ouvrir cette page");
-		const texte = err.statut === 404 ? "Ce projet n'existe pas." : err.statut === 403 ? "Ton compte n'a pas accès à ce projet." : err.message;
-		remplacer(vue, h("h1", { tabindex: "-1" }, "Impossible d'ouvrir cette page"), h("p", { class: "message erreur", role: "alert" }, texte), h("p", null, h("a", { href: "#/" }, "Retour à l'accueil")));
+		app.titre(tr("Impossible d'ouvrir cette page"));
+		const texte = err.statut === 404 ? tr("Ce projet n'existe pas.") : err.statut === 403 ? tr("Ton compte n'a pas accès à ce projet.") : err.message;
+		remplacer(vue, h("h1", { tabindex: "-1" }, tr("Impossible d'ouvrir cette page")), h("p", { class: "message erreur", role: "alert" }, texte), h("p", null, h("a", { href: "#/" }, tr("Retour à l'accueil"))));
 		document.body.dataset.charge = "1";
 	}
 	focaliser();
@@ -163,10 +173,10 @@ function dessinerNavProjet(p, route) {
 	remplacer(navProjet,
 		h("span", { class: "projet-nom", title: titre }, titre),
 		h("ul", null,
-			h("li", null, h("a", { href: `/p/${encodeURIComponent(p.id)}/`, dataset: { role: "page-retours" } }, "Wiki")),
-			h("li", null, lien(`#/p/${p.id}/retours`, "Retours", courant("retours"), compte("compte-retours", "nouveaux"))),
-			h("li", null, lien(`#/p/${p.id}/kanban`, "Kanban", courant("kanban"), compte("compte-kanban", "a-faire"))),
-			m ? h("li", null, lien(`#/p/${p.id}/membres`, "Membres", courant("membres"))) : null));
+			h("li", null, h("a", { href: `/p/${encodeURIComponent(p.id)}/`, dataset: { role: "page-retours" } }, tr("Wiki"))),
+			h("li", null, lien(`#/p/${p.id}/retours`, tr("Retours"), courant("retours"), compte("compte-retours", "nouveaux"))),
+			h("li", null, lien(`#/p/${p.id}/kanban`, tr("Kanban"), courant("kanban"), compte("compte-kanban", "a-faire"))),
+			m ? h("li", null, lien(`#/p/${p.id}/membres`, tr("Membres"), courant("membres"))) : null));
 	compterNavProjet(p);
 }
 
@@ -184,12 +194,12 @@ function compterNavProjet(p) {
 	const questions = l.filter(r => r.donnees.status === "question").length;
 	const aTraiter = questions + l.filter(r => r.donnees.status === "nouveau").length;
 	const aFaire = p.tickets ? [...p.tickets.values()].filter(t => !t.illisible && t.donnees.statut === "a-faire").length : 0;
-	poser("compte-retours", aTraiter, `${aTraiter} à traiter${questions ? `, dont ${questions} question${questions > 1 ? "s" : ""}` : ""}`);
-	poser("compte-kanban", aFaire, `${aFaire} à faire`);
+	poser("compte-retours", aTraiter, tr`${aTraiter} à traiter${questions ? tr`, dont ${questions} question${pl(questions)}` : ""}`);
+	poser("compte-kanban", aFaire, tr`${aFaire} à faire`);
 }
 
 function dessinerDirect(p) {
-	const textes = { ouvert: "En direct", connexion: "Connexion au direct…", coupe: "Direct coupé : recharge la page" };
+	const textes = { ouvert: tr("En direct"), connexion: tr("Connexion au direct…"), coupe: tr("Direct coupé : recharge la page") };
 	direct.hidden = !p;
 	if (!p) return;
 	direct.className = "direct " + p.direct;
@@ -213,13 +223,13 @@ async function demarrer() {
 			return;
 		}
 		document.body.dataset.vue = "connexion";
-		app.titre("Connexion");
-		remplacer(vue, h("h1", { tabindex: "-1" }, "Connexion"),
+		app.titre(tr("Connexion"));
+		remplacer(vue, h("h1", { tabindex: "-1" }, tr("Connexion")),
 			err.statut === 401
 				? [formulaireConnexion(),
-					h("p", null, "Première fois : ouvre le lien d'invitation que tu as reçu."),
-					h("p", { dataset: { role: "texte-401" } }, "Pas encore de mot de passe, ou oublié : demande un lien de reconnexion à un mainteneur du projet (ou à l'admin), puis ouvre-le.")]
-				: h("p", null, err.statut === 403 ? "Cette interface s'ouvre avec un compte, pas avec un jeton d'agent." : err.message));
+					h("p", null, tr("Première fois : ouvre le lien d'invitation que tu as reçu.")),
+					h("p", { dataset: { role: "texte-401" } }, tr("Pas encore de mot de passe, ou oublié : demande un lien de reconnexion à un mainteneur du projet (ou à l'admin), puis ouvre-le."))]
+				: h("p", null, err.statut === 403 ? tr("Cette interface s'ouvre avec un compte, pas avec un jeton d'agent.") : err.message));
 		document.body.dataset.charge = "1";
 		return;
 	}

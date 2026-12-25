@@ -639,10 +639,12 @@ const VALEURS = true;
 // (un test « testAuthentification » garde le sien). false : aucun.
 const COMMENTAIRES = true;
 // Nouvelle version développée à côté (sa pile, ex. "React + Rust") ; "" s'il n'y en a pas. Seulement si l'humain ou les
-// documents du dépôt la mentionnent : elle ajoute les types de retour qui disent, fiche par fiche, ce qu'elle reprend.
+// documents du dépôt la mentionnent : elle ajoute les types de retour qui disent, fiche par fiche, ce qu'elle reprend, et
+// sur chaque fiche l'état de sa reprise (SUIVI), que l'équipe pose dans le Wiki. L'exporteur n'en remplit aucun.
 const NOUVELLE_VERSION = "";
 const CATS = [["bug", "Bug"], ["evolution", "Évolution"], ["question", "Question"],
 	...(NOUVELLE_VERSION ? [["reprendre", "À reprendre dans la nouvelle version"], ["revoir", "À revoir dans la nouvelle version"], ["pas-repris", "Pas dans la nouvelle version"]] : [])];
+const SUIVI = NOUVELLE_VERSION ? { titre: `Reprise dans ${NOUVELLE_VERSION}`.slice(0, 80), etats: [["a-reprendre", "À reprendre", "warn"], ["en-cours", "En cours", "accent"], ["repris", "Repris", "good"], ["pas-repris", "Ne sera pas repris", "muted"]] } : undefined;
 
 const out = process.argv.find(a => a.startsWith("--out="))?.slice(6);
 if (!out || path.resolve(out).startsWith(root + path.sep)) { console.error("--out=<chemin hors dépôt> obligatoire"); process.exit(2); }
@@ -1340,7 +1342,7 @@ if (vueEnsemble.length) sectionsArchi.push({ id: "vue-d-ensemble", title: "Vue d
 	}
 	if (items.length) sectionsArchi.push({ id: "classes-par-module", title: "Classes par module", items });
 }
-if (sectionsArchi.length) tabs.push({ id: "architecture", label: "Architecture", galerie: true,
+if (sectionsArchi.length) tabs.push({ id: "architecture", label: "Architecture", galerie: true, ...(SUIVI ? { suivi: false } : {}),
 	intro: "Schémas calculés à partir du code, sans le compiler : dépendances entre modules, classes d'un module, connexions signal → slot, cibles de construction. Une flèche va de ce qui utilise vers ce qui est utilisé ; en pointillé rouge, une dépendance circulaire. Clique sur un schéma pour l'agrandir et poser un retour à l'endroit voulu ; les couplages chiffrés sont sous « Détails ».",
 	sections: sectionsArchi });
 const sectionsTests = [...new Set([...suites.values()].map(s => path.posix.dirname(s.fichier)))].sort().map(d => ({ id: ancre(d), title: d === "." ? "racine" : d,
@@ -1403,12 +1405,12 @@ const sectionsDeps = [
 ].filter(s => s.items.length);
 // Une même cible déclarée deux fois (CMake et qmake) : une fiche.
 for (const s of sectionsDeps) s.items = s.items.filter((x, i, l) => l.findIndex(y => ancre(y.id) === ancre(x.id)) === i);
-if (sectionsDeps.length) tabs.push({ id: "dependances", label: "Dépendances", intro: "Sous-modules (commit fixé, nom du dépôt sans son adresse), modules Qt, bibliothèques et cibles, lus dans .gitmodules, CMake, qmake, vcpkg et Conan.", sections: sectionsDeps });
+if (sectionsDeps.length) tabs.push({ id: "dependances", label: "Dépendances", ...(SUIVI ? { suivi: false } : {}), intro: "Sous-modules (commit fixé, nom du dépôt sans son adresse), modules Qt, bibliothèques et cibles, lus dans .gitmodules, CMake, qmake, vcpkg et Conan.", sections: sectionsDeps });
 
 const commit = git("rev-parse", "--short", "HEAD") || "hors git";
 const data = { title: TITRE, subtitle: `Carte du code · ${commit}${NOUVELLE_VERSION ? ` · nouvelle version en parallèle : ${NOUVELLE_VERSION}` : ""}`, generated: new Date().toISOString(),
 	kinds: { ecran: "Écran", fonction: "Fonction", classe: "Classe", module: "Module", test: "Tests", config: "Configuration", dependance: "Dépendance", cible: "Cible", schema: "Schéma" },
-	ui: { fb: { cats: CATS } }, tabs };
+	ui: { fb: { cats: CATS } }, suivi: SUIVI, tabs };
 fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
 fs.writeFileSync(out, JSON.stringify(data, null, "\t"));
 const n = tabs.reduce((t, o) => t + o.sections.reduce((u, s) => u + s.items.length, 0), 0);

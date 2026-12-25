@@ -9,6 +9,7 @@
 // obtenirJeton() sert aussi à « importer-artifact --authorize » (jeton ponctuel gardé en mémoire) et servira à
 // « vaevia install » (§ 3). Le code d'appareil vaut un jeton tant que l'appairage n'est pas livré : il n'est jamais
 // affiché, ni recopié dans un message.
+import { tr } from "./langue.ts";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -38,7 +39,7 @@ export type Livraison = { jeton: string; projet: string; role: string; nom: stri
 export type Issue = { etat: "attente"; entree: EntreeAppairage } | { etat: "livre"; livraison: Livraison };
 
 export const urlAppairage = (serveur: string, code: string): string => {
-	if (!CODE_UTILISATEUR.test(code)) throw erreur("code d'appairage reçu du serveur invalide (XXXX-XXXX attendu) : rien n'est ouvert");
+	if (!CODE_UTILISATEUR.test(code)) throw erreur(tr("code d'appairage reçu du serveur invalide (XXXX-XXXX attendu) : rien n'est ouvert"));
 	return `${serveur}/appairage?code=${code}`;
 };
 
@@ -47,7 +48,7 @@ export const urlAppairage = (serveur: string, code: string): string => {
 // un chiffre, sans caractère de contrôle, ni < ni >.
 export function validerPoste(v: unknown): string {
 	const s = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
-	if (!s || s.length > 60 || /[\u0000-\u001f\u007f<>\uFFFD]/.test(s) || !/[\p{L}\p{N}]/u.test(s)) throw usage("--machine : 1 à 60 caractères dont une lettre ou un chiffre, sans < ni >");
+	if (!s || s.length > 60 || /[\u0000-\u001f\u007f<>\uFFFD]/.test(s) || !/[\p{L}\p{N}]/u.test(s)) throw usage(tr("--machine : 1 à 60 caractères dont une lettre ou un chiffre, sans < ni >"));
 	return s;
 }
 export function posteParDefaut(): string {
@@ -114,7 +115,7 @@ export function commandeNavigateur(env: Env, url: string, plateforme = process.p
 export function ouvrirNavigateur(ctx: Contexte, url: string): void {
 	const test = ctx.env.OUTIL_TEST_NAVIGATEUR;
 	if (test) { try { fs.appendFileSync(test, url + "\n"); } catch { } return; }
-	const echec = () => ctx.stderr("navigateur non ouvert : ouvre l'adresse ci-dessus à la main");
+	const echec = () => ctx.stderr(tr("navigateur non ouvert : ouvre l'adresse ci-dessus à la main"));
 	const c = commandeNavigateur(ctx.env, url);
 	if (!c) return echec();
 	const [prog, args] = c;
@@ -130,12 +131,12 @@ type Demande = { serveur: string; projet: string | null; role: RoleAppairage; us
 async function demanderAppairage(ctx: Contexte, d: Demande): Promise<EntreeAppairage> {
 	const corps = { poste: d.poste, role: d.role, usage: d.usage, ...(d.projet ? { projet: d.projet } : {}) };
 	const r = await appelServeur(ctx, d.serveur, "POST", "/api/appairage", { corps: JSON.stringify(corps) });
-	if (r.status === 404) throw erreur(`${d.serveur} ne connaît pas l'appairage (serveur antérieur à l'étape 3.5, ou mauvaise adresse) : mettre le serveur à jour, ou utiliser « vaevia login »`, { statut: 404 });
-	if (r.status === 429) throw erreur(`429 : ${coupe(r.corps?.message || "trop d'appairages en cours", 200)}`, { statut: 429, code: r.corps?.code || "quota_exceeded" });
+	if (r.status === 404) throw erreur(tr`${d.serveur} ne connaît pas l'appairage (serveur antérieur à l'étape 3.5, ou mauvaise adresse) : mettre le serveur à jour, ou utiliser « vaevia login »`, { statut: 404 });
+	if (r.status === 429) throw erreur(`429 : ${coupe(r.corps?.message || tr("trop d'appairages en cours"), 200)}`, { statut: 429, code: r.corps?.code || "quota_exceeded" });
 	if (r.status !== 201) throw erreurHttp({ status: r.status, corps: r.corps ?? { message: r.texte.slice(0, 300) } });
 	const c = r.corps || {};
 	if (typeof c.code_appareil !== "string" || !CODE_APPAREIL.test(c.code_appareil) || typeof c.code !== "string" || typeof c.expire !== "string" || isNaN(Date.parse(c.expire)))
-		throw erreur(`réponse inattendue du serveur à la demande d'appairage : vérifier l'adresse ${d.serveur}`, { statut: r.status, code: "reponse_inattendue" });
+		throw erreur(tr`réponse inattendue du serveur à la demande d'appairage : vérifier l'adresse ${d.serveur}`, { statut: r.status, code: "reponse_inattendue" });
 	const intervalle = Number(c.intervalle) > 0 && Number(c.intervalle) <= 60 ? Number(c.intervalle) : 2;
 	return { code_appareil: c.code_appareil, code: c.code, url: urlAppairage(d.serveur, c.code), expire: c.expire, intervalle, poste: d.poste, role: d.role, usage: d.usage, projet: d.projet, cree: new Date().toISOString(), depot: path.resolve(ctx.cwd) };
 }
@@ -151,20 +152,20 @@ async function interroger(ctx: Contexte, d: Demande, entree: EntreeAppairage, re
 	if (r.status === 429 && r.corps?.code === "slow_down") return { etat: "ralentir" };
 	if (r.status === 410) {
 		retirer();
-		if (r.corps?.code === "refused") throw droits(`appairage refusé (code ${entree.code}) : ${coupe(r.corps?.message || "refusé dans le navigateur", 200)}. Rien n'est enregistré ; s'arrêter et en parler à l'humain. Après son accord, relancer : « ${relanceSans} ».`, { etat: "refuse", statut: 410, code: "refused" });
+		if (r.corps?.code === "refused") throw droits(tr`appairage refusé (code ${entree.code}) : ${coupe(r.corps?.message || tr("refusé dans le navigateur"), 200)}. Rien n'est enregistré ; s'arrêter et en parler à l'humain. Après son accord, relancer : « ${relanceSans} ».`, { etat: "refuse", statut: 410, code: "refused" });
 		return { etat: "expire" };
 	}
 	if (r.status === 200) {
 		const c = r.corps || {};
 		retirer();
 		if (typeof c.jeton !== "string" || !FORME_JETON.test(c.jeton) || typeof c.projet !== "string" || !ID_PROJET.test(c.projet))
-			throw erreur("réponse inattendue du serveur à la livraison (jeton absent ou mal formé, valeur non affichée) : relancer la demande", { statut: 200, code: "reponse_inattendue" });
+			throw erreur(tr("réponse inattendue du serveur à la livraison (jeton absent ou mal formé, valeur non affichée) : relancer la demande"), { statut: 200, code: "reponse_inattendue" });
 		return { etat: "livre", livraison: { jeton: c.jeton, projet: c.projet, role: String(c.role || ""), nom: String(c.nom || ""), pour: { id: String(c.pour?.id || ""), nom: String(c.pour?.nom || "") }, usage: String(c.usage || d.usage), expire: typeof c.expire === "string" ? c.expire : null } };
 	}
 	throw erreurHttp({ status: r.status, corps: r.corps ?? { message: r.texte.slice(0, 300) } });
 }
 const erreurExpire = (entree: EntreeAppairage, relanceSans: string) =>
-	erreur(`appairage expiré (code ${entree.code}) sans clic « Autoriser » : relancer la demande (« ${relanceSans} »)`, { etat: "expire", code: entree.code });
+	erreur(tr`appairage expiré (code ${entree.code}) sans clic « Autoriser » : relancer la demande (« ${relanceSans} »)`, { etat: "expire", code: entree.code });
 
 // Interroge le serveur toutes les « intervalle » secondes jusqu'à la livraison, au refus, à l'expiration ou au délai.
 // Un slow_down (429) allonge l'intervalle d'autant (RFC 8628 § 3.5). Délai dépassé : l'entrée de appairages.json est
@@ -180,7 +181,7 @@ async function attendreLivraison(ctx: Contexte, d: Demande, entree: EntreeAppair
 		if (r.etat === "expire") throw erreurExpire(entree, relanceSans);
 		if (r.etat === "ralentir") pas += base;
 	} while (Date.now() + pas <= fin);
-	throw erreur(`toujours en attente du clic « Autoriser » après ${delaiS} s (code ${entree.code}, valable jusqu'à ${dateLocale(entree.expire)}) : rien n'est enregistré. Relance « ${relance} » après le clic.`,
+	throw erreur(tr`toujours en attente du clic « Autoriser » après ${delaiS} s (code ${entree.code}, valable jusqu'à ${dateLocale(entree.expire)}) : rien n'est enregistré. Relance « ${relance} » après le clic.`,
 		{ etat: "attente", code: entree.code, url: entree.url, expire: entree.expire });
 }
 
@@ -195,11 +196,11 @@ export async function obtenirJeton(ctx: Contexte, p: ParametresAppairage): Promi
 	if (entree && !(Date.parse(entree.expire) > Date.now())) {
 		ecrireEntreeAppairage(ctx.env, p.serveur, p.projet, p.usage, null);
 		entree = null;
-		if (p.attendre) throw erreur(`l'appairage en cours a expiré sans clic « Autoriser » : relancer « ${p.relanceSans} »`, { etat: "expire" });
+		if (p.attendre) throw erreur(tr`l'appairage en cours a expiré sans clic « Autoriser » : relancer « ${p.relanceSans} »`, { etat: "expire" });
 	}
 	let nouveau = false;
 	if (p.attendre) {
-		if (!entree) throw erreur(`rien à attendre : aucun appairage en cours pour ${p.projet ? `le projet ${p.projet}` : "ce poste"} sur ${p.serveur} ; lancer d'abord « ${p.relanceSans} »`, { etat: "aucun" });
+		if (!entree) throw erreur(tr`rien à attendre : aucun appairage en cours pour ${p.projet ? tr`le projet ${p.projet}` : tr("ce poste")} sur ${p.serveur} ; lancer d'abord « ${p.relanceSans} »`, { etat: "aucun" });
 	} else {
 		if (entree && (entree.role !== p.role || entree.poste !== p.poste)) entree = null;
 		if (entree) {
@@ -213,15 +214,15 @@ export async function obtenirJeton(ctx: Contexte, p: ParametresAppairage): Promi
 			nouveau = true;
 		}
 	}
-	ctx.stderr(`Ouvre ${entree.url} et vérifie le code ${entree.code}`);
+	ctx.stderr(tr`Ouvre ${entree.url} et vérifie le code ${entree.code}`);
 	if (nouveau && !p.sansNavigateur) ouvrirNavigateur(ctx, entree.url);
 	if (!p.attendre && (p.sansAttendre || !ctx.terminal)) {
 		// « --wait » n'est cité que si la relance le contient (vaevia install relance par --yes).
-		ctx.stderr(`En attente du clic « Autoriser ». Rien d'autre n'est fait. ${/(^| )--wait( |$)/.test(p.relance) ? "Relance avec --wait après le clic" : "Relance après le clic"} : ${p.relance} (code valable jusqu'à ${dateLocale(entree.expire)}).`);
+		ctx.stderr(tr`En attente du clic « Autoriser ». Rien d'autre n'est fait. ${/(^| )--wait( |$)/.test(p.relance) ? tr("Relance avec --wait après le clic") : tr("Relance après le clic")} : ${p.relance} (code valable jusqu'à ${dateLocale(entree.expire)}).`);
 		return { etat: "attente", entree };
 	}
 	const delai = p.delai ?? (ctx.terminal ? DELAI_TERMINAL_S : DELAI_SANS_TERMINAL_S);
-	ctx.stderr(`en attente du clic « Autoriser » (${delai} s au plus)…`);
+	ctx.stderr(tr`en attente du clic « Autoriser » (${delai} s au plus)…`);
 	return { etat: "livre", livraison: await attendreLivraison(ctx, p, entree, delai, p.relance, p.relanceSans) };
 }
 
@@ -243,7 +244,7 @@ const citer = (a: string) => /[\s"]/.test(a) || !a ? JSON.stringify(a) : a;
 // Le cœur de « vaevia connect », réutilisable (vaevia install, § 3) : rend « attente » (code affiché, rien d'écrit
 // d'autre que appairages.json) ou le résultat d'un branchement réussi (.outil.json écrit s'il manque, jeton enregistré).
 export async function brancher(ctx: Contexte, o: OptionsBrancher): Promise<AttenteBrancher | ResultatBrancher> {
-	if (o.attendre && o.sansAttendre) throw usage("--wait ou --no-wait (un seul des deux)");
+	if (o.attendre && o.sansAttendre) throw usage(tr("--wait ou --no-wait (un seul des deux)"));
 	const ecrireConfig = o.ecrireConfig !== false;
 	const chemin = chercherConfig(ctx.cwd);
 	const existant = chemin ? lireFichierConfig(chemin) : null;
@@ -263,18 +264,18 @@ export async function brancher(ctx: Contexte, o: OptionsBrancher): Promise<Atten
 		// Plusieurs : ceux du serveur de l'installation locale, s'il y en a un (comportement d'avant).
 		if (l.length > 1 && inst) l = l.filter(c => c.serveur === inst.serveur).length === 1 ? l.filter(c => c.serveur === inst.serveur) : [];
 		if (l.length === 1) { serveurBrut = l[0].serveur; projetBrut = l[0].projet ?? undefined; reprise = true; }
-		else if (l.length > 1 && !sv) throw usage(`plusieurs appairages en cours (${l.map(c => `${c.projet ?? "projet à choisir"} sur ${c.serveur}`).join(" ; ")}) : préciser --server et --project`);
+		else if (l.length > 1 && !sv) throw usage(tr`plusieurs appairages en cours (${l.map(c => tr`${c.projet ?? tr("projet à choisir")} sur ${c.serveur}`).join(" ; ")}) : préciser --server et --project`);
 	}
 	const installation = !serveurBrut ? serveurInstallation(ctx.env) : null;
 	serveurBrut ??= installation?.serveur;
-	if (!serveurBrut) throw usage(`aucun serveur : --server URL, ou un ${FICHIER_CONFIG} avec « serveur », ou l'installation locale (${fichierInstallation(ctx.env) || "installation.json"} introuvable)`);
+	if (!serveurBrut) throw usage(tr`aucun serveur : --server URL, ou un ${FICHIER_CONFIG} avec « serveur », ou l'installation locale (${fichierInstallation(ctx.env) || "installation.json"} introuvable)`);
 	const serveur = normaliserServeur(serveurBrut);
 	const projet = projetBrut ?? null;
 	if (projet !== null && !ID_PROJET.test(projet)) throw usage("--project : [a-z0-9-]{1,40}");
 	if (existant && ((existant.serveur && normaliserServeur(existant.serveur) !== serveur) || (existant.projet && existant.projet !== projet)))
 		throw usage(MESSAGE_AUTRE_PROJET(chemin!, existant.projet, existant.serveur));
 	const role = (o.role ?? "agent") as RoleAppairage;
-	if (!(ROLES_APPAIRAGE as readonly string[]).includes(role)) throw usage("--role : agent ou mainteneur");
+	if (!(ROLES_APPAIRAGE as readonly string[]).includes(role)) throw usage(tr("--role : agent ou mainteneur"));
 	const poste = o.poste !== undefined ? validerPoste(o.poste) : posteParDefaut();
 	// .outil.json à écrire (créé ou complété) : jamais par un lien ou une jonction, refusé avant tout appairage.
 	const configuration = chemin ?? path.join(ctx.cwd, FICHIER_CONFIG);
@@ -285,10 +286,10 @@ export async function brancher(ctx: Contexte, o: OptionsBrancher): Promise<Atten
 	lireJetons(fichier);
 	const relanceSans = o.relanceSans ?? ["vaevia connect", "--server", serveur, ...(projet ? ["--project", projet] : []), ...(o.role ? ["--role", role] : []), ...(o.poste !== undefined ? ["--machine", citer(poste)] : [])].join(" ");
 	const relance = o.relance ?? relanceSans.replace(/^vaevia connect/, "vaevia connect --wait");
-	const source = o.serveur ? "" : existant?.serveur ? ` (lus dans ${chemin})` : installation ? ` (serveur de l'installation locale, ${installation.fichier})` : reprise ? " (appairage en cours)" : "";
+	const source = o.serveur ? "" : existant?.serveur ? tr` (lus dans ${chemin})` : installation ? tr` (serveur de l'installation locale, ${installation.fichier})` : reprise ? tr(" (appairage en cours)") : "";
 	// Toujours dire, AVANT tout envoi, à quel serveur on s'adresse (un .outil.json d'un dépôt cloné peut désigner
 	// n'importe quel serveur).
-	ctx.stderr(`appairage de ce poste (« ${poste} », rôle ${role}) avec ${serveur}, ${projet ? `projet ${projet}` : "projet choisi dans le navigateur"}${source}`);
+	ctx.stderr(tr`appairage de ce poste (« ${poste} », rôle ${role}) avec ${serveur}, ${projet ? tr`projet ${projet}` : tr("projet choisi dans le navigateur")}${source}`);
 	const issue = await obtenirJeton(ctx, { serveur, projet, role, usage: "permanent", poste, attendre: !!o.attendre, sansAttendre: !!o.sansAttendre, delai: o.delai, sansNavigateur: !!o.sansNavigateur,
 		relance, relanceSans });
 	if (issue.etat === "attente") return { etat: "attente", code: issue.entree.code, url: issue.entree.url, expire: issue.entree.expire, relance };
@@ -297,10 +298,10 @@ export async function brancher(ctx: Contexte, o: OptionsBrancher): Promise<Atten
 	// le serveur sans que personne ne le tienne.
 	const abandonner = async (message: string, details: Record<string, unknown> = {}) => {
 		const ok = await revoquerJeton(ctx, serveur, l.projet, l.jeton);
-		throw erreur(`${message} Rien n'est enregistré ; ${ok ? "le jeton reçu a été révoqué" : "le jeton reçu n'a pas pu être révoqué : le révoquer dans la vue Membres"}.`, { projetAutorise: l.projet, jetonRevoque: ok, ...details });
+		throw erreur(tr`${message} Rien n'est enregistré ; ${ok ? tr("le jeton reçu a été révoqué") : tr("le jeton reçu n'a pas pu être révoqué : le révoquer dans la vue Membres")}.`, { projetAutorise: l.projet, jetonRevoque: ok, ...details });
 	};
-	if (existant?.projet && existant.projet !== l.projet) await abandonner(MESSAGE_AUTRE_PROJET(chemin!, existant.projet, existant.serveur ?? serveur) + ` (projet autorisé dans le navigateur : ${l.projet}).`);
-	if (projet && projet !== l.projet) await abandonner(`le projet autorisé dans le navigateur (${l.projet}) n'est pas celui demandé (${projet}) : relancer et choisir ${projet} (« ${relanceSans} »).`);
+	if (existant?.projet && existant.projet !== l.projet) await abandonner(MESSAGE_AUTRE_PROJET(chemin!, existant.projet, existant.serveur ?? serveur) + tr` (projet autorisé dans le navigateur : ${l.projet}).`);
+	if (projet && projet !== l.projet) await abandonner(tr`le projet autorisé dans le navigateur (${l.projet}) n'est pas celui demandé (${projet}) : relancer et choisir ${projet} (« ${relanceSans} »).`);
 	let cree = false;
 	const ancien = lireJetons(fichier)[serveur]?.[l.projet];
 	try {
@@ -321,7 +322,7 @@ export async function brancher(ctx: Contexte, o: OptionsBrancher): Promise<Atten
 			const tous = lireJetons(fichier);
 			if (tous[serveur]?.[l.projet] === l.jeton) { if (typeof ancien === "string") tous[serveur][l.projet] = ancien; else delete tous[serveur][l.projet]; ecrireFichierUtilisateur(fichier, tous); }
 		} catch { }
-		await abandonner(`jeton reçu mais pas enregistré (${coupe(e instanceof Error ? e.message : String(e), 200)}).`);
+		await abandonner(tr`jeton reçu mais pas enregistré (${coupe(e instanceof Error ? e.message : String(e), 200)}).`);
 	}
 	return { etat: "branche", serveur, projet: l.projet, role: l.role, nom: l.nom, pour: l.pour, configuration, configurationCreee: cree, fichierJetons: fichier };
 }
@@ -345,12 +346,12 @@ export const COMMANDES_APPAIRAGE: Commande[] = [
 				delai: opt.delai !== undefined ? secondesOption(opt.delai, "delai", 3600) : undefined,
 			});
 			if (r.etat === "attente") {
-				emettre(ctx, r, [`code ${r.code} : en attente du clic « Autoriser » sur ${r.url} (valable jusqu'à ${dateLocale(r.expire)}).`,
-					"Rien d'autre n'est fait. Montre ce code à l'humain ; après son clic, relance : " + r.relance]);
+				emettre(ctx, r, [tr`code ${r.code} : en attente du clic « Autoriser » sur ${r.url} (valable jusqu'à ${dateLocale(r.expire)}).`,
+					tr("Rien d'autre n'est fait. Montre ce code à l'humain ; après son clic, relance : ") + r.relance]);
 				return CODES.ok;
 			}
-			emettre(ctx, r, [`branché : ${r.projet} sur ${r.serveur}, jeton « ${r.nom} » (rôle ${r.role}${r.pour.nom ? `, pour ${r.pour.nom}` : ""})`,
-				`configuration : ${r.configuration}${r.configurationCreee ? " (créée, à commiter)" : ""}`, `jeton enregistré dans ${r.fichierJetons}`]);
+			emettre(ctx, r, [tr`branché : ${r.projet} sur ${r.serveur}, jeton « ${r.nom} » (rôle ${r.role}${r.pour.nom ? tr`, pour ${r.pour.nom}` : ""})`,
+				tr`configuration : ${r.configuration}${r.configurationCreee ? tr(" (créée, à commiter)") : ""}`, tr`jeton enregistré dans ${r.fichierJetons}`]);
 			return CODES.ok;
 		},
 	},

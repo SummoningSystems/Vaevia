@@ -12,6 +12,7 @@ export const COMMANDES_EN: Record<string, string> = {
 	"retours voir": "feedback show",
 	"retours repondre": "feedback reply",
 	"capture": "capture",
+	"suivi": "progress",
 	"export envoyer": "export send",
 	"notes envoyer": "notes send",
 	"notes liste": "notes list",

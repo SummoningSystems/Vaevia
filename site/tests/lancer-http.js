@@ -105,7 +105,7 @@ function couperUnFlux(base, projet, cookie) {
 async function demarrerEdge(profil) {
 	fs.rmSync(profil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 	fs.mkdirSync(profil, { recursive: true });
-	edge = spawn(navigateur, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0",
+	edge = spawn(navigateur, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--lang=fr", "--accept-lang=fr", "--remote-debugging-port=0",
 		`--user-data-dir=${profil}`, "--window-size=1280,900", "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
 		"--disable-backgrounding-occluded-windows", "--disable-extensions", "about:blank"], { stdio: "ignore", windowsHide: true });
 	edge.on("error", e => journal("navigateur : " + e.message));

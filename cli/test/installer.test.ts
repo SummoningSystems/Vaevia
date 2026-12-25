@@ -6,6 +6,7 @@
 // tools/site-retours avec un faux export.mjs (réussite, puis échec rapporté, clé gardée) ; .outil.json complété sans
 // perdre de clé ; aucune opération Git d'écriture ; aucun jeton dans les sorties ni dans les fichiers du dépôt.
 // Lancement : WDD_TESTS_TMP=<dossier hors dépôt> node --test "cli/test/*.test.ts"
+import "./francais.ts";
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

@@ -5,6 +5,7 @@
 // autre projet, jeton ponctuel en mémoire et révoqué même si l'import échoue. Aucun jeton ni code d'appareil dans
 // stdout ou stderr ; jamais de vrai navigateur (OUTIL_TEST_NAVIGATEUR).
 // Lancement : WDD_TESTS_TMP=<dossier hors dépôt> node --test "cli/test/*.test.ts"
+import "./francais.ts";
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

@@ -1,6 +1,7 @@
 // Actions sur un ticket, partagées par le Kanban et la vue Ticket : prendre, rendre, revue, renvoyer, rouvrir,
 // fermer (dialogue des retours), supprimer. Chaque écriture porte la version lue ; un 409 affiche « Quelqu'un a modifié
 // ce ticket entre-temps » et recharge le ticket.
+import { tr } from "./langue.js";
 import { h, court } from "./dom.js";
 import { ecrire, seg } from "./api.js";
 import { MESSAGE_409, LIBELLE_STATUT_RETOUR, reponseParDefaut, zoneMessage, nomPersonne } from "./commun.js";
@@ -13,7 +14,7 @@ export async function signalerErreur(p, id, err, msg) {
 	if (err.statut === 409) {
 		// prendre un ticket tenu par un autre : 409 avec la raison du serveur (« ticket tenu par … »).
 		const tenu = /tenu par/.test(err.message);
-		msg.dire(tenu ? err.message.charAt(0).toUpperCase() + err.message.slice(1) + "." : MESSAGE_409 + ". Le ticket a été rechargé.", "erreur");
+		msg.dire(tenu ? err.message.charAt(0).toUpperCase() + err.message.slice(1) + "." : MESSAGE_409 + tr(". Le ticket a été rechargé."), "erreur");
 		try { await relireTicket(p, id); } catch { }
 		return;
 	}
@@ -41,7 +42,7 @@ export async function agir(p, doc, action, msg, statut) {
 		else if (action === "forcer") await ecrire("POST", base(p, id) + "/prendre", { version: doc.version, forcer: true });
 		else if (action === "supprimer") await ecrire("DELETE", base(p, id) + "?version=" + doc.version);
 		else await ecrire("POST", base(p, id) + "/" + action, { version: doc.version });
-		const quoi = { prendre: "pris", forcer: "pris de force", rendre: "rendu", rouvrir: "rouvert", supprimer: "supprimé", statut: statut === "en-revue" ? "passé en revue" : "renvoyé en cours" }[action];
+		const quoi = { prendre: tr("pris"), forcer: tr("pris de force"), rendre: tr("rendu"), rouvrir: tr("rouvert"), supprimer: tr("supprimé"), statut: statut === "en-revue" ? tr("passé en revue") : tr("renvoyé en cours") }[action];
 		msg.dire(`${id} ${quoi}.`, "succes");
 		return true;
 	} catch (err) {
@@ -60,21 +61,21 @@ export function dialogueFermer(p, doc) {
 		const cases = lies.map(({ id, r }) => {
 			const c = h("input", { type: "checkbox", id: "fr-" + id, checked: !!r, disabled: !r, dataset: { id } });
 			return h("li", { class: "case" }, c, h("label", { for: "fr-" + id },
-				r ? `${r.donnees.name || r.donnees.ref} : ${court(r.donnees.text, 100)} (${LIBELLE_STATUT_RETOUR[r.donnees.status] || r.donnees.status})` : `${id} (retour supprimé)`));
+				r ? tr`${r.donnees.name || r.donnees.ref} : ${court(r.donnees.text, 100)} (${LIBELLE_STATUT_RETOUR[r.donnees.status] || r.donnees.status})` : tr`${id} (retour supprimé)`));
 		});
 		const reponse = h("textarea", { rows: "3", id: "fr-reponse" });
 		reponse.value = reponseParDefaut(t);
-		const bouton = h("button", { type: "submit", class: "principal" }, "Fermer le ticket");
+		const bouton = h("button", { type: "submit", class: "principal" }, tr("Fermer le ticket"));
 		const d = h("dialog", { class: "dialogue large", "aria-labelledby": "fr-titre", dataset: { role: "fermer" } });
 		const sortir = v => { if (d.open) d.close(); d.remove(); fin(v); };
 		const form = h("form", { method: "dialog", class: "formulaire" },
-			h("h2", { id: "fr-titre" }, `Fermer ${t.id}`),
-			h("p", null, t.pris_par ? `Fait par ${nomPersonne(t.pris_par)}.` : ""),
-			lies.length ? h("fieldset", null, h("legend", null, "Retours à passer à « fait »"), h("ul", { class: "liste-cases" }, cases))
-				: h("p", null, "Aucun retour lié."),
-			h("div", { class: "champ" }, h("label", { for: "fr-reponse" }, "Réponse aux retours"), reponse),
+			h("h2", { id: "fr-titre" }, tr`Fermer ${t.id}`),
+			h("p", null, t.pris_par ? tr`Fait par ${nomPersonne(t.pris_par)}.` : ""),
+			lies.length ? h("fieldset", null, h("legend", null, tr("Retours à passer à « fait »")), h("ul", { class: "liste-cases" }, cases))
+				: h("p", null, tr("Aucun retour lié.")),
+			h("div", { class: "champ" }, h("label", { for: "fr-reponse" }, tr("Réponse aux retours")), reponse),
 			msg,
-			h("div", { class: "actions" }, bouton, h("button", { type: "button", on: { click: () => sortir(false) } }, "Annuler")));
+			h("div", { class: "actions" }, bouton, h("button", { type: "button", on: { click: () => sortir(false) } }, tr("Annuler"))));
 		form.addEventListener("submit", async e => {
 			e.preventDefault();
 			msg.effacer();
@@ -86,10 +87,10 @@ export function dialogueFermer(p, doc) {
 				for (const c of disparues) {
 					c.checked = false; c.disabled = true;
 					const l = form.querySelector(`label[for="${CSS.escape(c.id)}"]`);
-					if (l) l.textContent = `${c.dataset.id} (retour supprimé)`;
+					if (l) l.textContent = tr`${c.dataset.id} (retour supprimé)`;
 				}
 				bouton.disabled = false;
-				msg.dire(`Retour supprimé entre-temps : ${disparues.map(c => c.dataset.id).join(", ")}. Il est décoché : vérifie et ferme à nouveau.`, "erreur");
+				msg.dire(tr`Retour supprimé entre-temps : ${disparues.map(c => c.dataset.id).join(", ")}. Il est décoché : vérifie et ferme à nouveau.`, "erreur");
 				bouton.focus();
 				return;
 			}
@@ -101,10 +102,10 @@ export function dialogueFermer(p, doc) {
 			} catch (err) {
 				bouton.disabled = false;
 				if (err.statut === 409 && err.corps && err.corps.id && err.corps.id !== t.id) {
-					msg.dire(`Le retour « ${court(err.corps.document?.donnees?.name || err.corps.id, 60)} » a changé entre-temps. Les retours ont été rechargés : vérifie et ferme à nouveau.`, "erreur");
+					msg.dire(tr`Le retour « ${court(err.corps.document?.donnees?.name || err.corps.id, 60)} » a changé entre-temps. Les retours ont été rechargés : vérifie et ferme à nouveau.`, "erreur");
 					try { await relireRetours(p); } catch { }
 				} else if (err.statut === 409) {
-					msg.dire(MESSAGE_409 + ". Le ticket a été rechargé : vérifie et ferme à nouveau.", "erreur");
+					msg.dire(MESSAGE_409 + tr(". Le ticket a été rechargé : vérifie et ferme à nouveau."), "erreur");
 					try { await relireTicket(p, t.id); } catch { }
 				} else msg.dire(err.message, "erreur");
 			}

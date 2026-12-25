@@ -26,6 +26,8 @@ const { slug, isStr, isId, show, FICHIER_NOTES, trierSeries, validerNotes, total
 // Ce qui a changé depuis le build précédent (--precedent), partagé avec le serveur (refs disparues).
 const { calculerChangements } = require("./changements.js");
 const { validerSchema, imageSchema } = require("./schema-svg.js");
+// Messages en français, ou en anglais (VAEVIA_LANG=en, que passe le serveur). Le début « attention : » reste : le serveur le lit.
+const { tr } = require("./langue.js");
 
 const args = process.argv.slice(2);
 const opt = { template: "", stockage: "artifact", notesDir: "", noNotes: false, check: false, precedent: "" };
@@ -40,14 +42,14 @@ for (let i = 0; i < args.length; i++) {
 	else if (a === "--precedent") opt.precedent = args[++i] || "";
 	else if (a === "--check") opt.check = true;
 	else if (a === "-h" || a === "--help") { usage(0); }
-	else if (a.startsWith("--")) { console.error("option inconnue : " + a); usage(1); }
+	else if (a.startsWith("--")) { console.error(tr("option inconnue : ") + a); usage(1); }
 	else pos.push(a);
 }
 const [dataPath, outPath, ...notesArgs] = pos;
 if (!dataPath || (!outPath && !opt.check)) usage(1);
 
 function usage(code) {
-	console.error("usage : node build.js <data.json> <page.html> [notes.json ...] [--template <gabarit.html>] [--stockage=<nom>] [--notes-dir <dossier>] [--no-notes] [--precedent <data.json>] [--check]");
+	console.error(tr("usage : node build.js <data.json> <page.html> [notes.json ...] [--template <gabarit.html>] [--stockage=<nom>] [--notes-dir <dossier>] [--no-notes] [--precedent <data.json>] [--check]"));
 	process.exit(code);
 }
 
@@ -56,7 +58,7 @@ const errors = [], warnings = [];
 // ligne « attention : … » que le serveur rend à l'agent comme un avertissement (serveur/src/builds.ts, lireSortieBuild).
 const uneLigne = m => String(m).replace(/\s*[\r\n]+\s*/g, " ");
 const err = m => errors.push(uneLigne(m)), warn = m => warnings.push(uneLigne(m));
-const readJson = p => { try { return JSON.parse(fs.readFileSync(p, "utf8").replace(/^﻿/, "")); } catch (e) { console.error(`lecture impossible de ${p} : ${e.message}`); process.exit(1); } };
+const readJson = p => { try { return JSON.parse(fs.readFileSync(p, "utf8").replace(/^﻿/, "")); } catch (e) { console.error(tr`lecture impossible de ${p} : ${e.message}`); process.exit(1); } };
 // slug (même fonction que le gabarit), isStr, isId et show viennent de valider-notes.js.
 // Valeur affichable : texte, nombre fini ou booléen (Oui / Non). Un objet, null ou NaN trahit une donnée mal lue.
 const okScalar = x => typeof x === "string" || typeof x === "boolean" || (typeof x === "number" && Number.isFinite(x));
@@ -72,67 +74,82 @@ const ORIGINES_EL = new Set(["equipe", "deduit", "atelier", "agent"]);
 // --- Dossier des notes -----------------------------------------------------------------------------------
 // Le dossier de ce script est celui de l'outil, partagé par tous les projets : on n'y lit jamais de notes, sinon des
 // notes déposées là fuiraient dans la page de chaque projet. Les notes viennent des arguments ou de --notes-dir.
-if (!opt.notesDir && !notesArgs.length && !opt.noNotes) warn("aucune note lue : passer les fichiers notes_*.json après la page, ou --notes-dir <dossier notes/ du projet> (--no-notes pour taire cet avertissement)");
+if (!opt.notesDir && !notesArgs.length && !opt.noNotes) warn(tr("aucune note lue : passer les fichiers notes_*.json après la page, ou --notes-dir <dossier notes/ du projet> (--no-notes pour taire cet avertissement)"));
 
 // --- Gabarit ---------------------------------------------------------------------------------------------
 const tplCandidates = opt.template ? [opt.template] : [path.join(__dirname, "gabarit", "template.html")];
 const tplPath = tplCandidates.find(p => fs.existsSync(p));
-if (!tplPath) { console.error("gabarit introuvable : " + tplCandidates.join(" ; ")); process.exit(1); }
+if (!tplPath) { console.error(tr("gabarit introuvable : ") + tplCandidates.join(" ; ")); process.exit(1); }
 const tpl = fs.readFileSync(tplPath, "utf8");
 // Repères d'injection : chacun une seule fois dans le gabarit.
 const MARKS = { css: "/*__RETOURS_CSS__*/", module: "/*__RETOURS__*/", stockage: "/*__STOCKAGE__*/", data: "/*__DATA__*/null" };
-for (const m of Object.values(MARKS)) if (tpl.split(m).length !== 2) { console.error(`le gabarit doit contenir une seule fois ${m} (${tplPath})`); process.exit(1); }
+for (const m of Object.values(MARKS)) if (tpl.split(m).length !== 2) { console.error(tr`le gabarit doit contenir une seule fois ${m} (${tplPath})`); process.exit(1); }
 // Contrat Artifact : la publication ajoute elle-même doctype, html, head et body ; aucun script ni style externe
 // (contrôlé plus bas sur le gabarit et sur chaque code injecté).
-if (/<!doctype|<html[\s>]|<head[\s>]|<body[\s>]/i.test(tpl)) { console.error(`le gabarit ne doit contenir ni doctype, ni <html>, <head> ou <body> : la publication les ajoute (${tplPath})`); process.exit(1); }
+if (/<!doctype|<html[\s>]|<head[\s>]|<body[\s>]/i.test(tpl)) { console.error(tr`le gabarit ne doit contenir ni doctype, ni <html>, <head> ou <body> : la publication les ajoute (${tplPath})`); process.exit(1); }
 // Ressource externe : script ou feuille chargés par URL, @import, ou url(...) vers http(s) ou « // ». Une URI data:
 // (une icône SVG et son xmlns http://www.w3.org/2000/svg, par exemple) ne commence pas par « // » : elle passe.
 // Les données (data.json) ne sont pas lues ici : leurs liens https:// sont des liens, et leurs images sont vérifiées plus bas.
 // Les motifs CSS ne valent que pour le gabarit et retours.css : un adaptateur peut écrire new URL("https://…").
 const EXTERNE_HTML = /<script\b[^>]*\bsrc\s*=|<link\b/i, EXTERNE_CSS = /@import\b|url\(\s*['"]?\s*(https?:)?\/\//i;
-const externe = (c, ou, css) => { const m = c.match(EXTERNE_HTML) || (css && c.match(EXTERNE_CSS)); if (m) { console.error(`ressource externe interdite (${ou}) : « ${m[0]} » ; la page publiée doit tout contenir`); process.exit(1); } };
+const externe = (c, ou, css) => { const m = c.match(EXTERNE_HTML) || (css && c.match(EXTERNE_CSS)); if (m) { console.error(tr`ressource externe interdite (${ou}) : « ${m[0]} » ; la page publiée doit tout contenir`); process.exit(1); } };
 externe(tpl, tplPath, true);
 
 // --- Module retours et adaptateur de stockage -------------------------------------------------------------
-if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(opt.stockage)) { console.error(`--stockage : nom invalide « ${opt.stockage} » (a-z, 0-9, tirets)`); process.exit(1); }
+if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(opt.stockage)) { console.error(tr`--stockage : nom invalide « ${opt.stockage} » (a-z, 0-9, tirets)`); process.exit(1); }
 const RETOURS_DIR = path.join(__dirname, "retours");
-const readCode = p => { try { return fs.readFileSync(p, "utf8").replace(/^﻿/, ""); } catch (e) { console.error(`lecture impossible de ${p} : ${e.message}`); process.exit(1); } };
+const readCode = p => { try { return fs.readFileSync(p, "utf8").replace(/^﻿/, ""); } catch (e) { console.error(tr`lecture impossible de ${p} : ${e.message}`); process.exit(1); } };
 const stockagePath = path.join(RETOURS_DIR, `stockage-${opt.stockage}.js`);
 if (!fs.existsSync(stockagePath)) {
 	const dispo = fs.existsSync(RETOURS_DIR) ? fs.readdirSync(RETOURS_DIR).map(f => (f.match(/^stockage-(.+)\.js$/) || [])[1]).filter(Boolean) : [];
-	console.error(`adaptateur de stockage introuvable : ${stockagePath} (disponibles : ${dispo.join(", ") || "aucun"})`); process.exit(1);
+	console.error(tr`adaptateur de stockage introuvable : ${stockagePath} (disponibles : ${dispo.join(", ") || tr("aucun")})`); process.exit(1);
 }
 const code = { css: readCode(path.join(RETOURS_DIR, "retours.css")), module: readCode(path.join(RETOURS_DIR, "retours.js")), stockage: readCode(stockagePath) };
-if (!/\bwindow\.Retours\s*=/.test(code.module)) { console.error("retours.js doit définir window.Retours"); process.exit(1); }
-if (!/\bwindow\.RetoursStockage\s*=/.test(code.stockage)) { console.error(`${path.basename(stockagePath)} doit définir window.RetoursStockage`); process.exit(1); }
+if (!/\bwindow\.Retours\s*=/.test(code.module)) { console.error(tr("retours.js doit définir window.Retours")); process.exit(1); }
+if (!/\bwindow\.RetoursStockage\s*=/.test(code.stockage)) { console.error(tr`${path.basename(stockagePath)} doit définir window.RetoursStockage`); process.exit(1); }
 // Le module ne dépend d'aucun stockage : il ne parle jamais à window.claude (c'est le rôle de l'adaptateur). Garde
 // textuelle, pas une preuve : window, globalThis ou self suivis de .claude ou ["claude"], ou un claude global nu
 // employé comme objet (claude.use, claude?.use). Les textes « claude.ai » ne sont pas visés.
-if (/\b(window|globalThis|self)\s*(\?\.\s*|\.\s*)claude\b|\b(window|globalThis|self)\s*(\?\.\s*)?\[\s*["'`]claude["'`]\s*\]|(^|[^.\w$])claude\s*(\?\.|\.)\s*use\b/.test(code.module)) { console.error("retours.js ne doit pas référencer window.claude : passer par l'adaptateur de stockage"); process.exit(1); }
+if (/\b(window|globalThis|self)\s*(\?\.\s*|\.\s*)claude\b|\b(window|globalThis|self)\s*(\?\.\s*)?\[\s*["'`]claude["'`]\s*\]|(^|[^.\w$])claude\s*(\?\.|\.)\s*use\b/.test(code.module)) { console.error(tr("retours.js ne doit pas référencer window.claude : passer par l'adaptateur de stockage")); process.exit(1); }
 for (const [k, c] of Object.entries(code)) {
 	externe(c, k === "module" ? "retours.js" : k === "css" ? "retours.css" : path.basename(stockagePath), k === "css");
 	// « <!-- » dans un script ferait entrer l'analyseur HTML dans un état d'échappement : refusé plutôt que réécrit.
-	if (c.includes("<!--")) { console.error(`« <!-- » interdit dans le code injecté (${k})`); process.exit(1); }
-	for (const m of Object.values(MARKS)) if (c.includes(m)) { console.error(`le code injecté (${k}) contient le repère ${m}`); process.exit(1); }
+	if (c.includes("<!--")) { console.error(tr`« <!-- » interdit dans le code injecté (${k})`); process.exit(1); }
+	for (const m of Object.values(MARKS)) if (c.includes(m)) { console.error(tr`le code injecté (${k}) contient le repère ${m}`); process.exit(1); }
 }
 
 // --- Données ---------------------------------------------------------------------------------------------
 const d = readJson(dataPath);
-if (!d || typeof d !== "object" || Array.isArray(d)) { console.error("data.json : un objet est attendu"); process.exit(1); }
-if (!isStr(d.title)) err("data.title : texte non vide attendu");
-for (const k of ["subtitle", "intro", "generated"]) if (d[k] !== undefined && typeof d[k] !== "string") err(`data.${k} : texte attendu`);
-if (!d.generated) { d.generated = new Date().toISOString(); warn("data.generated absent : date de construction utilisée (l'exporteur devrait l'écrire)"); }
-if (d.kinds !== undefined && (typeof d.kinds !== "object" || Array.isArray(d.kinds))) err("data.kinds : objet { sorte: libellé } attendu");
-if (!Array.isArray(d.tabs) || !d.tabs.length) err("data.tabs : liste non vide attendue");
+if (!d || typeof d !== "object" || Array.isArray(d)) { console.error(tr("data.json : un objet est attendu")); process.exit(1); }
+if (!isStr(d.title)) err(tr("data.title : texte non vide attendu"));
+for (const k of ["subtitle", "intro", "generated"]) if (d[k] !== undefined && typeof d[k] !== "string") err(tr`data.${k} : texte attendu`);
+if (!d.generated) { d.generated = new Date().toISOString(); warn(tr("data.generated absent : date de construction utilisée (l'exporteur devrait l'écrire)")); }
+if (d.kinds !== undefined && (typeof d.kinds !== "object" || Array.isArray(d.kinds))) err(tr("data.kinds : objet { sorte: libellé } attendu"));
+if (!Array.isArray(d.tabs) || !d.tabs.length) err(tr("data.tabs : liste non vide attendue"));
 // Textes d'interface (ui, ui.notes, ui.fb…) : du texte seulement, rangé dans des objets ou des listes (ui.fb.cats).
 // Le gabarit et le module les échappent à l'affichage ; un nombre, un booléen ou null trahit une erreur d'exporteur.
 const textesSeulement = (v, ou) => {
 	if (typeof v === "string") return;
 	if (Array.isArray(v)) return v.forEach((x, i) => textesSeulement(x, `${ou}[${i}]`));
 	if (v && typeof v === "object") return Object.entries(v).forEach(([k, x]) => textesSeulement(x, `${ou}.${k}`));
-	err(`${ou} : texte attendu (reçu ${show(v)})`);
+	err(tr`${ou} : texte attendu (reçu ${show(v)})`);
 };
-if (d.ui !== undefined) { if (!d.ui || typeof d.ui !== "object" || Array.isArray(d.ui)) err("data.ui : objet attendu"); else textesSeulement(d.ui, "data.ui"); }
+if (d.ui !== undefined) { if (!d.ui || typeof d.ui !== "object" || Array.isArray(d.ui)) err(tr("data.ui : objet attendu")); else textesSeulement(d.ui, "data.ui"); }
+
+// Suivi par fiche (25/12/2026) : les états que l'équipe peut poser sur une fiche ; posés dans le Wiki, gardés par le serveur.
+if (d.suivi !== undefined) {
+	const s = d.suivi;
+	if (!s || typeof s !== "object" || Array.isArray(s) || !isStr(s.titre) || s.titre.length > 80 || !Array.isArray(s.etats) || s.etats.length < 2 || s.etats.length > 8) err(tr("data.suivi : { titre (80 caractères au plus), etats: [[id, libellé, ton?], …] } attendu, de 2 à 8 états"));
+	else {
+		const vus = new Set();
+		for (const e of s.etats) {
+			if (!Array.isArray(e) || e.length < 2 || e.length > 3 || typeof e[0] !== "string" || !/^[a-z0-9-]{1,30}$/.test(e[0]) || !isStr(e[1]) || e[1].length > 40 || !TONES.has(e[2] || "")) { err(tr`data.suivi : état invalide ${show(e)} ([id a-z 0-9 -, libellé de 40 caractères au plus, ton facultatif : accent|good|warn|bad|muted])`); continue; }
+			if (vus.has(e[0])) err(tr`data.suivi : état « ${e[0]} » en double`);
+			vus.add(e[0]);
+		}
+	}
+	if (opt.stockage !== "http") warn(tr("data.suivi : le suivi par fiche demande le serveur (stockage http) ; il n'est pas affiché ici"));
+}
 
 // Un lien interne peut citer l'id brut du projet : « #onglet--reminder.monthly » devient « #onglet--reminder-monthly ».
 // La partie onglet (avant le premier « -- ») est gardée ; « --- » désigne une section.
@@ -156,118 +173,119 @@ const alias = [], idsParSorte = new Map();
 let itemCount = 0;
 const tabIds = new Set();
 for (const [ti, tab] of (Array.isArray(d.tabs) ? d.tabs : []).entries()) {
-	const where = `onglet ${ti + 1}`;
-	if (!tab || !isStr(tab.id)) { err(`${where} : id manquant`); continue; }
-	if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(tab.id)) err(`onglet « ${tab.id} » : l'id ne doit contenir que a-z, 0-9 et des tirets simples (ancre d'URL)`);
-	if (RESERVED.has(tab.id) || tab.id.startsWith("comment-")) err(`onglet « ${tab.id} » : id réservé (claude.ai ou onglets de notes)`);
-	if (tabIds.has(tab.id)) err(`onglet « ${tab.id} » : id en double`);
+	const where = tr`onglet ${ti + 1}`;
+	if (!tab || !isStr(tab.id)) { err(tr`${where} : id manquant`); continue; }
+	if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(tab.id)) err(tr`onglet « ${tab.id} » : l'id ne doit contenir que a-z, 0-9 et des tirets simples (ancre d'URL)`);
+	if (RESERVED.has(tab.id) || tab.id.startsWith("comment-")) err(tr`onglet « ${tab.id} » : id réservé (claude.ai ou onglets de notes)`);
+	if (tabIds.has(tab.id)) err(tr`onglet « ${tab.id} » : id en double`);
 	tabIds.add(tab.id); anchors.add(tab.id);
-	if (!isStr(tab.label)) err(`onglet « ${tab.id} » : label manquant`);
+	if (!isStr(tab.label)) err(tr`onglet « ${tab.id} » : label manquant`);
 	// Vue tableau (étape 3.7, L2) : colonnes déclarées par l'exporteur, libellés de champs (sinon déduites par la page).
-	if (tab.columns !== undefined && (!Array.isArray(tab.columns) || !tab.columns.length || tab.columns.length > 12 || !tab.columns.every(isStr))) err(`onglet « ${tab.id} » : columns doit être une liste de 1 à 12 libellés de champs (vue tableau)`);
+	if (tab.columns !== undefined && (!Array.isArray(tab.columns) || !tab.columns.length || tab.columns.length > 12 || !tab.columns.every(isStr))) err(tr`onglet « ${tab.id} » : columns doit être une liste de 1 à 12 libellés de champs (vue tableau)`);
 	// Galerie (01/12/2026) : l'image de chaque fiche en grand, le reste replié ; pour un onglet d'écrans ou de visuels.
-	if (tab.galerie !== undefined && typeof tab.galerie !== "boolean") err(`onglet « ${tab.id} » : galerie doit valoir true ou false`);
+	if (tab.galerie !== undefined && typeof tab.galerie !== "boolean") err(tr`onglet « ${tab.id} » : galerie doit valoir true ou false`);
+	else if (tab.suivi !== undefined && typeof tab.suivi !== "boolean") err(tr`onglet « ${tab.id} » : suivi doit valoir true ou false`);
 	// Un onglet d'écrans hors galerie (07/12/2026) : rendu à l'agent, qui l'aurait cadré avec une méthode d'avant la galerie.
 	else if (tab.galerie !== true && /[ée]cran|screen|capture/i.test(`${tab.id} ${isStr(tab.label) ? tab.label : ""}`) && Array.isArray(tab.sections) && tab.sections.some(s => Array.isArray(s?.items) && s.items.length))
-		warn(`onglet « ${isStr(tab.label) ? tab.label : tab.id} » : un onglet d'écrans s'affiche en galerie (« galerie: true » dans l'onglet : captures en grand, parcours d'écran en écran ; METHODE § 4, « Écrans »)`);
-	if (!Array.isArray(tab.sections)) { err(`onglet « ${tab.id} » : sections (liste) manquante`); continue; }
+		warn(tr`onglet « ${isStr(tab.label) ? tab.label : tab.id} » : un onglet d'écrans s'affiche en galerie (« galerie: true » dans l'onglet : captures en grand, parcours d'écran en écran ; METHODE § 4, « Écrans »)`);
+	if (!Array.isArray(tab.sections)) { err(tr`onglet « ${tab.id} » : sections (liste) manquante`); continue; }
 	const secIds = new Set(), itemSlugs = new Map();
 	for (const [si, sec] of tab.sections.entries()) {
-		const sw = `onglet « ${tab.id} », section ${si + 1}`;
-		if (!sec || !isId(sec.id)) { err(`${sw} : id manquant`); continue; }
-		if (secIds.has(slug(sec.id))) err(`${sw} : id de section en double (${sec.id})`);
+		const sw = tr`onglet « ${tab.id} », section ${si + 1}`;
+		if (!sec || !isId(sec.id)) { err(tr`${sw} : id manquant`); continue; }
+		if (secIds.has(slug(sec.id))) err(tr`${sw} : id de section en double (${sec.id})`);
 		secIds.add(slug(sec.id)); anchors.add(`${tab.id}---${slug(sec.id)}`);
-		if (!isStr(sec.title)) err(`${sw} : title manquant`);
-		if (!Array.isArray(sec.items)) { err(`${sw} : items (liste) manquante`); continue; }
+		if (!isStr(sec.title)) err(tr`${sw} : title manquant`);
+		if (!Array.isArray(sec.items)) { err(tr`${sw} : items (liste) manquante`); continue; }
 		for (const [ii, it] of sec.items.entries()) {
-			const iw = `onglet « ${tab.id} », section « ${sec.id} », élément ${ii + 1}`;
-			if (!it || typeof it !== "object") { err(`${iw} : objet attendu`); continue; }
-			if (!isId(it.id)) { err(`${iw} : id manquant (utiliser l'identifiant du projet, jamais un index)`); continue; }
+			const iw = tr`onglet « ${tab.id} », section « ${sec.id} », élément ${ii + 1}`;
+			if (!it || typeof it !== "object") { err(tr`${iw} : objet attendu`); continue; }
+			if (!isId(it.id)) { err(tr`${iw} : id manquant (utiliser l'identifiant du projet, jamais un index)`); continue; }
 			const s = slug(it.id);
-			if (itemSlugs.has(s)) err(`${iw} : id « ${it.id} » en double dans l'onglet (ou même ancre que « ${itemSlugs.get(s)} »)`);
+			if (itemSlugs.has(s)) err(tr`${iw} : id « ${it.id} » en double dans l'onglet (ou même ancre que « ${itemSlugs.get(s)} »)`);
 			itemSlugs.set(s, it.id); anchors.add(`${tab.id}--${s}`);
 			const iw2 = `${iw} (${it.id})`;
-			if (!isStr(it.kind)) err(`${iw2} : kind manquant`);
-			else if (RESERVED_KINDS.has(it.kind)) err(`${iw2} : kind « ${it.kind} » réservé au gabarit (${[...RESERVED_KINDS].join(", ")})`);
+			if (!isStr(it.kind)) err(tr`${iw2} : kind manquant`);
+			else if (RESERVED_KINDS.has(it.kind)) err(tr`${iw2} : kind « ${it.kind} » réservé au gabarit (${[...RESERVED_KINDS].join(", ")})`);
 			else kindsUsed.set(it.kind, (kindsUsed.get(it.kind) || 0) + 1);
-			if (!isStr(it.name)) err(`${iw2} : name manquant`);
+			if (!isStr(it.name)) err(tr`${iw2} : name manquant`);
 			if (isStr(it.kind)) { if (!idsParSorte.has(it.kind)) idsParSorte.set(it.kind, new Set()); idsParSorte.get(it.kind).add(String(it.id)); }
 			if (it.anciennes_refs !== undefined) {
-				if (!Array.isArray(it.anciennes_refs) || !it.anciennes_refs.every(isId)) err(`${iw2} : anciennes_refs doit être une liste d'identifiants (les refs d'avant un renommage)`);
+				if (!Array.isArray(it.anciennes_refs) || !it.anciennes_refs.every(isId)) err(tr`${iw2} : anciennes_refs doit être une liste d'identifiants (les refs d'avant un renommage)`);
 				else for (const a of it.anciennes_refs) {
-					if (String(a) === String(it.id)) err(`${iw2} : anciennes_refs contient l'id de l'élément lui-même`);
+					if (String(a) === String(it.id)) err(tr`${iw2} : anciennes_refs contient l'id de l'élément lui-même`);
 					else alias.push([it.kind, String(a), iw2]);
 				}
 			}
 			// Schéma (07/12/2026) : nœuds et liens dessinés en image SVG par schema-svg.js, au moment d'écrire la page.
 			if (it.schema !== undefined) {
 				validerSchema(it.schema, iw2).forEach(err);
-				if (it.image !== undefined) warn(`${iw2} : image et schema : l'image est gardée, le schéma n'est pas dessiné`);
+				if (it.image !== undefined) warn(tr`${iw2} : image et schema : l'image est gardée, le schéma n'est pas dessiné`);
 			}
 			if (it.image !== undefined) {
-				if (typeof it.image !== "string") err(`${iw2} : image doit être un texte`);
-				else if (/^(https?:)?\/\//i.test(it.image)) err(`${iw2} : image externe bloquée par la page publiée ; utiliser une URI data:${opt.stockage === "http" ? "" : " ou un fichier publié à côté (chemin relatif)"}`);
+				if (typeof it.image !== "string") err(tr`${iw2} : image doit être un texte`);
+				else if (/^(https?:)?\/\//i.test(it.image)) err(tr`${iw2} : image externe bloquée par la page publiée ; utiliser une URI data:${opt.stockage === "http" ? "" : tr(" ou un fichier publié à côté (chemin relatif)")}`);
 				// Serveur (stockage http) : seule la page est servie, aucun fichier à côté ; un chemin relatif serait une image cassée.
-				else if (opt.stockage === "http" && it.image && !/^data:/i.test(it.image)) err(`${iw2} : image « ${it.image.slice(0, 60)} » : URI data: seulement avec le stockage http (aucun fichier n'est servi à côté de la page)`);
+				else if (opt.stockage === "http" && it.image && !/^data:/i.test(it.image)) err(tr`${iw2} : image « ${it.image.slice(0, 60)} » : URI data: seulement avec le stockage http (aucun fichier n'est servi à côté de la page)`);
 			}
 			// Étape 3.9 : image agrandie au clic (L10), même règle que image ; statut et origine de l'élément (L4).
 			if (it.image_grande !== undefined) {
-				if (typeof it.image_grande !== "string" || !it.image_grande) err(`${iw2} : image_grande doit être un texte`);
-				else if (/^(https?:)?\/\//i.test(it.image_grande)) err(`${iw2} : image_grande externe bloquée par la page publiée ; utiliser une URI data:`);
-				else if (opt.stockage === "http" && !/^data:/i.test(it.image_grande)) err(`${iw2} : image_grande : URI data: seulement avec le stockage http`);
-				if (it.image === undefined) err(`${iw2} : image_grande sans image (la petite image de la fiche est celle qu'on clique)`);
+				if (typeof it.image_grande !== "string" || !it.image_grande) err(tr`${iw2} : image_grande doit être un texte`);
+				else if (/^(https?:)?\/\//i.test(it.image_grande)) err(tr`${iw2} : image_grande externe bloquée par la page publiée ; utiliser une URI data:`);
+				else if (opt.stockage === "http" && !/^data:/i.test(it.image_grande)) err(tr`${iw2} : image_grande : URI data: seulement avec le stockage http`);
+				if (it.image === undefined) err(tr`${iw2} : image_grande sans image (la petite image de la fiche est celle qu'on clique)`);
 			}
-			if (it.statut !== undefined && !STATUTS_EL.has(it.statut)) err(`${iw2} : statut « ${it.statut} » inconnu (${[...STATUTS_EL].join(", ")})`);
-			if (it.origine !== undefined && !ORIGINES_EL.has(it.origine)) err(`${iw2} : origine « ${it.origine} » inconnue (${[...ORIGINES_EL].join(", ")})`);
+			if (it.statut !== undefined && !STATUTS_EL.has(it.statut)) err(tr`${iw2} : statut « ${it.statut} » inconnu (${[...STATUTS_EL].join(", ")})`);
+			if (it.origine !== undefined && !ORIGINES_EL.has(it.origine)) err(tr`${iw2} : origine « ${it.origine} » inconnue (${[...ORIGINES_EL].join(", ")})`);
 			if (it.badges !== undefined) {
-				if (!Array.isArray(it.badges)) err(`${iw2} : badges doit être une liste`);
-				else for (const b of it.badges) if (!(isStr(b) || (b && isStr(b.text) && TONES.has(b.tone || "")))) err(`${iw2} : badge invalide ${show(b)} (texte, ou { text, tone: accent|good|warn|bad|muted })`);
+				if (!Array.isArray(it.badges)) err(tr`${iw2} : badges doit être une liste`);
+				else for (const b of it.badges) if (!(isStr(b) || (b && isStr(b.text) && TONES.has(b.tone || "")))) err(tr`${iw2} : badge invalide ${show(b)} (texte, ou { text, tone: accent|good|warn|bad|muted })`);
 			}
 			if (it.fields !== undefined) {
-				if (!Array.isArray(it.fields)) err(`${iw2} : fields doit être une liste de [libellé, valeur]`);
+				if (!Array.isArray(it.fields)) err(tr`${iw2} : fields doit être une liste de [libellé, valeur]`);
 				else for (const f of it.fields) {
-					if (!Array.isArray(f) || f.length !== 2 || !isStr(f[0])) { err(`${iw2} : champ invalide ${show(f)}`); continue; }
+					if (!Array.isArray(f) || f.length !== 2 || !isStr(f[0])) { err(tr`${iw2} : champ invalide ${show(f)}`); continue; }
 					const v = f[1];
-					if (!(okScalar(v) || (Array.isArray(v) && v.length && v.every(okScalar)))) err(`${iw2} : « ${f[0]} » : texte, nombre, booléen ou liste non vide de ceux-ci attendu, reçu ${show(v)} (l'exporteur a-t-il sérialisé un objet ou lu la mauvaise donnée ?)`);
-					else if ([].concat(v).some(x => typeof x === "string" && /\b(undefined|NaN)\b|\[object Object\]/.test(x))) err(`${iw2} : « ${f[0]} » contient ${show(v)}`);
+					if (!(okScalar(v) || (Array.isArray(v) && v.length && v.every(okScalar)))) err(tr`${iw2} : « ${f[0]} » : texte, nombre, booléen ou liste non vide de ceux-ci attendu, reçu ${show(v)} (l'exporteur a-t-il sérialisé un objet ou lu la mauvaise donnée ?)`);
+					else if ([].concat(v).some(x => typeof x === "string" && /\b(undefined|NaN)\b|\[object Object\]/.test(x))) err(tr`${iw2} : « ${f[0]} » contient ${show(v)}`);
 					else for (const x of [].concat(v)) if (typeof x === "string" && !/^data:/i.test(x.trim()) && IMAGE_EN_TEXTE.test(x.trim())) imagesEnTexte.push(`${tab.id}/${it.id} « ${f[0].replace(/\s+/g, " ").trim()} » = ${x.replace(/\s+/g, " ").trim().slice(0, 80)}`);
 				}
 			}
 			if (it.table !== undefined) {
 				const t = it.table;
-				if (!t || typeof t !== "object" || !Array.isArray(t.rows) || !t.rows.length) err(`${iw2} : table attendue sous la forme { head: [..], rows: [[..], ..] }`);
+				if (!t || typeof t !== "object" || !Array.isArray(t.rows) || !t.rows.length) err(tr`${iw2} : table attendue sous la forme { head: [..], rows: [[..], ..] }`);
 				else {
-					if (t.head !== undefined && (!Array.isArray(t.head) || !t.head.every(okScalar))) err(`${iw2} : table.head doit être une liste de textes`);
+					if (t.head !== undefined && (!Array.isArray(t.head) || !t.head.every(okScalar))) err(tr`${iw2} : table.head doit être une liste de textes`);
 					for (const r of t.rows) {
-						if (!Array.isArray(r) || !r.every(okScalar)) { err(`${iw2} : ligne de table invalide ${show(r)} (textes ou nombres)`); continue; }
-						if (Array.isArray(t.head) && r.length !== t.head.length) err(`${iw2} : ligne de table de ${r.length} cases pour ${t.head.length} colonnes : ${show(r)}`);
+						if (!Array.isArray(r) || !r.every(okScalar)) { err(tr`${iw2} : ligne de table invalide ${show(r)} (textes ou nombres)`); continue; }
+						if (Array.isArray(t.head) && r.length !== t.head.length) err(tr`${iw2} : ligne de table de ${r.length} cases pour ${t.head.length} colonnes : ${show(r)}`);
 					}
 				}
 			}
-			if (it.list !== undefined && (!Array.isArray(it.list) || !it.list.every(x => typeof x === "string" || (typeof x === "number" && Number.isFinite(x))))) err(`${iw2} : list doit être une liste de textes`);
-			if (it.text !== undefined && typeof it.text !== "string") err(`${iw2} : text doit être un texte`);
+			if (it.list !== undefined && (!Array.isArray(it.list) || !it.list.every(x => typeof x === "string" || (typeof x === "number" && Number.isFinite(x))))) err(tr`${iw2} : list doit être une liste de textes`);
+			if (it.text !== undefined && typeof it.text !== "string") err(tr`${iw2} : text doit être un texte`);
 			if (it.links !== undefined) {
-				if (!Array.isArray(it.links)) err(`${iw2} : links doit être une liste de [libellé, '#ancre']`);
+				if (!Array.isArray(it.links)) err(tr`${iw2} : links doit être une liste de [libellé, '#ancre']`);
 				else for (const l of it.links) {
-					if (!Array.isArray(l) || l.length !== 2 || !isStr(l[0]) || !isStr(l[1])) { err(`${iw2} : lien invalide ${show(l)}`); continue; }
+					if (!Array.isArray(l) || l.length !== 2 || !isStr(l[0]) || !isStr(l[1])) { err(tr`${iw2} : lien invalide ${show(l)}`); continue; }
 					if (l[1].startsWith("#")) { l[1] = "#" + normAnchor(l[1].slice(1)); links.push([iw2, l[1].slice(1)]); }
-					else if (!/^https:\/\//.test(l[1])) err(`${iw2} : lien « ${l[1]} » : '#ancre' ou https:// attendu`);
+					else if (!/^https:\/\//.test(l[1])) err(tr`${iw2} : lien « ${l[1]} » : '#ancre' ou https:// attendu`);
 				}
 			}
 			itemCount++;
 		}
 	}
 }
-for (const [k, a, w] of alias) if (idsParSorte.get(k)?.has(a)) err(`${w} : anciennes_refs « ${a} » est l'id d'un autre élément de sorte « ${k} » (les retours de cet élément changeraient de fiche)`);
-for (const k of kindsUsed.keys()) if (!(d.kinds || {})[k]) warn(`sorte « ${k} » sans libellé dans data.kinds (affichée telle quelle)`);
-if (imagesEnTexte.length) warn(`image écrite comme du texte : ${imagesEnTexte.length} valeur(s) de champ ressemblent à un chemin d'image (${imagesEnTexte.slice(0, 3).join(" ; ")}${imagesEnTexte.length > 3 ? " ; …" : ""}) : ` +
-	"lire le fichier source de l'image, la réduire (64 à 128 px) et l'écrire en URI data: dans « image » de l'élément (methode/exporteurs.md, « Images »)");
+for (const [k, a, w] of alias) if (idsParSorte.get(k)?.has(a)) err(tr`${w} : anciennes_refs « ${a} » est l'id d'un autre élément de sorte « ${k} » (les retours de cet élément changeraient de fiche)`);
+for (const k of kindsUsed.keys()) if (!(d.kinds || {})[k]) warn(tr`sorte « ${k} » sans libellé dans data.kinds (affichée telle quelle)`);
+if (imagesEnTexte.length) warn(tr`image écrite comme du texte : ${imagesEnTexte.length} valeur(s) de champ ressemblent à un chemin d'image (${imagesEnTexte.slice(0, 3).join(" ; ")}${imagesEnTexte.length > 3 ? " ; …" : ""}) : ` +
+	tr("lire le fichier source de l'image, la réduire (64 à 128 px) et l'écrire en URI data: dans « image » de l'élément (methode/exporteurs.md, « Images »)"));
 
 // --- Notes datées (règles : valider-notes.js) ----------------------------------------------------------
 let notesPaths = [];
 if (notesArgs.length) notesPaths = notesArgs;
 else if (!opt.noNotes && opt.notesDir && fs.existsSync(opt.notesDir)) notesPaths = fs.readdirSync(opt.notesDir).filter(f => FICHIER_NOTES.test(f)).map(f => path.join(opt.notesDir, f));
-for (const p of notesPaths) if (!fs.existsSync(p)) { console.error("notes introuvables : " + p); process.exit(1); }
+for (const p of notesPaths) if (!fs.existsSync(p)) { console.error(tr("notes introuvables : ") + p); process.exit(1); }
 // La série la plus récente d'abord, toujours.
 const sets = trierSeries(notesPaths.map(p => ({ fichier: path.basename(p), n: readJson(p) })));
 const verdict = validerNotes(sets);
@@ -275,16 +293,16 @@ verdict.erreurs.forEach(err); verdict.avertissements.forEach(warn);
 if (sets.length) d.notes = { sets: sets.map(s => s.n) };
 const total = key => totalNotes(sets, key);
 for (const a of ancresNotes(sets)) anchors.add(a);
-for (const [w, a] of links) if (!anchors.has(a)) err(`${w} : lien vers #${a}, ancre inconnue (onglet, onglet--élément ou onglet---section)`);
+for (const [w, a] of links) if (!anchors.has(a)) err(tr`${w} : lien vers #${a}, ancre inconnue (onglet, onglet--élément ou onglet---section)`);
 
 // --- Changements depuis le build précédent (L1) ---------------------------------------------------------
 // Illisible ou absent : un avertissement, jamais un échec (le build lui-même est bon).
 let changements = null, precedentLu = false;
 if (opt.precedent) {
 	let p = null;
-	try { p = JSON.parse(fs.readFileSync(opt.precedent, "utf8").replace(/^﻿/, "")); } catch (e) { warn(`--precedent : lecture impossible (${e.message}) ; page construite sans les changements`); }
+	try { p = JSON.parse(fs.readFileSync(opt.precedent, "utf8").replace(/^﻿/, "")); } catch (e) { warn(tr`--precedent : lecture impossible (${e.message}) ; page construite sans les changements`); }
 	if (p && typeof p === "object" && !Array.isArray(p)) { precedentLu = true; changements = calculerChangements(p, d); if (changements) d.changements = changements; }
-	else if (p) warn("--precedent : un objet est attendu ; page construite sans les changements");
+	else if (p) warn(tr("--precedent : un objet est attendu ; page construite sans les changements"));
 }
 
 // --- Schémas : dessinés après le calcul des changements (qui compare les nœuds et les liens, pas l'image) -------
@@ -296,8 +314,8 @@ if (!errors.length) for (const tab of d.tabs) for (const sec of tab.sections || 
 // --- Rapport et écriture ---------------------------------------------------------------------------------
 for (const w of warnings) console.warn("attention : " + w);
 if (errors.length) {
-	for (const e of errors.slice(0, 60)) console.error("erreur : " + e);
-	if (errors.length > 60) console.error(`… et ${errors.length - 60} autres erreurs`);
+	for (const e of errors.slice(0, 60)) console.error(tr("erreur : ") + e);
+	if (errors.length > 60) console.error(tr`… et ${errors.length - 60} autres erreurs`);
 	process.exit(1);
 }
 // Tout « < » des données devient la séquence unicode u003c précédée d'un antislash (valide en JSON et en JS) :
@@ -314,17 +332,17 @@ const reMarks = new RegExp(Object.keys(inject).map(m => m.replace(/[.*+?^${}()|[
 let out = tpl.replace(reMarks, m => inject[m]);
 // Le <title> de la page (nom de l'artefact dans la galerie) vient de data.title ; il doit rester dans les 8 premiers Ko.
 out = out.replace(/<title>[^<]*<\/title>/, () => `<title>${escHtml(d.title)}</title>`);
-if (out.indexOf("<title>") > 8192) console.warn("attention : le <title> n'est pas dans les 8 premiers Ko de la page");
+if (out.indexOf("<title>") > 8192) console.warn("attention : " + tr("le <title> n'est pas dans les 8 premiers Ko de la page"));
 // Contrôle de syntaxe de chaque script en ligne.
 const scripts = [...out.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-if (!scripts.length) { console.error("aucun <script> dans la page"); process.exit(1); }
-for (const js of scripts) { try { new Function(js); } catch (e) { console.error("script de la page invalide : " + e.message); process.exit(1); } }
+if (!scripts.length) { console.error(tr("aucun <script> dans la page")); process.exit(1); }
+for (const js of scripts) { try { new Function(js); } catch (e) { console.error(tr("script de la page invalide : ") + e.message); process.exit(1); } }
 const kb = Buffer.byteLength(out, "utf8") / 1024;
-if (kb > 16 * 1024) { console.error(`page trop lourde : ${kb.toFixed(0)} Ko (16 Mo au plus, images data: comprises)`); process.exit(1); }
-if (kb > 2 * 1024) console.warn(`attention : page de ${(kb / 1024).toFixed(1)} Mo ; la page est relue avant chaque publication et se charge sur téléphone : réduire les icônes et raccourcir les extraits`);
+if (kb > 16 * 1024) { console.error(tr`page trop lourde : ${kb.toFixed(0)} Ko (16 Mo au plus, images data: comprises)`); process.exit(1); }
+if (kb > 2 * 1024) console.warn("attention : " + tr`page de ${(kb / 1024).toFixed(1)} Mo ; la page est relue avant chaque publication et se charge sur téléphone : réduire les icônes et raccourcir les extraits`);
 if (!opt.check) { fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true }); fs.writeFileSync(outPath, out); }
 const kinds = [...kindsUsed.entries()].map(([k, n]) => `${k} ${n}`).join(", ");
-console.log(`${opt.check ? "VALIDE" : "OK"} ${kb.toFixed(0)} Ko · ${d.tabs.length} onglets · ${itemCount} éléments (${kinds}) · ` +
-	(sets.length ? `notes : ${sets.length} fichier(s), ${total("changes")} nouveautés, ${total("measures")} mesures, ${total("validations")} points à valider` : "sans notes") +
-	(precedentLu ? ` · changements : ${changements ? `${changements.modifies.length} modifiés, ${changements.ajoutes.length} ajoutés, ${changements.retires.length} retirés${changements.coupes ? ` (+${changements.coupes} non listés)` : ""}` : "aucun"}` : "") +
-	` · stockage ${opt.stockage} · gabarit ${tplPath}${opt.check ? "" : " -> " + outPath}`);
+console.log(tr`${opt.check ? "VALIDE" : "OK"} ${kb.toFixed(0)} Ko · ${d.tabs.length} onglets · ${itemCount} éléments (${kinds}) · ` +
+	(sets.length ? tr`notes : ${sets.length} fichier(s), ${total("changes")} nouveautés, ${total("measures")} mesures, ${total("validations")} points à valider` : tr("sans notes")) +
+	(precedentLu ? tr` · changements : ${changements ? tr`${changements.modifies.length} modifiés, ${changements.ajoutes.length} ajoutés, ${changements.retires.length} retirés${changements.coupes ? tr` (+${changements.coupes} non listés)` : ""}` : "aucun"}` : "") +
+	tr` · stockage ${opt.stockage} · gabarit ${tplPath}${opt.check ? "" : " -> " + outPath}`);

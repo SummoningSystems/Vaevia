@@ -3,6 +3,7 @@
 // et pour l'étape 3.5 : installation locale (installation.json), dossier de travail, recherche d'un programme dans le
 // PATH (avec PATHEXT sous Windows), arrêt d'un arbre de processus. Aucune dépendance ; jamais de shell.
 // Les modules des commandes (outil.ts, appairage.ts, publier.ts) importent d'ici ; ce module n'importe aucun d'eux.
+import { langue, tr } from "./langue.ts";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -17,6 +18,8 @@ export const reglesNotes = createRequire(import.meta.url)(path.join(import.meta.
 	trierSeries: (s: Serie[]) => Serie[];
 	validerNotes: (s: Serie[]) => { erreurs: string[]; avertissements: string[] };
 };
+
+(createRequire(import.meta.url)(path.join(import.meta.dirname, "..", "site", "langue.js")) as { regler: (f: () => string) => void }).regler(() => langue);
 
 // --- Constantes du contrat (site/retours/CONTRAT.md § 9, docs/etape1-serveur.md) --------------------------------
 export const STATUTS = ["nouveau", "pris", "question", "fait", "refuse"];
@@ -76,12 +79,12 @@ export function calculerEtat(cli: { version: string; empreinte: string }, serveu
 }
 // Ce qu'il faut faire, en une phrase ; null si rien.
 export function messageMiseAJour(etat: EtatMiseAJour, serveur: string): string | null {
-	const vs = versionServeur || "inconnue";
+	const vs = versionServeur || tr("inconnue");
 	if (etat === "cli-ancienne") return DEPOT_OUTIL
-		? `attention : la CLI de ce poste (version ${VERSION_CLI}, dépôt de l'outil ${RACINE_OUTIL}) n'est pas celle du serveur ${serveur} (version ${vs}) : mettre à jour l'outil de ce poste comme il a été installé (dépôt cloné : git pull ; paquet hors ligne : le paquet suivant), ou le serveur`
-		: `mise à jour disponible : le serveur ${serveur} distribue une autre CLI (version ${vs}) que celle de ce poste (version ${VERSION_CLI}) ; sa méthode et ses recettes peuvent avoir changé. ` +
-			"Mettre à jour : vaevia update, puis relire vaevia method (agent : propose-le à l'humain, METHODE § 3, « Mise à jour de la CLI »)";
-	if (etat === "serveur-ancien") return `attention : la CLI de ce poste (version ${VERSION_CLI}) est plus récente que le serveur ${serveur} (version ${vs}) : c'est le serveur qui est à mettre à jour (son installeur sauvegarde avant de redémarrer)`;
+		? tr`attention : la CLI de ce poste (version ${VERSION_CLI}, dépôt de l'outil ${RACINE_OUTIL}) n'est pas celle du serveur ${serveur} (version ${vs}) : mettre à jour l'outil de ce poste comme il a été installé (dépôt cloné : git pull ; paquet hors ligne : le paquet suivant), ou le serveur`
+		: tr`mise à jour disponible : le serveur ${serveur} distribue une autre CLI (version ${vs}) que celle de ce poste (version ${VERSION_CLI}) ; sa méthode et ses recettes peuvent avoir changé. ` +
+			tr("Mettre à jour : vaevia update, puis relire vaevia method (agent : propose-le à l'humain, METHODE § 3, « Mise à jour de la CLI »)");
+	if (etat === "serveur-ancien") return tr`attention : la CLI de ce poste (version ${VERSION_CLI}) est plus récente que le serveur ${serveur} (version ${vs}) : c'est le serveur qui est à mettre à jour (son installeur sauvegarde avant de redémarrer)`;
 	return null;
 }
 // Appelée à chaque réponse du serveur : retient ses versions, prévient une fois par lancement.
@@ -136,9 +139,9 @@ export type Config = { serveur: string; projet: string; chemin: string };
 
 export function normaliserServeur(brut: string): string {
 	let u: URL;
-	try { u = new URL(brut); } catch { throw usage(`serveur : URL invalide « ${brut} » (ex. https://retours.exemple.fr)`); }
-	if (u.protocol !== "http:" && u.protocol !== "https:") throw usage("serveur : http:// ou https:// attendu");
-	if (u.username || u.password || u.search || u.hash) throw usage("serveur : ni identifiant, ni ?requête, ni #fragment dans l'URL");
+	try { u = new URL(brut); } catch { throw usage(tr`serveur : URL invalide « ${brut} » (ex. https://retours.exemple.fr)`); }
+	if (u.protocol !== "http:" && u.protocol !== "https:") throw usage(tr("serveur : http:// ou https:// attendu"));
+	if (u.username || u.password || u.search || u.hash) throw usage(tr("serveur : ni identifiant, ni ?requête, ni #fragment dans l'URL"));
 	return u.origin + u.pathname.replace(/\/+$/, "");
 }
 export const estBouclage = (serveur: string) => { const h = new URL(serveur).hostname; return h === "localhost" || h === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(h); };
@@ -171,23 +174,23 @@ export function contientJeton(v: unknown, cle = ""): boolean {
 export type FichierConfig = { serveur?: string; projet?: string; publier?: unknown; brut: Record<string, unknown> };
 export function lireFichierConfig(chemin: string): FichierConfig {
 	let o: unknown;
-	try { o = JSON.parse(fs.readFileSync(chemin, "utf8").replace(/^\uFEFF/, "")); } catch (e) { throw erreur(`${chemin} : JSON illisible (${(e as Error).message})`); }
-	if (!o || typeof o !== "object" || Array.isArray(o)) throw erreur(`${chemin} : objet { "serveur", "projet" } attendu`);
-	if (contientJeton(o)) throw erreur(`${chemin} contient un jeton : refusé. Ce fichier est commité avec le code ; retire le jeton (et révoque-le), puis utilise « vaevia login » ou OUTIL_JETON.`);
+	try { o = JSON.parse(fs.readFileSync(chemin, "utf8").replace(/^\uFEFF/, "")); } catch (e) { throw erreur(tr`${chemin} : JSON illisible (${(e as Error).message})`); }
+	if (!o || typeof o !== "object" || Array.isArray(o)) throw erreur(tr`${chemin} : objet { "serveur", "projet" } attendu`);
+	if (contientJeton(o)) throw erreur(tr`${chemin} contient un jeton : refusé. Ce fichier est commité avec le code ; retire le jeton (et révoque-le), puis utilise « vaevia login » ou OUTIL_JETON.`);
 	const c = o as Record<string, unknown>;
 	return { serveur: typeof c.serveur === "string" ? c.serveur : undefined, projet: typeof c.projet === "string" ? c.projet : undefined, publier: c.publier, brut: c };
 }
 export function chargerConfig(ctx: Contexte): Config {
 	const chemin = chercherConfig(ctx.cwd);
-	if (!chemin) throw erreur(`${FICHIER_CONFIG} introuvable (dossier courant et parents) : lancer « vaevia connect --server <URL> » (ou « vaevia login --server <URL> --project <projet> ») à la racine du dépôt du code`);
+	if (!chemin) throw erreur(tr`${FICHIER_CONFIG} introuvable (dossier courant et parents) : lancer « vaevia connect --server <URL> » (ou « vaevia login --server <URL> --project <projet> ») à la racine du dépôt du code`);
 	const c = lireFichierConfig(chemin);
-	if (!c.serveur) throw erreur(`${chemin} : « serveur » manquant`);
-	if (!c.projet || !ID_PROJET.test(c.projet)) throw erreur(`${chemin} : « projet » manquant ou invalide ([a-z0-9-]{1,40})`);
+	if (!c.serveur) throw erreur(tr`${chemin} : « serveur » manquant`);
+	if (!c.projet || !ID_PROJET.test(c.projet)) throw erreur(tr`${chemin} : « projet » manquant ou invalide ([a-z0-9-]{1,40})`);
 	return { serveur: normaliserServeur(c.serveur), projet: c.projet, chemin };
 }
 // Message commun à connexion et brancher : un .outil.json existant ne se réécrit pas en silence.
 export const MESSAGE_AUTRE_PROJET = (chemin: string, projet: unknown, serveur: unknown) =>
-	`${chemin} désigne ${projet} sur ${serveur} : modifier ce fichier à la main pour changer de serveur ou de projet`;
+	tr`${chemin} désigne ${projet} sur ${serveur} : modifier ce fichier à la main pour changer de serveur ou de projet`;
 
 // --- Fichiers du dépôt : liens symboliques et jonctions jamais suivis ---------------------------------------------------
 // Un dépôt cloné peut apporter des liens (AGENTS.md -> ~/.bashrc, .claude -> ~/.claude ; une jonction sous Windows) :
@@ -206,14 +209,14 @@ export function lienSurLeChemin(racine: string, cible: string): string | null {
 	}
 	return null;
 }
-export const MESSAGE_LIEN = (lien: string) => `${lien} est un lien symbolique ou une jonction : jamais suivi, rien n'y est lu ni écrit (le remplacer par un vrai fichier ou dossier du dépôt, puis relancer)`;
+export const MESSAGE_LIEN = (lien: string) => tr`${lien} est un lien symbolique ou une jonction : jamais suivi, rien n'y est lu ni écrit (le remplacer par un vrai fichier ou dossier du dépôt, puis relancer)`;
 
 // --- Fichiers utilisateur (jamais dans le dépôt)-------------------------------------------------------------------
 // Dossier : %APPDATA%/outil (Windows), sinon $XDG_CONFIG_HOME/outil ou ~/.config/outil. jetons.json, appairages.json
 // (étape 3.5) et veille.json (étape 3.5, § 5.3) y vivent, avec les mêmes droits (dossier 0700, fichier 0600).
 export function dossierUtilisateur(env: Env): string {
 	if (process.platform === "win32") {
-		if (!env.APPDATA) throw erreur("APPDATA non défini : impossible de situer le fichier de jetons (utiliser OUTIL_JETON)");
+		if (!env.APPDATA) throw erreur(tr("APPDATA non défini : impossible de situer le fichier de jetons (utiliser OUTIL_JETON)"));
 		return path.join(env.APPDATA, "outil");
 	}
 	const base = env.XDG_CONFIG_HOME || (env.HOME ? path.join(env.HOME, ".config") : path.join(os.homedir(), ".config"));
@@ -226,7 +229,7 @@ export function lireFichierUtilisateur(fichier: string): Record<string, any> {
 	try {
 		const o = JSON.parse(fs.readFileSync(fichier, "utf8"));
 		return o && typeof o === "object" && !Array.isArray(o) ? o : {};
-	} catch (e) { throw erreur(`${fichier} : illisible (${(e as Error).message})`); }
+	} catch (e) { throw erreur(tr`${fichier} : illisible (${(e as Error).message})`); }
 }
 // Écriture atomique (fichier temporaire puis renommage), droits restreints (sans effet sous Windows, où %APPDATA% est
 // déjà propre au compte).
@@ -252,13 +255,13 @@ export function jetonPour(ctx: Contexte, cfg: Config): string {
 	const nomEnv = ctx.env.VAEVIA_TOKEN ? "VAEVIA_TOKEN" : "OUTIL_JETON";
 	const env = (ctx.env.VAEVIA_TOKEN || ctx.env.OUTIL_JETON || "").trim();
 	if (env) {
-		if (!FORME_JETON.test(env)) throw new ErreurCli(CODES.droits, nomEnv + " n'a pas la forme d'un jeton (une seule ligne, sans espace ni caractère de contrôle ; valeur non affichée) : s'arrêter et demander à l'humain de le redéfinir");
+		if (!FORME_JETON.test(env)) throw new ErreurCli(CODES.droits, nomEnv + tr(" n'a pas la forme d'un jeton (une seule ligne, sans espace ni caractère de contrôle ; valeur non affichée) : s'arrêter et demander à l'humain de le redéfinir"));
 		return env;
 	}
 	const fichier = fichierJetons(ctx.env);
 	const j = lireJetons(fichier)[cfg.serveur]?.[cfg.projet];
-	if (!j) throw new ErreurCli(CODES.droits, `aucun jeton pour ${cfg.projet} sur ${cfg.serveur} : lancer « vaevia connect » (un clic « Autoriser » dans le navigateur), ou « vaevia login » (jeton lu sur l'entrée standard), ou définir OUTIL_JETON`);
-	if (typeof j !== "string" || !FORME_JETON.test(j)) throw new ErreurCli(CODES.droits, `${fichier} : le jeton enregistré pour ${cfg.projet} sur ${cfg.serveur} n'a pas la bonne forme (valeur non affichée) : demander à l'humain de relancer « vaevia connect » ou « vaevia login »`);
+	if (!j) throw new ErreurCli(CODES.droits, tr`aucun jeton pour ${cfg.projet} sur ${cfg.serveur} : lancer « vaevia connect » (un clic « Autoriser » dans le navigateur), ou « vaevia login » (jeton lu sur l'entrée standard), ou définir OUTIL_JETON`);
+	if (typeof j !== "string" || !FORME_JETON.test(j)) throw new ErreurCli(CODES.droits, tr`${fichier} : le jeton enregistré pour ${cfg.projet} sur ${cfg.serveur} n'a pas la bonne forme (valeur non affichée) : demander à l'humain de relancer « vaevia connect » ou « vaevia login »`);
 	return j;
 }
 // Tout ce qui ressemble à un jeton est masqué dans les messages d'erreur (argument en trop, URL, trace) : un jeton
@@ -289,10 +292,10 @@ export function serveurInstallation(env: Env): { serveur: string; fichier: strin
 // Windows : %LOCALAPPDATA%\outil\travail\<projet> ; ailleurs : $XDG_CACHE_HOME/outil/travail/<projet>, à défaut
 // ~/.cache/outil/travail/<projet>. Créé au besoin.
 export function dossierTravail(env: Env, projet: string): string {
-	if (!ID_PROJET.test(projet)) throw erreur(`projet invalide : ${coupe(projet, 50)}`);
+	if (!ID_PROJET.test(projet)) throw erreur(tr`projet invalide : ${coupe(projet, 50)}`);
 	let base: string;
 	if (process.platform === "win32") {
-		if (!env.LOCALAPPDATA) throw erreur("LOCALAPPDATA non défini : impossible de situer le dossier de travail");
+		if (!env.LOCALAPPDATA) throw erreur(tr("LOCALAPPDATA non défini : impossible de situer le dossier de travail"));
 		base = env.LOCALAPPDATA;
 	} else base = env.XDG_CACHE_HOME || (env.HOME ? path.join(env.HOME, ".cache") : path.join(os.homedir(), ".cache"));
 	const d = path.join(base, "outil", "travail", projet);
@@ -343,7 +346,7 @@ export function programmeSysteme(env: Env, ...parties: string[]): string | null 
 // git, résolu dans le PATH (jamais dans le dossier courant, qui est le dépôt).
 export function programmeGit(env: Env): string {
 	const p = chercherProgramme("git", env, RACINE_OUTIL);
-	if (!p) throw erreur("git introuvable dans le PATH : installer Git ou le mettre dans le PATH");
+	if (!p) throw erreur(tr("git introuvable dans le PATH : installer Git ou le mettre dans le PATH"));
 	return p;
 }
 // Chemin du programme tel que le système le lancerait : un nom avec séparateur est pris relativement à « depuis » ;
@@ -387,7 +390,7 @@ let avertiHttp = false;
 export function avertirHttp(ctx: Contexte, serveur: string): void {
 	if (!avertiHttp && serveur.startsWith("http:") && !estBouclage(serveur)) {
 		avertiHttp = true;
-		ctx.stderr(`attention : ${serveur} est en http:// : le jeton circule en clair (préférer https://)`);
+		ctx.stderr(tr`attention : ${serveur} est en http:// : le jeton circule en clair (préférer https://)`);
 	}
 }
 // Requête au serveur, chemin depuis la racine (« /api/… »). Rend le statut et le corps JSON (null s'il n'en a pas),
@@ -395,12 +398,12 @@ export function avertirHttp(ctx: Contexte, serveur: string): void {
 export type ReponseServeur = { status: number; corps: any; texte: string; type: string };
 export async function appelServeur(ctx: Contexte, serveur: string, methode: string, chemin: string, o: { jeton?: string; corps?: string | Buffer } = {}): Promise<ReponseServeur> {
 	avertirHttp(ctx, serveur);
-	const entetes: Record<string, string> = { Accept: "application/json", "X-Vaevia-Cli": ENTETE_CLI };
+	const entetes: Record<string, string> = { Accept: "application/json", "Accept-Language": langue, "X-Vaevia-Cli": ENTETE_CLI };
 	if (o.jeton) entetes.Authorization = "Bearer " + o.jeton;
 	if (o.corps !== undefined) entetes["Content-Type"] = "application/json";
 	let r: Response;
 	try { r = await fetch(serveur + chemin, { method: methode, headers: entetes, body: o.corps, redirect: "error", signal: AbortSignal.timeout(DELAI_MS) }); }
-	catch (e) { throw erreur(`serveur injoignable (${serveur}) : ${(e as Error)?.cause ? String(((e as Error).cause as Error).message || (e as Error).cause) : (e as Error).message}`); }
+	catch (e) { throw erreur(tr`serveur injoignable (${serveur}) : ${(e as Error)?.cause ? String(((e as Error).cause as Error).message || (e as Error).cause) : (e as Error).message}`); }
 	noterVersionsServeur(ctx, serveur, r.headers.get("x-wdd-version"), r.headers.get("x-vaevia-cli"));
 	const texte = await r.text();
 	let corps: any = null;
@@ -412,7 +415,7 @@ export async function requete(ctx: Contexte, cfg: Config, jeton: string, methode
 	const r = await appelServeur(ctx, cfg.serveur, methode, `/api/p/${encodeURIComponent(cfg.projet)}${chemin}`, { jeton, corps });
 	const ok = r.status >= 200 && r.status < 300;
 	// Une réponse 2xx qui n'est pas un objet JSON (proxy, page de connexion, mauvaise URL) : message utile, pas une trace.
-	if (ok && (!r.corps || typeof r.corps !== "object")) throw erreur(`réponse inattendue du serveur (${r.status}, pas du JSON${r.type ? " : " + coupe(r.type, 60) : ""}) : vérifier « serveur » dans ${cfg.chemin}`, { statut: r.status, code: "reponse_inattendue" });
+	if (ok && (!r.corps || typeof r.corps !== "object")) throw erreur(tr`réponse inattendue du serveur (${r.status}, pas du JSON${r.type ? " : " + coupe(r.type, 60) : ""}) : vérifier « serveur » dans ${cfg.chemin}`, { statut: r.status, code: "reponse_inattendue" });
 	if (ok) return r.corps;
 	throw erreurHttp({ status: r.status, corps: r.corps ?? { message: r.texte.slice(0, 300) } });
 }
@@ -421,30 +424,30 @@ export function erreurHttp(r: Reponse): ErreurCli {
 	const sortie = r.status === 409 ? CODES.conflit : r.status === 401 || r.status === 403 ? CODES.droits : CODES.erreur;
 	const details: Record<string, unknown> = { statut: r.status, code: c.code || "inconnu" };
 	for (const k of ["document", "index", "id", "erreurs"]) if (c[k] !== undefined) details[k] = c[k];
-	const explication = r.status === 401 ? " (jeton invalide ou révoqué : « vaevia connect » ou « vaevia login » avec un nouveau jeton)" : "";
-	return new ErreurCli(sortie, `${r.status} ${c.code || ""} : ${c.message || "erreur du serveur"}${explication}`.replace(/ {2,}/g, " "), details);
+	const explication = r.status === 401 ? tr(" (jeton invalide ou révoqué : « vaevia connect » ou « vaevia login » avec un nouveau jeton)") : "";
+	return new ErreurCli(sortie, `${r.status} ${c.code || ""} : ${c.message || tr("erreur du serveur")}${explication}`.replace(/ {2,}/g, " "), details);
 }
 
 // --- Aides d'affichage et de lecture -------------------------------------------------------------------------------
 export const maintenant = () => new Date().toISOString();
 // Date lisible, à l'heure locale du système (« 23/11/2026 17:38 ») ; l'ISO (UTC) reste dans --json.
-export const dateLocale = (iso: unknown) => { const d = new Date(String(iso)); return isNaN(d.getTime()) ? String(iso) : d.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }); };
+export const dateLocale = (iso: unknown) => { const d = new Date(String(iso)); return isNaN(d.getTime()) ? String(iso) : d.toLocaleString(langue === "en" ? "en-GB" : "fr-FR", { dateStyle: "short", timeStyle: "short" }); };
 // Révision du dépôt de design du serveur : à ne pas confondre avec un commit du projet (cité dans les réponses).
-export const revision = (rev: unknown) => `enregistré sur le serveur (révision ${String(rev).slice(0, 10)})`;
+export const revision = (rev: unknown) => tr`enregistré sur le serveur (révision ${String(rev).slice(0, 10)})`;
 export const coupe = (s: unknown, n: number) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
 export function emettre(ctx: Contexte, donnees: unknown, texte: string | string[]): void {
 	if (ctx.json) ctx.stdout(JSON.stringify(donnees, null, 2));
 	else ctx.stdout(Array.isArray(texte) ? texte.join("\n") : texte);
 }
 export function lireJsonFichier(fichier: string, quoi: string): { brut: Buffer; valeur: unknown } {
-	if (!fs.existsSync(fichier) || !fs.statSync(fichier).isFile()) throw erreur(`${quoi} introuvable : ${fichier}`);
+	if (!fs.existsSync(fichier) || !fs.statSync(fichier).isFile()) throw erreur(tr`${quoi} introuvable : ${fichier}`);
 	const brut = fs.readFileSync(fichier);
 	let texte: string;
-	try { texte = new TextDecoder("utf-8", { fatal: true }).decode(brut).replace(/^\uFEFF/, ""); } catch { throw erreur(`${fichier} : UTF-8 attendu`); }
-	try { return { brut: Buffer.from(texte, "utf8"), valeur: JSON.parse(texte) }; } catch (e) { throw erreur(`${fichier} : JSON invalide (${(e as Error).message})`); }
+	try { texte = new TextDecoder("utf-8", { fatal: true }).decode(brut).replace(/^\uFEFF/, ""); } catch { throw erreur(tr`${fichier} : UTF-8 attendu`); }
+	try { return { brut: Buffer.from(texte, "utf8"), valeur: JSON.parse(texte) }; } catch (e) { throw erreur(tr`${fichier} : JSON invalide (${(e as Error).message})`); }
 }
 // Délai en secondes d'une option (--timeout) : entier de 1 à max.
 export function secondesOption(v: unknown, nom: string, max: number): number {
-	if (!/^\d{1,6}$/.test(String(v)) || Number(v) < 1 || Number(v) > max) throw usage(`--${nom} : nombre de secondes, de 1 à ${max}`);
+	if (!/^\d{1,6}$/.test(String(v)) || Number(v) < 1 || Number(v) > max) throw usage(tr`--${nom} : nombre de secondes, de 1 à ${max}`);
 	return Number(v);
 }

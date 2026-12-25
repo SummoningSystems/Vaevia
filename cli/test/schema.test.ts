@@ -2,6 +2,7 @@
 // image SVG (URI data:) dans « image » de la fiche. Validation (bornes, liens vers des nœuds connus), échappement des
 // textes, boucles en pointillé, légende ; dans build.js : l'image remplace le schéma dans la page, une erreur de
 // schéma fait échouer le build, une fiche qui a déjà une image la garde.
+import "./francais.ts";
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

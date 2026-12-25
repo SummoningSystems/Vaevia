@@ -20,6 +20,7 @@
 // lisible. Pas refusée sous la veille (OUTIL_DEMANDE) : elle n'écrit rien sur le serveur.
 // OUTIL_TEST_APERCU (tests seulement) : « aucun » = aucun navigateur ; un chemin de fichier = faux navigateur, qui y
 // ajoute une ligne JSON par capture demandée et écrit une image PNG de 1 px.
+import { tr } from "./langue.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -84,10 +85,10 @@ function connecterTube(enfant: ChildProcess): Cdp {
 			if (m.error) a.ko(new Error(`${a.methode} : ${m.error.message}`)); else a.ok(m.result || {});
 		}
 	});
-	deLui.on("error", () => toutRejeter("tube DevTools fermé"));
+	deLui.on("error", () => toutRejeter(tr("tube DevTools fermé")));
 	// Navigateur arrêté pendant une écriture : EPIPE sur le tube, à rendre en erreur (sinon le processus s'arrête net).
-	(versLui as NodeJS.WritableStream & { on: (e: string, f: (x: Error) => void) => void }).on("error", e => toutRejeter(`tube DevTools fermé (${e.message})`));
-	enfant.on("exit", () => toutRejeter("le navigateur s'est arrêté"));
+	(versLui as NodeJS.WritableStream & { on: (e: string, f: (x: Error) => void) => void }).on("error", e => toutRejeter(tr`tube DevTools fermé (${e.message})`));
+	enfant.on("exit", () => toutRejeter(tr("le navigateur s'est arrêté")));
 	return {
 		envoyer: (methode, params = {}, session) => new Promise((ok, ko) => {
 			if (ferme) return ko(new Error(ferme));
@@ -101,7 +102,7 @@ function connecterTube(enfant: ChildProcess): Cdp {
 }
 const avecDelai = <T>(p: Promise<T>, ms: number, quoi: string): Promise<T> => {
 	let t: NodeJS.Timeout;
-	return Promise.race([p, new Promise<T>((_, ko) => { t = setTimeout(() => ko(new Error(`${quoi} : pas de réponse en ${Math.round(ms / 1000)} s`)), ms); })]).finally(() => clearTimeout(t));
+	return Promise.race([p, new Promise<T>((_, ko) => { t = setTimeout(() => ko(new Error(tr`${quoi} : pas de réponse en ${Math.round(ms / 1000)} s`)), ms); })]).finally(() => clearTimeout(t));
 };
 
 // requetesBloquees : requêtes de la page hors du fichier (réseau, autre fichier), refusées ; horsFichier : la page a
@@ -144,7 +145,7 @@ export function poserCsp(page: string, csp: unknown): string {
 	const directives = typeof csp === "string" ? cspApercu(csp).split("; ") : [];
 	const m = /^\s*<!doctype html>\s*<html\b[^>]*>\s*<head\b[^>]*>(\s*<meta charset="?utf-8"?\s*\/?>)?/i.exec(page);
 	if (directives[0] !== "default-src 'none'" || !directives.some(d => d.startsWith("script-src ")) || !m)
-		throw erreur("réponse inattendue du serveur pour le Wiki (page sans enveloppe, ou CSP absente ou trop large) : aperçu refusé, aucun fichier écrit ; mettre le serveur à jour", { code: "reponse_inattendue" });
+		throw erreur(tr("réponse inattendue du serveur pour le Wiki (page sans enveloppe, ou CSP absente ou trop large) : aperçu refusé, aucun fichier écrit ; mettre le serveur à jour"), { code: "reponse_inattendue" });
 	const fin = m.index + m[0].length;
 	return page.slice(0, fin) + `<meta http-equiv="Content-Security-Policy" content="${escAttr(directives.join("; "))}">` + page.slice(fin);
 }
@@ -162,7 +163,7 @@ export async function capturerAvecNavigateur(ctx: Contexte, navigateur: string, 
 	const enfant = spawn(navigateur, argumentsNavigateur(profil),
 		{ stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32", env: envNavigateur(ctx.env) });
 	const fini = new Promise<void>(ok => { enfant.on("exit", () => ok()); enfant.on("error", () => ok()); });
-	const lancement = new Promise<never>((_, ko) => enfant.on("error", e => ko(new Error(`navigateur non lancé : ${e.message}`))));
+	const lancement = new Promise<never>((_, ko) => enfant.on("error", e => ko(new Error(tr`navigateur non lancé : ${e.message}`))));
 	lancement.catch(() => { });
 	const cdp = connecterTube(enfant);
 	try {
@@ -226,19 +227,19 @@ async function telechargerPage(ctx: Contexte): Promise<{ build: number; page: st
 	const cfg = chargerConfig(ctx), jeton = jetonPour(ctx, cfg);
 	const b = await requete(ctx, cfg, jeton, "GET", "/builds");
 	const build = Number(b?.dernier?.build) || 0;
-	if (!build) throw erreur("aucun build sur le serveur : publier d'abord (vaevia publish), puis relancer vaevia preview", { code: "sans_build" });
+	if (!build) throw erreur(tr("aucun build sur le serveur : publier d'abord (vaevia publish), puis relancer vaevia preview"), { code: "sans_build" });
 	// Le Wiki de ce build tel que le serveur le sert à ce jeton (bandeau compris) et sa CSP, par l'API de l'hôte
 	// principal : en JSON, dans les deux modes du serveur.
 	let p: any;
 	try { p = await requete(ctx, cfg, jeton, "GET", `/builds/${build}/page`); } catch (e) {
 		if (e instanceof ErreurCli && e.details.statut === 404 && /route inconnue/.test(e.message))
-			throw erreur("aperçu impossible : le serveur ne connaît pas encore GET /api/p/<projet>/builds/<n>/page (serveur plus ancien que la CLI : le mettre à jour). " +
-				"Ce n'est pas bloquant : continuer sans aperçu, et dire à l'humain de regarder le Wiki lui-même", { statut: 404, code: "apercu_indisponible" });
-		if (e instanceof ErreurCli && e.details.statut === 404) throw erreur("le dernier build n'est plus sur le serveur : relancer vaevia preview, ou publier d'abord (vaevia publish)", { statut: 404, code: "sans_build" });
+			throw erreur(tr("aperçu impossible : le serveur ne connaît pas encore GET /api/p/<projet>/builds/<n>/page (serveur plus ancien que la CLI : le mettre à jour). ") +
+				tr("Ce n'est pas bloquant : continuer sans aperçu, et dire à l'humain de regarder le Wiki lui-même"), { statut: 404, code: "apercu_indisponible" });
+		if (e instanceof ErreurCli && e.details.statut === 404) throw erreur(tr("le dernier build n'est plus sur le serveur : relancer vaevia preview, ou publier d'abord (vaevia publish)"), { statut: 404, code: "sans_build" });
 		throw e;
 	}
 	if (typeof p.html !== "string" || p.build !== build)
-		throw erreur(`réponse inattendue du serveur pour le Wiki (ni page ni build ${build}) : vérifier « serveur » dans ${cfg.chemin}`, { code: "reponse_inattendue" });
+		throw erreur(tr`réponse inattendue du serveur pour le Wiki (ni page ni build ${build}) : vérifier « serveur » dans ${cfg.chemin}`, { code: "reponse_inattendue" });
 	return { build, page: `${cfg.serveur}/p/${cfg.projet}/`, texte: poserCsp(p.html, p.csp), projet: cfg.projet, depot: path.dirname(cfg.chemin) };
 }
 const dedans = (a: string, b: string) => { const r = path.relative(a, b); return !r || (!r.startsWith("..") && !path.isAbsolute(r)); };
@@ -246,7 +247,7 @@ const dedans = (a: string, b: string) => { const r = path.relative(a, b); return
 export async function apercu(ctx: Contexte, o: { ancre?: string; dossier?: string } = {}): Promise<ResultatApercu> {
 	const t = await telechargerPage(ctx);
 	const dossier = o.dossier ? path.resolve(ctx.cwd, o.dossier) : path.join(dossierTravail(ctx.env, t.projet), "apercu");
-	if (dedans(t.depot, dossier)) throw usage(`--dir ${dossier} est dans le dépôt du code : l'aperçu (page et captures) reste hors du dépôt (dossier de travail par défaut)`);
+	if (dedans(t.depot, dossier)) throw usage(tr`--dir ${dossier} est dans le dépôt du code : l'aperçu (page et captures) reste hors du dépôt (dossier de travail par défaut)`);
 	fs.mkdirSync(dossier, { recursive: true });
 	const base = `apercu-${t.build}${o.ancre ? "-" + o.ancre : ""}`;
 	const html = path.join(dossier, `apercu-${t.build}.html`);
@@ -256,9 +257,9 @@ export async function apercu(ctx: Contexte, o: { ancre?: string; dossier?: strin
 	for (const x of sorties) fs.rmSync(x.chemin, { force: true });
 	const avertissements: string[] = [];
 	const test = ctx.env.OUTIL_TEST_APERCU;
-	const navigateur = test ? (test === "aucun" ? null : "(navigateur de test)") : trouverNavigateur(ctx.env, dossier);
+	const navigateur = test ? (test === "aucun" ? null : tr("(navigateur de test)")) : trouverNavigateur(ctx.env, dossier);
 	let controles: Controle[] = [], faites: typeof sorties = [];
-	if (!navigateur) avertissements.push(`aucun navigateur trouvé (Edge ou Chrome, chemins habituels puis PATH) : pas de captures ; le Wiki téléchargé est ${html}`);
+	if (!navigateur) avertissements.push(tr`aucun navigateur trouvé (Edge ou Chrome, chemins habituels puis PATH) : pas de captures ; le Wiki téléchargé est ${html}`);
 	else if (test) {
 		for (const x of sorties) {
 			fs.appendFileSync(test, JSON.stringify({ url, largeur: x.capture.largeur, hauteur: x.capture.hauteur, sombre: x.capture.sombre, mobile: x.capture.mobile }) + "\n");
@@ -268,15 +269,15 @@ export async function apercu(ctx: Contexte, o: { ancre?: string; dossier?: strin
 		faites = sorties;
 	} else {
 		try { controles = await capturerAvecNavigateur(ctx, navigateur, url, sorties, dossier); faites = sorties.filter(x => fs.existsSync(x.chemin)); }
-		catch (e) { avertissements.push(`captures impossibles avec ${navigateur} (${coupe((e as Error).message, 200)}) : le Wiki téléchargé est ${html}`); }
+		catch (e) { avertissements.push(tr`captures impossibles avec ${navigateur} (${coupe((e as Error).message, 200)}) : le Wiki téléchargé est ${html}`); }
 	}
 	for (const c of controles) {
-		if (c.largeurDocument > c.largeurFenetre + 1) avertissements.push(`capture ${c.capture} : défilement horizontal (contenu de ${c.largeurDocument} px pour ${c.largeurFenetre} px de large)`);
-		if (c.imagesCassees) avertissements.push(`capture ${c.capture} : ${c.imagesCassees} image(s) cassée(s)`);
-		if (c.texteCasse) avertissements.push(`capture ${c.capture} : ${c.texteCasse} valeur(s) cassée(s) dans le texte (undefined, NaN, [object Object])`);
+		if (c.largeurDocument > c.largeurFenetre + 1) avertissements.push(tr`capture ${c.capture} : défilement horizontal (contenu de ${c.largeurDocument} px pour ${c.largeurFenetre} px de large)`);
+		if (c.imagesCassees) avertissements.push(tr`capture ${c.capture} : ${c.imagesCassees} image(s) cassée(s)`);
+		if (c.texteCasse) avertissements.push(tr`capture ${c.capture} : ${c.texteCasse} valeur(s) cassée(s) dans le texte (undefined, NaN, [object Object])`);
 		// Le gabarit ne demande rien hors du fichier : une requête bloquée ou une redirection trahit un contenu injecté dans le build.
-		if (c.requetesBloquees) avertissements.push(`capture ${c.capture} : ${c.requetesBloquees} requête(s) de la page hors du fichier bloquée(s) (réseau ou autre fichier) : contenu inattendu dans le build, à signaler à l'humain`);
-		if (c.horsFichier) avertissements.push(`capture ${c.capture} : la page a quitté le fichier (redirection) : capture retirée ; contenu inattendu dans le build, à signaler à l'humain`);
+		if (c.requetesBloquees) avertissements.push(tr`capture ${c.capture} : ${c.requetesBloquees} requête(s) de la page hors du fichier bloquée(s) (réseau ou autre fichier) : contenu inattendu dans le build, à signaler à l'humain`);
+		if (c.horsFichier) avertissements.push(tr`capture ${c.capture} : la page a quitté le fichier (redirection) : capture retirée ; contenu inattendu dans le build, à signaler à l'humain`);
 	}
 	return {
 		build: t.build, page: t.page, html, dossier, navigateur,
@@ -299,17 +300,17 @@ export const COMMANDES_APERCU: Commande[] = [
 		options: { ancre: "valeur", dossier: "valeur" }, positionnels: [0, 0],
 		faire: async (ctx, _pos, opt) => {
 			const ancre = opt.ancre === undefined ? undefined : String(opt.ancre).replace(/^#/, "");
-			if (ancre !== undefined && (!ANCRE.test(ancre) || ancre.length > 200)) throw usage(`--anchor : id d'onglet ou ancre de fiche (a-z, 0-9, tirets ; ex. objets, objets--epee), reçu « ${coupe(ancre, 60)} »`);
+			if (ancre !== undefined && (!ANCRE.test(ancre) || ancre.length > 200)) throw usage(tr`--anchor : id d'onglet ou ancre de fiche (a-z, 0-9, tirets ; ex. objets, objets--epee), reçu « ${coupe(ancre, 60)} »`);
 			const r = await apercu(ctx, { ancre, dossier: opt.dossier === undefined ? undefined : String(opt.dossier) });
-			for (const a of r.avertissements) ctx.stderr("attention : " + a);
+			for (const a of r.avertissements) ctx.stderr(tr("attention : ") + a);
 			const total = (k: "images" | "imagesCassees" | "texteCasse") => Math.max(0, ...r.controles.map(c => c[k]));
 			const c390 = r.controles.find(c => c.capture === "390");
 			emettre(ctx, r, [
-				`build n° ${r.build} téléchargé : ${r.html}`,
-				...(r.captures.length ? [`captures (${r.navigateur}) :`, ...r.captures.map(c => `  ${c.nom.padEnd(6)} ${String(c.largeur).padStart(4)} px, ${c.theme} : ${c.chemin}`),
-					`contrôles : images chargées ${total("images")}, cassées ${total("imagesCassees")} ; texte cassé : ${total("texteCasse")} ; ` +
-					`défilement horizontal à 390 px : ${c390 && c390.largeurDocument > c390.largeurFenetre + 1 ? "OUI" : "non"}`,
-					"à faire : regarder chaque capture ; les retours y sont indisponibles (Wiki ouvert hors du serveur), c'est attendu"] : ["aucune capture (voir l'avertissement) : le Wiki reste à regarder par l'humain"]),
+				tr`build n° ${r.build} téléchargé : ${r.html}`,
+				...(r.captures.length ? [tr`captures (${r.navigateur}) :`, ...r.captures.map(c => tr`  ${c.nom.padEnd(6)} ${String(c.largeur).padStart(4)} px, ${c.theme} : ${c.chemin}`),
+					tr`contrôles : images chargées ${total("images")}, cassées ${total("imagesCassees")} ; texte cassé : ${total("texteCasse")} ; ` +
+					tr`défilement horizontal à 390 px : ${c390 && c390.largeurDocument > c390.largeurFenetre + 1 ? tr("OUI") : tr("non")}`,
+					tr("à faire : regarder chaque capture ; les retours y sont indisponibles (Wiki ouvert hors du serveur), c'est attendu")] : [tr("aucune capture (voir l'avertissement) : le Wiki reste à regarder par l'humain")]),
 			]);
 			return CODES.ok;
 		},

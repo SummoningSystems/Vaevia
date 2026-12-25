@@ -11,23 +11,24 @@
 </head>
 <body>
 <!-- Méta-interface de l'étape 3 (docs/etape3-meta-interface.md § 4). Aucun script ni style en ligne (CSP). -->
-<a class="evitement" href="#principal">Aller au contenu</a>
+<a class="evitement" href="#principal" data-tr>Aller au contenu</a>
 <header class="entete">
 	<div class="entete-haut">
-		<a class="marque" href="#/"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect class="m-fond" width="20" height="20" rx="5"/><rect class="m-trait" x="4" y="5" width="3.2" height="10" rx="1"/><rect class="m-trait m-2" x="8.4" y="5" width="3.2" height="7" rx="1"/><rect class="m-trait m-3" x="12.8" y="5" width="3.2" height="4.5" rx="1"/></svg><span class="marque-texte">Accueil</span></a>
+		<a class="marque" href="#/"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect class="m-fond" width="20" height="20" rx="5"/><rect class="m-trait" x="4" y="5" width="3.2" height="10" rx="1"/><rect class="m-trait m-2" x="8.4" y="5" width="3.2" height="7" rx="1"/><rect class="m-trait m-3" x="12.8" y="5" width="3.2" height="4.5" rx="1"/></svg><span class="marque-texte" data-tr>Accueil</span></a>
 		<nav aria-label="Navigation principale">
 			<ul>
-				<li><a id="lien-admin" href="#/admin" hidden>Administration</a></li>
+				<li><a id="lien-admin" href="#/admin" data-tr hidden>Administration</a></li>
 			</ul>
 		</nav>
-		<p class="qui"><span class="invisible">Connecté : </span><span id="qui"></span></p>
+		<p class="qui"><span class="invisible" data-tr>Connecté : </span><span id="qui"></span></p>
+		<button type="button" id="autre-langue" class="autre-langue"></button>
 	</div>
 	<nav id="nav-projet" class="nav-projet" aria-label="Projet" hidden></nav>
 	<p id="direct" class="direct" role="status" hidden></p>
 </header>
 <main id="principal" tabindex="-1">
-	<div id="vue"><p class="chargement" role="status">Chargement…</p></div>
+	<div id="vue"><p class="chargement" role="status" data-tr>Chargement…</p></div>
 </main>
-<noscript><p>Cette interface demande JavaScript.</p></noscript>
+<noscript><p>Cette interface demande JavaScript. This interface needs JavaScript.</p></noscript>
 </body>
 </html>

@@ -7,6 +7,7 @@
 // refusée sous la veille. Le vrai Edge ou Chrome du poste n'est lancé que par le dernier groupe (page piégée : script
 // non haché, réseau, fichiers locaux, images en loading="lazy"), sauté sans navigateur.
 // Lancement : WDD_TESTS_TMP=<dossier hors dépôt> node --test "cli/test/*.test.ts"
+import "./francais.ts";
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -231,7 +232,7 @@ describe("CLI vaevia : apercu et avertissement d'image", () => {
 		const noms = r.json.commandes.map((c: any) => c.commande);
 		assert.equal(noms[noms.indexOf("publish") + 1], "preview");
 		const a = await outil(["aide", "apercu"]);
-		assert.equal(a.code, 0); assert.match(a.stdout, /vaevia preview \[--anchor ID\] \[--dir D\]/); assert.match(a.stdout, /example: vaevia preview --json/);
+		assert.equal(a.code, 0); assert.match(a.stdout, /vaevia preview \[--anchor ID\] \[--dir D\]/); assert.match(a.stdout, /exemple : vaevia preview --json/);
 	});
 });
 

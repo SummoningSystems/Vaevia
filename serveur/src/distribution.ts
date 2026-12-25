@@ -3,7 +3,7 @@
 // authentification : la CLI ne contient aucun secret (le jeton s'obtient ensuite par « vaevia install », un clic).
 //   GET /vaevia (ou /outil)         mode d'emploi en texte (pour l'humain et pour l'agent) : la ligne à lancer
 //   GET /vaevia/installer.mjs       l'installeur, en JavaScript, que la ligne télécharge et exécute avec Node
-//   GET /vaevia/vaevia-outil.tar.gz  la CLI : cli/ (sans les tests), methode/, VERSION, les deux règles de site/, EMPREINTE
+//   GET /vaevia/vaevia-outil.tar.gz  la CLI : cli/ (sans les tests), methode/, VERSION, les règles de site/, EMPREINTE
 // Mise à jour (01/12/2026) : EMPREINTE est l'empreinte du contenu de la CLI (méthode comprise) ; le serveur l'envoie aussi
 // dans l'en-tête X-Vaevia-Cli de chaque réponse. La CLI installée la compare à la sienne et propose « vaevia update »
 // quand elles diffèrent : VERSION ne change pas à chaque retouche de la méthode, l'empreinte si.
@@ -20,6 +20,7 @@ import zlib from "node:zlib";
 import crypto from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { RACINE_OUTIL } from "./config.ts";
+import { tr } from "./langue.ts";
 
 export const NOM_ARCHIVE = "vaevia-outil";
 export const FICHIER_EMPREINTE = "EMPREINTE";
@@ -28,7 +29,7 @@ export const FICHIER_EMPREINTE = "EMPREINTE";
 export function fichiersCli(racine = RACINE_OUTIL): string[] | null {
 	const cli = path.join(racine, "cli");
 	if (!fs.existsSync(path.join(cli, "outil.ts"))) return null;
-	const r: string[] = ["VERSION", "site/valider-notes.js", "site/changements.js"].filter(f => fs.existsSync(path.join(racine, f)));
+	const r: string[] = ["VERSION", "site/valider-notes.js", "site/changements.js", "site/langue.js", "site/en.js"].filter(f => fs.existsSync(path.join(racine, f)));
 	for (const f of fs.readdirSync(cli, { withFileTypes: true })) if (f.isFile()) r.push("cli/" + f.name);
 	const parcourir = (rel: string) => {
 		for (const f of fs.readdirSync(path.join(racine, rel), { withFileTypes: true })) {
@@ -112,9 +113,7 @@ export function origineServeur(url: string, req: IncomingMessage): string {
 export function avertissementCli(req: IncomingMessage, u: string, role: string): string | null {
 	if (role === "publieur" || !/^Bearer /i.test(String(req.headers.authorization || ""))) return null;
 	if (req.headers["x-vaevia-cli"] !== undefined) return null;
-	return `la CLI vaevia de ce poste date d'avant la version 0.4.0 : la méthode et les recettes qu'elle donne sont anciennes (pas d'onglet d'écrans en galerie, ni des onglets récents) et elle ne sait pas se mettre à jour seule. ` +
-		`Agent : propose à l'humain de la mettre à jour. Avec son accord, lance une fois la ligne d'installation que donne ${u}/vaevia (ensuite, « vaevia update » suffira), relis vaevia method, ` +
-		`puis compare le Wiki au § 4 de la méthode et propose-lui de refaire le cadrage du Wiki (« refais le cadrage du wiki ») : réécrire l'exporteur, republier.`;
+	return tr`la CLI vaevia de ce poste date d'avant la version 0.4.0 : la méthode et les recettes qu'elle donne sont anciennes (pas d'onglet d'écrans en galerie, ni des onglets récents) et elle ne sait pas se mettre à jour seule. Agent : propose à l'humain de la mettre à jour. Avec son accord, lance une fois la ligne d'installation que donne ${u}/vaevia (ensuite, « vaevia update » suffira), relis vaevia method, puis compare le Wiki au § 4 de la méthode et propose-lui de refaire le cadrage du Wiki (« refais le cadrage du wiki ») : réécrire l'exporteur, republier.`;
 }
 
 export const ligneInstallation = (u: string) =>

@@ -9,6 +9,7 @@
 // Clés connues seulement, toujours écrites dans l'ordre de CLES. La lecture est stricte : clé inconnue, manquante ou
 // en double, valeur hors des règles → erreur (le ticket est alors listé « illisible » et refuse toute écriture).
 // Ce module ne dépend d'aucun autre : depot.ts s'en sert pour relire les tickets, tickets.ts pour les écrire.
+import { tr } from "./langue.ts";
 
 export const ID_TICKET = /^T-([1-9]\d{0,8})$/;
 export const FICHIER_TICKET = /^T-([1-9]\d{0,8})\.md$/;
@@ -55,22 +56,22 @@ export class ErreurTicket extends Error { }
 const err = (m: string): never => { throw new ErreurTicket(m); };
 const estObjet = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const clesExactes = (o: Record<string, unknown>, permises: string[], quoi: string) => {
-	for (const k of Object.keys(o)) if (!permises.includes(k)) err(`${quoi} : clé inconnue ${k}`);
+	for (const k of Object.keys(o)) if (!permises.includes(k)) err(tr`${quoi} : clé inconnue ${k}`);
 };
 
 export function validerPersonne(v: unknown, quoi: string): Personne {
-	if (!estObjet(v)) return err(`${quoi} : objet attendu`);
+	if (!estObjet(v)) return err(tr`${quoi} : objet attendu`);
 	clesExactes(v, ["type", "id", "nom", "pour"], quoi);
-	if (v.type !== "compte" && v.type !== "agent") err(`${quoi}.type : compte ou agent`);
-	if (typeof v.id !== "string" || !/^[A-Za-z0-9_-]{1,60}$/.test(v.id)) err(`${quoi}.id invalide`);
-	if (typeof v.nom !== "string" || !v.nom || v.nom.length > 200 || !UNE_LIGNE.test(v.nom)) err(`${quoi}.nom invalide`);
+	if (v.type !== "compte" && v.type !== "agent") err(tr`${quoi}.type : compte ou agent`);
+	if (typeof v.id !== "string" || !/^[A-Za-z0-9_-]{1,60}$/.test(v.id)) err(tr`${quoi}.id invalide`);
+	if (typeof v.nom !== "string" || !v.nom || v.nom.length > 200 || !UNE_LIGNE.test(v.nom)) err(tr`${quoi}.nom invalide`);
 	const p: Personne = { type: v.type as Personne["type"], id: v.id as string, nom: v.nom as string };
 	if (v.pour !== undefined) {
 		const pour = v.pour;
-		if (!estObjet(pour)) return err(`${quoi}.pour : objet attendu`);
+		if (!estObjet(pour)) return err(tr`${quoi}.pour : objet attendu`);
 		clesExactes(pour, ["id", "nom"], `${quoi}.pour`);
-		if (typeof pour.id !== "string" || !/^[A-Za-z0-9_-]{1,60}$/.test(pour.id)) err(`${quoi}.pour.id invalide`);
-		if (typeof pour.nom !== "string" || !pour.nom || pour.nom.length > 200 || !UNE_LIGNE.test(pour.nom)) err(`${quoi}.pour.nom invalide`);
+		if (typeof pour.id !== "string" || !/^[A-Za-z0-9_-]{1,60}$/.test(pour.id)) err(tr`${quoi}.pour.id invalide`);
+		if (typeof pour.nom !== "string" || !pour.nom || pour.nom.length > 200 || !UNE_LIGNE.test(pour.nom)) err(tr`${quoi}.pour.nom invalide`);
 		p.pour = { id: pour.id as string, nom: pour.nom as string };
 	}
 	return p;
@@ -79,58 +80,58 @@ export function validerPersonne(v: unknown, quoi: string): Personne {
 // Champs que le client peut écrire (création, PATCH) : forme et limites. Les règles qui dépendent du projet (retours
 // existants, disciplines déclarées) sont vérifiées par tickets.ts.
 export function validerTitre(v: unknown): string {
-	if (typeof v !== "string") return err("titre : texte attendu");
+	if (typeof v !== "string") return err(tr("titre : texte attendu"));
 	const t = v.trim();
-	if (!t || t.length > MAX_TITRE || !UNE_LIGNE.test(t)) err(`titre : 1 à ${MAX_TITRE} caractères, sur une ligne`);
+	if (!t || t.length > MAX_TITRE || !UNE_LIGNE.test(t)) err(tr`titre : 1 à ${MAX_TITRE} caractères, sur une ligne`);
 	return t;
 }
 export function validerDescription(v: unknown): string {
-	if (typeof v !== "string") return err("description : texte attendu");
+	if (typeof v !== "string") return err(tr("description : texte attendu"));
 	// Fins de ligne normalisées en LF : le fichier est relu en LF (un dépôt cloné sous Windows peut l'avoir en CRLF).
 	const d = v.replace(/\r\n?/g, "\n");
-	if (d.length > MAX_DESCRIPTION) err(`description : ${d.length} caractères, ${MAX_DESCRIPTION} au plus`);
-	if (/[\u0000-\u0008\u000b-\u001f\u007f]/.test(d)) err("description : caractère de contrôle refusé");
+	if (d.length > MAX_DESCRIPTION) err(tr`description : ${d.length} caractères, ${MAX_DESCRIPTION} au plus`);
+	if (/[\u0000-\u0008\u000b-\u001f\u007f]/.test(d)) err(tr("description : caractère de contrôle refusé"));
 	// Un demi-caractère UTF-16 isolé deviendrait U+FFFD dans le fichier (UTF-8) : la mémoire et le dépôt divergeraient.
-	if (!d.isWellFormed()) err("description : texte Unicode mal formé (demi-caractère isolé)");
+	if (!d.isWellFormed()) err(tr("description : texte Unicode mal formé (demi-caractère isolé)"));
 	return d;
 }
 export function validerDiscipline(v: unknown): string {
-	if (typeof v !== "string" || (v !== "" && !DISCIPLINE.test(v))) return err("discipline : [a-z0-9-]{1,30} ou vide");
+	if (typeof v !== "string" || (v !== "" && !DISCIPLINE.test(v))) return err(tr("discipline : [a-z0-9-]{1,30} ou vide"));
 	return v;
 }
 export function validerRetoursLies(v: unknown): string[] {
-	if (!Array.isArray(v)) return err("retours : liste d'ids attendue");
-	if (v.length > MAX_RETOURS_LIES) err(`retours : ${MAX_RETOURS_LIES} au plus`);
+	if (!Array.isArray(v)) return err(tr("retours : liste d'ids attendue"));
+	if (v.length > MAX_RETOURS_LIES) err(tr`retours : ${MAX_RETOURS_LIES} au plus`);
 	const vus = new Set<string>();
 	for (const x of v) {
-		if (typeof x !== "string" || !ID_RETOUR_LIE.test(x)) err("retours : id de retour invalide");
-		if (vus.has(x as string)) err(`retours : ${x} en double`);
+		if (typeof x !== "string" || !ID_RETOUR_LIE.test(x)) err(tr("retours : id de retour invalide"));
+		if (vus.has(x as string)) err(tr`retours : ${x} en double`);
 		vus.add(x as string);
 	}
 	return v as string[];
 }
 export function validerPages(v: unknown): string[] {
-	if (!Array.isArray(v)) return err("pages : liste de références sorte:id attendue");
-	if (v.length > MAX_PAGES) err(`pages : ${MAX_PAGES} au plus`);
+	if (!Array.isArray(v)) return err(tr("pages : liste de références sorte:id attendue"));
+	if (v.length > MAX_PAGES) err(tr`pages : ${MAX_PAGES} au plus`);
 	const vus = new Set<string>();
 	for (const x of v) {
-		if (typeof x !== "string" || !PAGE.test(x)) err("pages : référence sorte:id attendue ([a-z0-9_-]+:id sans espace, 200 caractères au plus)");
-		if (vus.has(x as string)) err(`pages : ${x} en double`);
+		if (typeof x !== "string" || !PAGE.test(x)) err(tr("pages : référence sorte:id attendue ([a-z0-9_-]+:id sans espace, 200 caractères au plus)"));
+		if (vus.has(x as string)) err(tr`pages : ${x} en double`);
 		vus.add(x as string);
 	}
 	return v as string[];
 }
 // Critères : [{texte, fait?}] ; un texte seul est accepté (fait: false).
 export function validerCriteres(v: unknown): Critere[] {
-	if (!Array.isArray(v)) return err("criteres : liste attendue");
-	if (v.length > MAX_CRITERES) err(`criteres : ${MAX_CRITERES} au plus`);
+	if (!Array.isArray(v)) return err(tr("criteres : liste attendue"));
+	if (v.length > MAX_CRITERES) err(tr`criteres : ${MAX_CRITERES} au plus`);
 	return v.map((x: unknown, i: number) => {
 		const o = typeof x === "string" ? { texte: x } : x;
 		if (!estObjet(o)) return err(`criteres[${i}] : objet { texte, fait } attendu`);
 		clesExactes(o, ["texte", "fait"], `criteres[${i}]`);
 		const texte = typeof o.texte === "string" ? o.texte.trim() : "";
-		if (!texte || texte.length > MAX_TEXTE_CRITERE || !UNE_LIGNE.test(texte)) err(`criteres[${i}].texte : 1 à ${MAX_TEXTE_CRITERE} caractères, sur une ligne`);
-		if (o.fait !== undefined && typeof o.fait !== "boolean") err(`criteres[${i}].fait : vrai ou faux`);
+		if (!texte || texte.length > MAX_TEXTE_CRITERE || !UNE_LIGNE.test(texte)) err(tr`criteres[${i}].texte : 1 à ${MAX_TEXTE_CRITERE} caractères, sur une ligne`);
+		if (o.fait !== undefined && typeof o.fait !== "boolean") err(tr`criteres[${i}].fait : vrai ou faux`);
 		return { texte, fait: o.fait === true };
 	});
 }
@@ -139,33 +140,33 @@ export function validerCommit(x: unknown, i: number): CommitLie {
 	if (!estObjet(x)) return err(`commits[${i}] : objet { hash, depot?, message? } attendu`);
 	clesExactes(x, ["hash", "depot", "message"], `commits[${i}]`);
 	const hash = typeof x.hash === "string" ? x.hash.toLowerCase() : "";
-	if (!HASH.test(hash)) err(`commits[${i}].hash : hexadécimal de 7 à 40 caractères`);
+	if (!HASH.test(hash)) err(tr`commits[${i}].hash : hexadécimal de 7 à 40 caractères`);
 	const depot = x.depot === undefined ? "code" : x.depot;
 	if (typeof depot !== "string" || !DEPOT_CODE.test(depot)) err(`commits[${i}].depot : [a-z0-9_-]{1,40}`);
 	const message = x.message === undefined ? "" : x.message;
-	if (typeof message !== "string" || message.length > MAX_MESSAGE_COMMIT || !UNE_LIGNE.test(message)) err(`commits[${i}].message : ${MAX_MESSAGE_COMMIT} caractères au plus, sur une ligne`);
+	if (typeof message !== "string" || message.length > MAX_MESSAGE_COMMIT || !UNE_LIGNE.test(message)) err(tr`commits[${i}].message : ${MAX_MESSAGE_COMMIT} caractères au plus, sur une ligne`);
 	return { hash, depot: depot as string, message: message as string };
 }
 // Deux commits sont le même si même dépôt et l'un des hash est le préfixe de l'autre.
 export const memeCommit = (a: CommitLie, b: CommitLie): boolean => a.depot === b.depot && (a.hash.startsWith(b.hash) || b.hash.startsWith(a.hash));
 export function validerCommits(v: unknown): CommitLie[] {
-	if (!Array.isArray(v)) return err("commits : liste attendue");
-	if (v.length > MAX_COMMITS) err(`commits : ${MAX_COMMITS} au plus`);
+	if (!Array.isArray(v)) return err(tr("commits : liste attendue"));
+	if (v.length > MAX_COMMITS) err(tr`commits : ${MAX_COMMITS} au plus`);
 	const l = v.map(validerCommit);
-	l.forEach((c, i) => { for (let j = 0; j < i; j++) if (memeCommit(c, l[j])) err(`commits[${i}] : doublon de commits[${j}]`); });
+	l.forEach((c, i) => { for (let j = 0; j < i; j++) if (memeCommit(c, l[j])) err(tr`commits[${i}] : doublon de commits[${j}]`); });
 	return l;
 }
 
 // Ticket complet (lecture d'un fichier, ou avant écriture) : toutes les clés, chacune valide, statut et preneur cohérents.
 export function validerTicket(o: Record<string, unknown>, idAttendu?: string): Ticket {
 	if (typeof o.id !== "string" || !ID_TICKET.test(o.id)) err("id : T-<n> attendu");
-	if (idAttendu !== undefined && o.id !== idAttendu) err(`id ${o.id} différent du nom du fichier (${idAttendu})`);
-	if (!(STATUTS_TICKET as readonly string[]).includes(o.statut as string)) err(`statut inconnu : ${o.statut}`);
+	if (idAttendu !== undefined && o.id !== idAttendu) err(tr`id ${o.id} différent du nom du fichier (${idAttendu})`);
+	if (!(STATUTS_TICKET as readonly string[]).includes(o.statut as string)) err(tr`statut inconnu : ${o.statut}`);
 	const pris = o.pris_par === null ? null : validerPersonne(o.pris_par, "pris_par");
 	const statut = o.statut as StatutTicket;
-	if (statut === "a-faire" && pris) err("un ticket à faire n'a pas de preneur");
-	if ((statut === "pris" || statut === "en-revue") && !pris) err(`un ticket ${statut} a un preneur`);
-	if (!estIso(o.cree) || !estIso(o.modifie)) err("cree, modifie : dates ISO 8601 attendues");
+	if (statut === "a-faire" && pris) err(tr("un ticket à faire n'a pas de preneur"));
+	if ((statut === "pris" || statut === "en-revue") && !pris) err(tr`un ticket ${statut} a un preneur`);
+	if (!estIso(o.cree) || !estIso(o.modifie)) err(tr("cree, modifie : dates ISO 8601 attendues"));
 	const titre = validerTitre(o.titre);
 	if (titre !== o.titre) err("titre : espaces en trop au début ou à la fin");
 	const description = validerDescription(o.description);
@@ -218,7 +219,7 @@ export function analyser(brut: string, idAttendu?: string): DocTicket {
 		const m = l.match(/^([a-z_]+):[ \t]?([^\n]*)$/);
 		if (!m) err(`ligne d'en-tête illisible : ${l.slice(0, 60)}`);
 		const [, k, v] = m!;
-		if (!(CLES as readonly string[]).includes(k)) err(`clé inconnue : ${k}`);
+		if (!(CLES as readonly string[]).includes(k)) err(tr`clé inconnue : ${k}`);
 		if (k in o) err(`clé en double : ${k}`);
 		try { o[k] = JSON.parse(v); } catch { err(`${k} : valeur JSON sur une ligne attendue`); }
 	}
@@ -231,6 +232,6 @@ export function analyser(brut: string, idAttendu?: string): DocTicket {
 
 export const numero = (id: string): number => Number(id.slice(2));
 export const cheminTicket = (id: string): string => {
-	if (!ID_TICKET.test(id)) throw new ErreurTicket("id de ticket invalide");
+	if (!ID_TICKET.test(id)) throw new ErreurTicket(tr("id de ticket invalide"));
 	return `tickets/${id}.md`;
 };

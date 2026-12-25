@@ -17,6 +17,7 @@
 //   qui lit le dépôt) : la commande est relancée quelques fois avant d'échouer. Au démarrage, aucun git du serveur ne
 //   tourne : les verrous restés d'un arrêt brutal sont supprimés (supprimerVerrous, appelé par principal.ts).
 // - L'index en mémoire est un cache : au démarrage il est relu depuis les fichiers du dernier commit.
+import { tr } from "./langue.ts";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -32,7 +33,9 @@ export type Auteur = { nom: string; email: string };
 export type EntreeTicket = DocTicket | { illisible: true; erreur: string };
 export const estIllisible = (e: EntreeTicket | undefined): e is { illisible: true; erreur: string } => !!e && "illisible" in e;
 // Une écriture générale, en un seul commit : retours, tickets (null = suppression), tickets/.dernier, site.json.
-export type Changement = { retours?: Ecriture[]; tickets?: { id: string; doc: DocTicket | null }[]; dernier?: number; site?: Donnees };
+export type Changement = { retours?: Ecriture[]; tickets?: { id: string; doc: DocTicket | null }[]; dernier?: number; site?: Donnees; suivi?: Map<string, EntreeSuivi> };
+// Suivi par fiche (suivi.ts) : l'état posé sur une fiche du Wiki, par qui et quand.
+export type EntreeSuivi = { etat: string; par: string; nom: string; le: string };
 
 // Ids de retour : le serveur en génère de 20 caractères ; sont acceptés (API, API de test, fichiers relus) ceux
 // de 1 à 40 caractères [A-Za-z0-9] : aucune forme ne peut sortir de retours/ (ni point, ni barre, ni deux-points).
@@ -84,6 +87,7 @@ export class Depot {
 	dernier = 0;
 	site: Donnees | null = {};
 	siteErreur = "";
+	suivi = new Map<string, EntreeSuivi>();   // suivi.json
 	rev = "";
 	file = new File();
 	sale = false;               // une restauration a échoué : à refaire avant la prochaine écriture
@@ -122,7 +126,7 @@ export class Depot {
 	}
 
 	cheminRetour(id: string): string {
-		if (!ID_RETOUR.test(id)) throw new Error("id de retour invalide");
+		if (!ID_RETOUR.test(id)) throw new Error(tr("id de retour invalide"));
 		return path.join(this.dossier, "retours", id + ".json");
 	}
 
@@ -147,7 +151,7 @@ export class Depot {
 	// par un commit, serveur arrêté).
 	async charger(): Promise<void> {
 		if (!fs.existsSync(path.join(this.dossier, ".git"))) throw new Error(`dépôt absent : ${this.dossier}`);
-		const sale = (await this.git(["status", "--porcelain", "--", "retours", "tickets", "site.json"])).trim();
+		const sale = (await this.git(["status", "--porcelain", "--", "retours", "tickets", "site.json", "suivi.json"])).trim();
 		if (sale) {
 			this.journal(`projet ${this.projet} : fichiers non commités remis au dernier commit (${sale.split("\n").map(l => l.slice(3)).join(", ").slice(0, 300)})`);
 			// Ces chemins seulement : une note modifiée à la main dans notes/ (même suivie) n'est pas touchée.
@@ -185,6 +189,18 @@ export class Depot {
 			}
 		}
 		this.chargerSite();
+		this.chargerSuivi();
+	}
+
+	// suivi.json : états posés sur les fiches (suivi.ts). Une entrée mal formée est ignorée ; elle reste dans Git.
+	chargerSuivi(): void {
+		this.suivi = new Map();
+		const p = path.join(this.dossier, "suivi.json");
+		if (!fs.existsSync(p)) return;
+		try {
+			for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(p, "utf8").replace(/^\uFEFF/, "")) as Record<string, any>))
+				if (v && typeof v.etat === "string" && v.etat) this.suivi.set(k, { etat: v.etat, par: String(v.par ?? ""), nom: String(v.nom ?? ""), le: String(v.le ?? "") });
+		} catch (e) { this.journal(`ERREUR projet ${this.projet} : suivi.json illisible (${String((e as Error)?.message || e).slice(0, 200)})`); }
 	}
 
 	// Tickets : chaque tickets/T-<n>.md lu strictement ; un fichier illisible est gardé comme tel (listé, écritures
@@ -226,7 +242,7 @@ export class Depot {
 		if (!fs.existsSync(p)) return;
 		try {
 			const o = JSON.parse(fs.readFileSync(p, "utf8").replace(/^﻿/, ""));
-			if (!o || typeof o !== "object" || Array.isArray(o)) throw new Error("objet JSON attendu");
+			if (!o || typeof o !== "object" || Array.isArray(o)) throw new Error(tr("objet JSON attendu"));
 			this.site = o;
 		} catch (e) {
 			this.site = null; this.siteErreur = String((e as Error)?.message || e).slice(0, 200);
@@ -270,14 +286,14 @@ export class Depot {
 	// reste du dépôt (notes/ modifiées à la main, fichiers indexés de l'extérieur). Un chemin absent de HEAD et de l'index
 	// (tickets/ d'un dépôt d'avant l'étape 3) ne gêne pas : reset et ls-files l'acceptent. Échec : dépôt « sale ».
 	async restaurerChemins(): Promise<void> {
-		const chemins = ["retours", "tickets", "site.json"];
+		const chemins = ["retours", "tickets", "site.json", "suivi.json"];
 		let erreur: unknown = null;
 		try {
 			await this.git(["reset", "-q", "--", ...chemins]);
 			const fichiers = [...new Set((await this.git(["ls-files", "-z", "-m", "-d", "--", ...chemins])).split("\0").filter(Boolean))];
 			for (let i = 0; i < fichiers.length; i += 200) await this.git(["checkout", "-q", "--", ...fichiers.slice(i, i + 200)]);
 		} catch (e) { erreur = e; }
-		try { await this.git(["clean", "-fdq", "--", "retours", "tickets"]); } catch (e) { erreur ??= e; }
+		try { await this.git(["clean", "-fdq", "--", "retours", "tickets", "suivi.json"]); } catch (e) { erreur ??= e; }
 		if (erreur) { this.sale = true; throw erreur; }
 		this.sale = false;
 	}
@@ -285,7 +301,7 @@ export class Depot {
 	async restaurer(): Promise<void> {
 		let erreur: unknown = null;
 		try { await this.git(["reset", "-q", "--hard", "HEAD"]); } catch (e) { erreur = e; }
-		try { await this.git(["clean", "-fdq", "--", "retours", "tickets"]); } catch (e) { erreur ??= e; }
+		try { await this.git(["clean", "-fdq", "--", "retours", "tickets", "suivi.json"]); } catch (e) { erreur ??= e; }
 		if (erreur) { this.sale = true; throw erreur; }
 		this.sale = false;
 	}
@@ -339,6 +355,7 @@ export class Depot {
 			for (const t of ch.tickets || []) ecrire(cheminTicket(t.id), t.doc ? serialiser(t.doc) : null);
 			if (ch.dernier !== undefined) ecrire("tickets/.dernier", `${ch.dernier}\n`);
 			if (ch.site !== undefined) ecrire("site.json", jsonTrie(ch.site));
+			if (ch.suivi !== undefined) ecrire("suivi.json", jsonTrie(Object.fromEntries(ch.suivi)));
 			const message = ["-m", ligne(sujet, 200), "-m", `Par: ${ligne(auteur.nom, 60)}`];
 			if (chemins.length) {
 				await this.git(["add", "-A", "--", ...chemins]);
@@ -374,6 +391,7 @@ export class Depot {
 		}
 		if (ch.dernier !== undefined) this.dernier = Math.max(this.dernier, ch.dernier);
 		if (ch.site !== undefined) { this.site = ch.site; this.siteErreur = ""; }
+		if (ch.suivi !== undefined) this.suivi = ch.suivi;
 		return this.rev;
 	}
 

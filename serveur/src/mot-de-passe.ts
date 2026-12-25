@@ -10,6 +10,7 @@
 //   5 min au plus) ; par adresse IP, 30 échecs en 15 min. Une attente plutôt qu'un blocage : un collègue qui tape
 //   exprès un mauvais mot de passe ne bloque pas un compte pour longtemps. L'essai est compté avant le calcul de
 //   l'empreinte (des essais envoyés en même temps ne passent pas tous), puis décompté s'il réussit.
+import { tr } from "./langue.ts";
 import crypto from "node:crypto";
 import { ErreurApi } from "./retours.ts";
 
@@ -25,7 +26,7 @@ const scrypt = (mdp: string, sel: Buffer, n: number, r: number, p: number): Prom
 
 export function validerMotDePasse(v: unknown): string {
 	if (typeof v !== "string" || [...v].length < MIN_MOT_DE_PASSE || v.length > MAX_MOT_DE_PASSE || !v.trim())
-		throw new ErreurApi(400, "invalid_document", `mot de passe : ${MIN_MOT_DE_PASSE} à ${MAX_MOT_DE_PASSE} caractères`);
+		throw new ErreurApi(400, "invalid_document", tr`mot de passe : ${MIN_MOT_DE_PASSE} à ${MAX_MOT_DE_PASSE} caractères`);
 	return v;
 }
 
@@ -95,4 +96,4 @@ export class Freins {
 }
 
 export const tropDEssais = (ms: number): ErreurApi =>
-	new ErreurApi(429, "quota_exceeded", `trop d'essais : réessaie dans ${Math.ceil(ms / 1000)} s`, { attente: Math.ceil(ms / 1000) });
+	new ErreurApi(429, "quota_exceeded", tr`trop d'essais : réessaie dans ${Math.ceil(ms / 1000)} s`, { attente: Math.ceil(ms / 1000) });

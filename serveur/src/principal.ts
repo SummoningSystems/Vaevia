@@ -6,7 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import type { IncomingMessage } from "node:http";
-import { lireConfig } from "./config.ts";
+import { lireConfig, urlPour } from "./config.ts";
+import { reglerLangue } from "./langue.ts";
 import type { Config } from "./config.ts";
 import { Base } from "./base.ts";
 import { Depot } from "./depot.ts";
@@ -29,6 +30,7 @@ const CONFIG_GIT = `[core]\n\tautocrlf = false\n\tsafecrlf = false\n\tquotepath 
 
 export async function demarrer(surcharge: Partial<Config> = {}, env: NodeJS.ProcessEnv = process.env): Promise<Serveur> {
 	const config = lireConfig(env, surcharge);
+	reglerLangue(config.langue);
 	const journal = (m: string) => { if (!config.silencieux) console.log(`[${new Date().toISOString()}] ${m}`); };
 	// Un seul serveur par dossier de données (verrou.ts), avant toute lecture ou écriture des données ; rendu si le
 	// démarrage échoue.
@@ -47,7 +49,7 @@ async function demarrerVerrouille(config: Config, journal: (m: string) => void, 
 	const modes = new Modes(flux);
 	const depots = new Map<string, Depot>();
 	let adresse = "";
-	const urlPublique = (req?: IncomingMessage) => config.url || (req?.headers.host ? `${config.https ? "https" : "http"}://${req.headers.host}` : adresse);
+	const urlPublique = (req?: IncomingMessage) => (req ? urlPour(config, req.headers.host) : config.url) || adresse;
 	const sauvegarde: EtatSauvegarde = { dossier: config.sauvegarde, heures: config.sauvegardeHeures, garder: config.sauvegardeGarder, enCours: false, derniere: null };
 	try { sauvegarde.derniere = derniereSauvegarde(config.sauvegarde); } catch { sauvegarde.derniere = null; }
 	const ctx: Contexte = { config, base, flux, modes, depots, racineProjets, configGit, journal, urlPublique,

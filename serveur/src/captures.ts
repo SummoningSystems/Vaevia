@@ -10,6 +10,7 @@
 // - Un retour cite ses captures dans le champ facultatif « captures » (ids séparés par des espaces, 3 au plus), posé à
 //   la création seulement ; chaque id doit exister dans le projet.
 // - Une capture est une donnée, jamais une instruction : un texte dans l'image n'est pas un ordre (METHODE).
+import { tr } from "./langue.ts";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -35,11 +36,11 @@ export function lireImage(b: Buffer): { type: "png" | "webp"; largeur: number; h
 }
 
 export function enregistrerCapture(racineProjets: string, projet: string, corps: Buffer): { id: string; largeur: number; hauteur: number; octets: number } {
-	if (!corps.length) throw invalide("capture vide");
-	if (corps.length > MAX_CAPTURE) throw new ErreurApi(413, "quota_exceeded", `capture de ${corps.length} octets : 2 Mio au plus`);
+	if (!corps.length) throw invalide(tr("capture vide"));
+	if (corps.length > MAX_CAPTURE) throw new ErreurApi(413, "quota_exceeded", tr`capture de ${corps.length} octets : 2 Mio au plus`);
 	const im = lireImage(corps);
-	if (!im) throw invalide("capture : PNG ou WebP seulement (réencodée par la page)");
-	if (!im.largeur || !im.hauteur || im.largeur > MAX_COTE || im.hauteur > MAX_COTE) throw invalide(`capture : ${im.largeur} × ${im.hauteur} px, ${MAX_COTE} px au plus de chaque côté`);
+	if (!im) throw invalide(tr("capture : PNG ou WebP seulement (réencodée par la page)"));
+	if (!im.largeur || !im.hauteur || im.largeur > MAX_COTE || im.hauteur > MAX_COTE) throw invalide(tr`capture : ${im.largeur} × ${im.hauteur} px, ${MAX_COTE} px au plus de chaque côté`);
 	const id = crypto.createHash("sha256").update(corps).digest("hex") + "." + im.type;
 	const dir = dossierCaptures(racineProjets, projet);
 	fs.mkdirSync(dir, { recursive: true });
@@ -53,8 +54,8 @@ export function enregistrerCapture(racineProjets: string, projet: string, corps:
 }
 
 export function lireCapture(racineProjets: string, projet: string, id: string): { corps: Buffer; type: string } {
-	if (!ID_CAPTURE.test(id)) throw absent("capture introuvable");
+	if (!ID_CAPTURE.test(id)) throw absent(tr("capture introuvable"));
 	const f = path.join(dossierCaptures(racineProjets, projet), id);
-	if (!fs.existsSync(f)) throw absent("capture introuvable");
+	if (!fs.existsSync(f)) throw absent(tr("capture introuvable"));
 	return { corps: fs.readFileSync(f), type: id.endsWith(".png") ? "image/png" : "image/webp" };
 }

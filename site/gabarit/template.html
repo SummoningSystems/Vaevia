@@ -218,6 +218,27 @@ dl.fields dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 550; 
 
 /* Etape 3.9, lot 1 : statut et origine (L4), filtres (L4, L6), lien de fiche (L8), image agrandie (L10), raccourcis
    (L12), impression (L11). */
+/* Suivi par fiche : l'etat pose par l'equipe, son bilan par onglet et pour tout le Wiki. */
+.suivi { --sv: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.suivi[hidden], .suivi-bilan[hidden] { display: none; }
+.suivi.accent, .suivi-bilan .accent { --sv: var(--accent); }
+.suivi.good, .suivi-bilan .good { --sv: var(--st-done); }
+.suivi.warn, .suivi-bilan .warn { --sv: var(--st-new); }
+.suivi.bad, .suivi-bilan .bad { --sv: var(--st-question); }
+.suivi select { font: 600 13px/1.3 var(--body); color: var(--sv); background: color-mix(in srgb, var(--sv) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--sv) 45%, var(--panel)); border-radius: 6px; min-height: 30px; padding: 2px 6px; max-width: 100%; }
+.suivi option { color: var(--text); background: var(--panel); }
+.suivi small { color: var(--muted); font-size: 12px; }
+.suivi .suivi-err { color: var(--st-question); flex-basis: 100%; }
+.vignette .suivi { padding: 0 4px; }
+.suivi-bilan { --sv: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; }
+.suivi-barre { display: flex; flex: 1 1 140px; max-width: 320px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--raised); }
+.suivi-barre i { --sv: var(--muted); background: var(--sv); flex-basis: 0; }
+.suivi-barre i.muted { opacity: .55; }
+.suivi-barre i.vide { background: transparent; }
+.suivi-comptes { display: flex; flex-wrap: wrap; gap: 4px; }
+.suivi-comptes button { --sv: var(--muted); font: inherit; color: var(--sv); background: transparent; border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px 10px; min-height: 28px; cursor: pointer; }
+.suivi-comptes button:hover { background: var(--raised); }
+.suivi-comptes button[aria-pressed="true"] { border-color: var(--sv); background: color-mix(in srgb, var(--sv) 12%, var(--panel)); }
 .badge.st { border: 1px solid var(--line-strong); background: transparent; }
 .badge.st-agent { color: var(--st-new); border-color: color-mix(in srgb, var(--st-new) 45%, var(--panel)); }
 .filtres { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; color: var(--muted); }
@@ -340,10 +361,12 @@ button.fb-champ:hover, button.fb-champ:focus-visible { color: var(--accent); tex
 // Affichage. Donnees injectees par build.js (data.json du projet + notes datees fusionnees sous « notes.sets »).
 const DATA = /*__DATA__*/null;
 
-// Textes d'interface. Pour un projet dans une autre langue : modifier cet objet dans la copie du projet,
-// ou fournir « ui » dans data.json (memes cles ; fusion sur un niveau). {n}, {q}... sont remplaces.
+// Textes d'interface. Pour une troisieme langue ou d'autres mots : fournir « ui » dans data.json (memes cles ; fusion sur un niveau). {n}, {q}... sont remplaces.
 // Les libelles des retours (« ui.fb ») ont leurs valeurs par defaut dans le module (Retours.textes).
-const UI = {
+// Deux langues (25/12/2026) : celle du lecteur, dite par le serveur (balise vaevia-langue) ; sans serveur, celle de
+// « ui.lang » de data.json. Le contenu de data.json n'est jamais traduit ; « ui » s'applique par-dessus l'une ou l'autre.
+const LANGUE = (() => { const m = document.querySelector('meta[name="vaevia-langue"]'), l = (m && m.content) || (DATA && DATA.ui && DATA.ui.lang) || "fr"; return /^en/i.test(l) ? "en" : "fr"; })();
+const UI_FR = {
 	lang: "fr", locale: "fr-FR",
 	empty: "Page vide : construis-la avec build.js (node build.js data.json page.html).",
 	generated: "Données du {d}",
@@ -357,7 +380,7 @@ const UI = {
 	diff: {
 		tab: "Changements", how: "Calculé à partir des données du projet : ce qui a bougé depuis le build précédent{d}. Les Nouveautés disent pourquoi.",
 		since: " (données du {d})", modified: "Modifiés", added: "Ajoutés", removed: "Retirés", more: "{n} autres changements non listés.",
-		pillMod: "modifié", pillNew: "nouveau", none: "vide", gone: "retiré de cette version",
+		pillMod: "modifié", pillNew: "nouveau", none: "vide", gone: "retiré de cette version", champs: {}, mots: {},
 	},
 	// Etape 3.9, lot 1.
 	statut: { idee: "idée", specifie: "spécifié", "en-cours": "en cours", implemente: "implémenté", ecart: "écart" },
@@ -367,8 +390,11 @@ const UI = {
 	zoom: { aria: "Agrandir l'image de « {n} »", close: "Fermer", prev: "← Précédente", next: "Suivante →", pos: "{i} / {n}", fb: "Retour sur l'écran entier", aide: "Clique sur l'image pour poser un retour à cet endroit.", pin: "Retour {n} ({s}) : {t}", ancienne: " (posé sur une image remplacée depuis)", aucune: "{n} retour(s) épinglé(s) ; clique sur l'image pour en poser un autre." },
 	keys: { title: "Raccourcis clavier", close: "Fermer", list: [["/", "chercher"], ["j", "fiche suivante"], ["k", "fiche précédente"], ["← →", "image précédente ou suivante (image agrandie)"], ["r", "écrire un retour sur la fiche"], ["?", "cette aide"], ["Échap", "fermer"]] },
 	print: { head: "{t} · build {b} · données du {d} · imprimé le {p}", nobuild: "{t} · données du {d} · imprimé le {p}" },
+	// Suivi par fiche (data.json « suivi ») : l'etat pose par l'equipe, garde par le serveur.
+	suivi: { none: "Aucun état", by: "{n}, {d}", filter: "Montrer seulement : {e}", error: "État non enregistré : {m}", saved: "{f} : {e}", choose: "{t} : état de « {f} »", total: "Tout le Wiki" },
 	champ: "Écrire un retour sur « {f} »",
 	versions: "Versions",
+	pin: { nouveau: "en attente", question: "question", pris: "pris", fait: "appliqué", refuse: "non retenu" },
 	notes: {
 		changes: "Nouveautés", measures: "Mesures", validations: "À valider",
 		changesHow: "Ce qui a changé, avant → après, jalon par jalon ; la série la plus récente d'abord.",
@@ -378,6 +404,44 @@ const UI = {
 		answered: "{a} sur {n} points ont une réponse.",
 	},
 };
+const UI_EN = {
+	lang: "en", locale: "en-GB",
+	empty: "Empty page: build it with build.js (node build.js data.json page.html).",
+	generated: "Data of {d}",
+	search: "Search", searchPh: "name, text, value…", searchNone: "No result for “{q}” in this tab.",
+	emptyTab: "Nothing in this tab yet.",
+	tabsAria: "Tabs", yes: "Yes", no: "No",
+	kinds: { nouveaute: "What's new", mesure: "Measure", validation: "To approve", general: "General remark" },
+	view: { aria: "Tab display", cards: "Cards", gallery: "Gallery", details: "Details", noImage: "No screenshot yet", table: "Table", name: "Name", section: "Section", fb: "Feedback", caption: "Items of the tab “{t}”, one column per shared field; to sort: click a header." },
+	diff: {
+		tab: "Changes", how: "Computed from the project's data: what moved since the previous build{d}. What's new says why.",
+		since: " (data of {d})", modified: "Modified", added: "Added", removed: "Removed", more: "{n} other changes not listed.",
+		pillMod: "modified", pillNew: "new", none: "empty", gone: "removed from this version",
+		// Libellés et mots posés par changements.js (en français dans les données du build).
+		champs: { Nom: "Name", "Sous-titre": "Subtitle", Statut: "Status", Origine: "Origin", Texte: "Text", Liste: "List", "Schéma": "Diagram", Tableau: "Table" },
+		mots: { "image changée": "image changed", "schéma": "diagram", "schéma modifié": "diagram changed", tableau: "table", "tableau modifié": "table changed", Oui: "Yes", Non: "No" },
+	},
+	statut: { idee: "idea", specifie: "specified", "en-cours": "in progress", implemente: "implemented", ecart: "gap" },
+	origine: { equipe: "team", deduit: "deduced from the project", atelier: "workshop", agent: "suggested by the agent" },
+	filter: { aria: "Filters", statut: "Status or origin", all: "Any status", agent: "Suggested by the agent", open: "With open feedback", none: "No card matches the filters in this tab." },
+	copy: { btn: "Link", aria: "Copy the link to “{n}”", done: "Link copied", fail: "Cannot copy; the link: {u}" },
+	zoom: { aria: "Enlarge the image of “{n}”", close: "Close", prev: "← Previous", next: "Next →", pos: "{i} / {n}", fb: "Feedback on the whole screen", aide: "Click on the image to leave feedback at that spot.", pin: "Feedback {n} ({s}): {t}", ancienne: " (placed on an image replaced since)", aucune: "{n} pinned feedback item(s); click on the image to place another one." },
+	keys: { title: "Keyboard shortcuts", close: "Close", list: [["/", "search"], ["j", "next card"], ["k", "previous card"], ["← →", "previous or next image (enlarged image)"], ["r", "write feedback on the card"], ["?", "this help"], ["Esc", "close"]] },
+	print: { head: "{t} · build {b} · data of {d} · printed on {p}", nobuild: "{t} · data of {d} · printed on {p}" },
+	suivi: { none: "No state", by: "{n}, {d}", filter: "Show only: {e}", error: "State not saved: {m}", saved: "{f}: {e}", choose: "{t}: state of “{f}”", total: "Whole Wiki" },
+	champ: "Write feedback on “{f}”",
+	versions: "Versions",
+	pin: { nouveau: "waiting", question: "question", pris: "acknowledged", fait: "applied", refuse: "declined" },
+	notes: {
+		changes: "What's new", measures: "Measures", validations: "To approve",
+		changesHow: "What changed, before → after, milestone by milestone; the latest series first.",
+		measuresHow: "Dated measures, the latest series first; the last value of a run is framed.",
+		validationsHow: "Points left for you to decide: one button per point to answer Approved, To rework or Question.",
+		before: "before", after: "after", other: "Others", point: "point", points: "points",
+		answered: "{a} of {n} points have an answer.",
+	},
+};
+const UI = LANGUE === "en" ? UI_EN : UI_FR;
 if (DATA && DATA.ui && typeof DATA.ui === "object") for (const [k, v] of Object.entries(DATA.ui)) UI[k] = v && typeof v === "object" && !Array.isArray(v) && UI[k] && typeof UI[k] === "object" ? { ...UI[k], ...v } : v;
 document.documentElement.lang = UI.lang;
 
@@ -402,6 +466,15 @@ const STATUTS = Object.keys(UI.statut), ORIGINES = Object.keys(UI.origine);
 const etatBadges = it => (STATUTS.includes(it.statut) ? `<span class="badge st">${esc(UI.statut[it.statut])}</span>` : "") +
 	(ORIGINES.includes(it.origine) ? `<span class="badge st${it.origine === "agent" ? " st-agent" : ""}">${esc(UI.origine[it.origine])}</span>` : "");
 const filtreAttr = it => ` data-filtre="1"${STATUTS.includes(it.statut) ? ` data-statut="${esc(it.statut)}"` : ""}${ORIGINES.includes(it.origine) ? ` data-origine="${esc(it.origine)}"` : ""}`;
+// Suivi par fiche : l'emplacement est vide et cache tant que le serveur n'a rien livre (evenement « retours:suivi »).
+const SUIVI = DATA && DATA.suivi && Array.isArray(DATA.suivi.etats) ? DATA.suivi : null;
+const SUIVIES = new Map();   // ancre -> { onglet, kind, ref, nom, cles } (cles : la ref courante, puis les anciennes)
+function suiviHtml(tab, it) {
+	if (!SUIVI || tab.suivi === false) return "";
+	const ancre = itemAnchor(tab.id, it.id);
+	SUIVIES.set(ancre, { onglet: tab.id, kind: it.kind, ref: String(it.id), nom: it.name, cles: [it.id, ...(it.anciennes_refs || [])].map(r => it.kind + ":" + r) });
+	return `<div class="suivi" data-suivi="${esc(ancre)}" hidden></div>`;
+}
 // Images a agrandir (L10) : ancre de la fiche -> image (image_grande, sinon l'image de la fiche).
 const ZOOM = new Map();
 
@@ -445,6 +518,7 @@ function card(tab, it) {
 	return `<article class="card${it.wide ? " wide" : ""}" id="${esc(ancre)}" data-search="${esc(search)}"${filtreAttr(it)}${fbAttr(it.kind, it.id, it.name, it.anciennes_refs)}>
 		<div class="card-head">${img}<div class="ttl"><span class="kind">${esc(kindLabel(it.kind))}</span><h3>${esc(it.name)}</h3>${it.subtitle ? `<span class="sub">${esc(it.subtitle)}</span>` : ""}${pill}</div></div>
 		${badges.length || etat ? `<div class="badges">${etat}${badges.map(b => `<span class="badge ${esc(b.tone || "")}">${esc(b.text)}</span>`).join("")}</div>` : ""}
+		${suiviHtml(tab, it)}
 		${fields.length ? `<dl class="fields">${fields.map(([l, v]) => `<dt>${RETOURS ? `<button type="button" class="fb-champ" data-fb-field="${esc(l)}" data-fb-valeur="${esc(val(v))}" title="${esc(fmt(UI.champ, { f: l }))}">${esc(l)}</button>` : esc(l)}</dt><dd>${esc(val(v))}</dd>`).join("")}</dl>` : ""}
 		${it.text ? textBlock(it.text) : ""}
 		${tbl ? tableHtml(tbl) : ""}
@@ -470,6 +544,7 @@ function vignette(tab, it) {
 		${img}
 		<div class="card-head"><div class="ttl"><h3>${esc(it.name)}</h3>${pill}</div></div>
 		${badges.length || etat ? `<div class="badges">${etat}${badges.map(b => `<span class="badge ${esc(b.tone || "")}">${esc(b.text)}</span>`).join("")}</div>` : ""}
+		${suiviHtml(tab, it)}
 		${plus ? `<details class="plus"><summary>${esc(UI.view.details)}</summary>
 			${it.subtitle ? `<span class="sub">${esc(it.subtitle)}</span>` : ""}
 			${fields.length ? `<dl class="fields">${fields.map(([l, v]) => `<dt>${RETOURS ? `<button type="button" class="fb-champ" data-fb-field="${esc(l)}" data-fb-valeur="${esc(val(v))}" title="${esc(fmt(UI.champ, { f: l }))}">${esc(l)}</button>` : esc(l)}</dt><dd>${esc(val(v))}</dd>`).join("")}</dl>` : ""}
@@ -508,7 +583,7 @@ function tableHtmlVue(tab) {
 function dataTab(tab) {
 	const secs = tab.sections || [];
 	const choix = peutTableau(tab) ? `<div class="vue-barre"><div class="vue-choix" role="group" aria-label="${esc(UI.view.aria)}"><button type="button" data-vue="fiches" aria-pressed="true">${esc(tab.galerie ? UI.view.gallery : UI.view.cards)}</button><button type="button" data-vue="tableau" aria-pressed="false">${esc(UI.view.table)}</button></div></div><div class="vue-tableau" hidden></div>` : "";
-	return (tab.intro ? `<p class="tab-intro">${esc(tab.intro)}</p>` : "") + choix + (secs.length ? secs.map(s => `<section class="sec" id="${esc(secAnchor(tab.id, s.id))}">
+	return (tab.intro ? `<p class="tab-intro">${esc(tab.intro)}</p>` : "") + (SUIVI && tab.suivi !== false ? `<div class="suivi-bilan" data-suivi-bilan="${esc(tab.id)}" hidden></div>` : "") + choix + (secs.length ? secs.map(s => `<section class="sec" id="${esc(secAnchor(tab.id, s.id))}">
 		<div class="sec-head"><h2>${esc(s.title)}</h2>${s.intro ? `<p class="how">${esc(s.intro)}</p>` : ""}</div>
 		<div class="cards${tab.galerie ? " galerie" : ""}">${(s.items || []).map(it => card(tab, it)).join("")}</div>
 	</section>`).join("") : `<p class="empty">${esc(UI.emptyTab)}</p>`);
@@ -549,7 +624,8 @@ function diffTab() {
 	const name = (x, lien) => lien ? `<a class="subj" href="#${esc(itemAnchor(x.tab, x.id))}" data-nav="${esc(itemAnchor(x.tab, x.id))}">${esc(x.name)}</a>` : `<span class="subj">${esc(x.name)}</span>`;
 	const vide = v => v === "" ? `<i>${esc(UI.diff.none)}</i>` : esc(v);
 	const row = (x, lien, corps) => `<div class="row dif" data-search="${esc(norm([x.name, x.id, x.onglet, kindLabel(x.kind), ...(x.champs || []).flat()].join(" ")))}">${name(x, lien)}<span class="where">${esc(where(x))}</span>${corps || ""}</div>`;
-	const champs = x => `<dl>${(x.champs || []).map(([l, a, b]) => `<dt>${esc(l)}</dt><dd><span class="before">${vide(a)}</span><span class="arrow" aria-hidden="true">→</span><span class="after">${vide(b)}</span></dd>`).join("")}</dl>`;
+	const mot = (ou, m) => UI.diff[ou] && Object.hasOwn(UI.diff[ou], m) ? UI.diff[ou][m] : m;
+	const champs = x => `<dl>${(x.champs || []).map(([l, a, b]) => `<dt>${esc(mot("champs", l))}</dt><dd><span class="before">${vide(mot("mots", a))}</span><span class="arrow" aria-hidden="true">→</span><span class="after">${vide(mot("mots", b))}</span></dd>`).join("")}</dl>`;
 	const group = (titre, list, f) => list.length ? `<section class="sec"><div class="sec-head"><h2>${esc(titre)} <small class="muted">${list.length}</small></h2></div><div class="ms">${list.map(f).join("")}</div></section>` : "";
 	const since = DIFF.depuis ? fmt(UI.diff.since, { d: fmtDate(DIFF.depuis) }) : "";
 	return `<p class="tab-intro">${esc(fmt(UI.diff.how, { d: since }))}</p>` +
@@ -601,7 +677,7 @@ function setVue(panel, mode, retenir) {
 	const box = panel.querySelector(".vue-tableau");
 	if (!tab || !box) return;
 	const tableau = mode === "tableau";
-	if (tableau && !box.firstChild) { box.innerHTML = tableHtmlVue(tab); if (RETOURS && RETOURS.decorer) RETOURS.decorer(); }
+	if (tableau && !box.firstChild) { box.innerHTML = tableHtmlVue(tab); peindreSuivi(); if (RETOURS && RETOURS.decorer) RETOURS.decorer(); }
 	box.hidden = !tableau;
 	panel.classList.toggle("mode-tableau", tableau);
 	panel.querySelectorAll(".vue-choix [data-vue]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.vue === mode)));
@@ -672,6 +748,7 @@ function passeFiltre(r) {
 	const v = fStatut.value;
 	if (v.startsWith("s:") && r.dataset.statut !== v.slice(2)) return false;
 	if (v.startsWith("o:") && r.dataset.origine !== v.slice(2)) return false;
+	if (v.startsWith("v:") && (!("suiviEtat" in r.dataset) || r.dataset.suiviEtat !== v.slice(2))) return false;
 	if (fOuverts.checked && !(Number(r.dataset.fbOuverts) > 0)) return false;
 	return true;
 }
@@ -705,7 +782,65 @@ qInput.addEventListener("input", applySearch);
 	fStatut.setAttribute("aria-label", UI.filter.statut);
 	fStatut.hidden = false; document.getElementById("filtres").hidden = false;
 })();
-fStatut.addEventListener("change", applySearch);
+// Suivi par fiche : etats livres par le serveur, puis a chaque changement ; choix sur la fiche pour qui peut l'ecrire.
+let suiviEtats = null, suiviStock = null;
+const libelleEtat = id => { const e = SUIVI && SUIVI.etats.find(x => x[0] === id); return e ? e[1] : id || UI.suivi.none; };
+const entreeSuivi = f => { for (const c of f.cles) if (Object.prototype.hasOwnProperty.call(suiviEtats, c)) return suiviEtats[c]; return null; };
+function bilanHtml(titre, fiches) {
+	const n = new Map(SUIVI.etats.map(e => [e[0], 0])); let sans = 0;
+	for (const f of fiches) { const e = entreeSuivi(f); if (e && n.has(e.etat)) n.set(e.etat, n.get(e.etat) + 1); else sans++; }
+	const l = [...SUIVI.etats.map(e => [e[0], e[1], e[2] || "", n.get(e[0])]), ["", UI.suivi.none, "vide", sans]].filter(x => x[3]);
+	return `<strong>${esc(titre)}</strong><span class="suivi-barre" aria-hidden="true">${l.map(x => `<i class="${esc(x[2])}" style="flex-grow:${x[3]}"></i>`).join("")}</span><span class="suivi-comptes">${l.map(x => `<button type="button" class="${esc(x[2])}" data-suivi-filtre="${esc(x[0])}" aria-pressed="${fStatut.value === "v:" + x[0]}" title="${esc(fmt(UI.suivi.filter, { e: x[1] }))}">${esc(x[1])} <b>${x[3]}</b></button>`).join("")}</span>`;
+}
+function peindreSuivi() {
+	if (!SUIVI || !suiviEtats) return;
+	document.querySelectorAll("[data-suivi]").forEach(b => {
+		const f = SUIVIES.get(b.dataset.suivi), e = entreeSuivi(f), id = e ? e.etat : "", ton = (SUIVI.etats.find(x => x[0] === id) || [])[2] || "";
+		b.closest(".card").dataset.suiviEtat = SUIVI.etats.some(x => x[0] === id) ? id : "";
+		// Une liste ouverte ou en cours d'envoi n'est pas refaite sous la main de la personne.
+		if (b.contains(document.activeElement) && b.dataset.etat === id && !b.dataset.envoi) return;
+		const garderFocus = b.contains(document.activeElement);
+		b.dataset.etat = id; b.hidden = false; b.className = "suivi " + ton;
+		const qui = e && e.nom ? `<small>${esc(fmt(UI.suivi.by, { n: e.nom, d: fmtDate(e.le) }))}</small>` : "";
+		b.innerHTML = suiviStock.ecriture
+			? `<select data-suivi-choix aria-label="${esc(fmt(UI.suivi.choose, { t: SUIVI.titre, f: f.nom }))}" title="${esc(SUIVI.titre)}"><option value="">${esc(UI.suivi.none)}</option>${SUIVI.etats.map(x => `<option value="${esc(x[0])}"${x[0] === id ? " selected" : ""}>${esc(x[1])}</option>`).join("")}</select>${qui}`
+			: `<span class="badge ${esc(ton)}" title="${esc(SUIVI.titre)}">${esc(libelleEtat(id))}</span>${qui}`;
+		if (garderFocus && b.firstElementChild) b.firstElementChild.focus({ preventScroll: true });
+	});
+	document.querySelectorAll(".vt-ligne[data-fb-anchor]").forEach(tr => { const f = SUIVIES.get(tr.dataset.fbAnchor); if (f) { const e = entreeSuivi(f); tr.dataset.suiviEtat = e && SUIVI.etats.some(x => x[0] === e.etat) ? e.etat : ""; } });
+	document.querySelectorAll("[data-suivi-bilan]").forEach(b => { const l = [...SUIVIES.values()].filter(f => !b.dataset.suiviBilan || f.onglet === b.dataset.suiviBilan); b.hidden = !l.length; b.innerHTML = bilanHtml(b.dataset.suiviBilan ? SUIVI.titre : SUIVI.titre + " · " + UI.suivi.total, l); });
+	if (fStatut.value.startsWith("v:")) applySearch();
+}
+if (SUIVI) {
+	document.addEventListener("retours:suivi", ev => {
+		suiviStock = ev.detail;
+		if (!fStatut.options.length) { fStatut.innerHTML = `<option value="">${esc(UI.filter.all)}</option>`; fStatut.setAttribute("aria-label", UI.filter.statut); }
+		fStatut.insertAdjacentHTML("beforeend", `<optgroup label="${esc(SUIVI.titre)}">${[...SUIVI.etats, ["", UI.suivi.none]].map(e => `<option value="v:${esc(e[0])}">${esc(e[1])}</option>`).join("")}</optgroup>`);
+		fStatut.hidden = false; document.getElementById("filtres").hidden = false;
+		document.querySelector("header.top").insertAdjacentHTML("beforeend", `<div class="suivi-bilan" data-suivi-bilan="" hidden></div>`);
+		suiviStock.ecouter(l => { suiviEtats = l; peindreSuivi(); });
+	}, { once: true });
+	wrap.addEventListener("change", async e => {
+		const s = e.target.closest("[data-suivi-choix]"); if (!s) return;
+		const b = s.closest("[data-suivi]"), f = SUIVIES.get(b.dataset.suivi), voulu = s.value, actif = document.activeElement === s;
+		s.disabled = true; b.dataset.envoi = "1";
+		let m = "";
+		try { await suiviStock.poser(f.kind, f.ref, voulu, b.dataset.etat); } catch (x) { m = (x && x.message) || String(x); }
+		delete b.dataset.envoi;
+		// Le flux livre le nouvel etat (parfois deja) ; sur un refus, la fiche revient a l'etat connu.
+		if (m) { peindreSuivi(); s.isConnected && (s.disabled = false, s.value = b.dataset.etat); b.insertAdjacentHTML("beforeend", `<small class="suivi-err" role="alert">${esc(fmt(UI.suivi.error, { m }))}</small>`); }
+		else { s.disabled = false; annonce(fmt(UI.suivi.saved, { f: f.nom, e: libelleEtat(voulu) })); }
+		// Desactivee pendant l'envoi, la liste perd le focus : il y revient, sauf si la personne est deja ailleurs.
+		if (actif && document.activeElement === document.body) { const l = b.querySelector("select"); if (l) l.focus({ preventScroll: true }); }
+	});
+	wrap.addEventListener("click", e => {
+		const c = e.target.closest("[data-suivi-filtre]"); if (!c) return;
+		const v = "v:" + c.dataset.suiviFiltre;
+		fStatut.value = fStatut.value === v ? "" : v;
+		applySearch(); peindreSuivi();
+	});
+}
+fStatut.addEventListener("change", () => { applySearch(); if (SUIVI) peindreSuivi(); });
 fOuverts.addEventListener("change", applySearch);
 // Le module retours dit quand les retours sont lus (case « avec retours ouverts » montree) et quand ils changent.
 document.addEventListener("retours:maj", e => {
@@ -760,7 +895,7 @@ function placerCalque() {
 	const img = document.getElementById("zoom-img"), c = rectImage(img), b = document.getElementById("zoom-pins");
 	Object.assign(b.style, { left: img.offsetLeft + c.dx + "px", top: img.offsetTop + c.dy + "px", width: c.w + "px", height: c.h + "px" });
 }
-const STATUT_PIN = { nouveau: "en attente", question: "question", pris: "pris", fait: "appliqué", refuse: "non retenu" };
+const STATUT_PIN = UI.pin;
 function dessinerEpingles() {
 	const z = zoomCourant, boite = document.getElementById("zoom-pins"), aide = document.getElementById("zoom-aide");
 	if (!z || !RETOURS || !RETOURS.epingles) { boite.innerHTML = ""; aide.hidden = true; return; }
@@ -880,6 +1015,7 @@ route(location.hash.slice(1));
 // La page lui donne seulement ce qui releve de l'affichage (libelles des sortes, dates, onglets, navigation).
 if (DATA && RETOURS && window.RetoursStockage) RETOURS.demarrer({
 	stockage: window.RetoursStockage,
+	langue: LANGUE,
 	textes: UI.fb,
 	codex: DATA.generated || "",
 	page: {

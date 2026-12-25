@@ -22,7 +22,7 @@ URL="file://$(cd "$OUT" && pwd -W 2>/dev/null || pwd)"; case "$URL" in file://[A
 fail=0
 for m in $MODES; do
 	bud=8000; [ "$m" = silent ] && bud=16000
-	"$B" --headless=new --disable-gpu --no-first-run --user-data-dir="$OUT/edge_$m" --virtual-time-budget=$bud \
+	"$B" --headless=new --disable-gpu --no-first-run --lang=fr --accept-lang=fr --user-data-dir="$OUT/edge_$m" --virtual-time-budget=$bud \
 		--window-size=1280,900 --dump-dom "$URL/t_$m.html" > "$OUT/dom_$m.html" 2>/dev/null || true
 	node -e "const h=require('fs').readFileSync(process.argv[1],'utf8');const m=h.match(/<pre id=\"__results\">([\s\S]*?)<\/pre>/);const t=m?m[1].replace(/&quot;/g,'\"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&'):'FAIL pas de résultats ('+h.length+' octets)';console.log(t);process.exit(/^FAIL/m.test(t)||!/^END/m.test(t)?1:0)" "$OUT/dom_$m.html" || fail=1
 done

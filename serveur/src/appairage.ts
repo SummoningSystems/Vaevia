@@ -13,6 +13,7 @@
 // Limites : 30 appairages en attente sur le serveur, 60 créations par minute (pas de limite par IP : derrière Docker ou
 // un proxy, tout le monde a la même) ; 10 codes inconnus par session et par minute (GET, autoriser, refuser) ; une
 // interrogation par intervalle. IP et « même IP » seulement en écoute locale (l'adresse vue y est vraie).
+import { tr } from "./langue.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import crypto from "node:crypto";
 import type { Contexte } from "./http.ts";
@@ -87,23 +88,23 @@ export async function apiAppairage(ctx: Contexte, req: IncomingMessage, res: Ser
 		return json(res, 204);
 	}
 	await lireJson(req).catch(() => { });
-	throw absent("route inconnue");
+	throw absent(tr("route inconnue"));
 }
 
 // --- Création (sans authentification) ------------------------------------------------------------------------
 async function creer(ctx: Contexte, req: IncomingMessage) {
 	const c = await lireJson(req, 16 * 1024);
 	if (!estObjet(c)) throw invalide("objet { poste, projet?, role?, usage? } attendu");
-	for (const k of Object.keys(c)) if (!["poste", "projet", "role", "usage"].includes(k)) throw invalide(`clé inconnue : ${k}`);
+	for (const k of Object.keys(c)) if (!["poste", "projet", "role", "usage"].includes(k)) throw invalide(tr`clé inconnue : ${k}`);
 	const poste = validerNom(c.poste);
 	// Le projet demandé n'est qu'une préférence (présélection de la page) : sa forme est vérifiée, pas son existence
 	// (une requête sans authentification ne doit pas pouvoir sonder les projets du serveur).
 	if (c.projet !== undefined && c.projet !== null && (typeof c.projet !== "string" || !ID_PROJET.test(c.projet))) throw invalide("projet : [a-z0-9-]{1,40}");
 	const projet = typeof c.projet === "string" ? c.projet : null;
 	const role = c.role ?? "agent";
-	if (typeof role !== "string" || !(ROLES_JETON as readonly string[]).includes(role)) throw invalide(`role : ${ROLES_JETON.join(" ou ")}`);
+	if (typeof role !== "string" || !(ROLES_JETON as readonly string[]).includes(role)) throw invalide(tr`role : ${ROLES_JETON.join(tr(" ou "))}`);
 	const usage = c.usage ?? "permanent";
-	if (typeof usage !== "string" || !(USAGES as readonly string[]).includes(usage)) throw invalide(`usage : ${USAGES.join(" ou ")}`);
+	if (typeof usage !== "string" || !(USAGES as readonly string[]).includes(usage)) throw invalide(tr`usage : ${USAGES.join(tr(" ou "))}`);
 	const codeAppareil = secret();
 	const ip = ipDe(req);
 	const r = ctx.base.transaction(() => {
@@ -112,9 +113,9 @@ async function creer(ctx: Contexte, req: IncomingMessage) {
 		db.prepare("DELETE FROM appairages WHERE expire <= ?").run(iso);
 		const n = (sql: string, ...v: string[]) => Number((db.prepare(sql).get(...v) as { n: number }).n);
 		if (n("SELECT COUNT(*) AS n FROM appairages WHERE etat = 'attente' AND expire > ?", iso) >= MAX_EN_ATTENTE)
-			throw trop(`trop d'appairages en attente sur ce serveur (${MAX_EN_ATTENTE} au plus) : réessaie dans quelques minutes`);
+			throw trop(tr`trop d'appairages en attente sur ce serveur (${MAX_EN_ATTENTE} au plus) : réessaie dans quelques minutes`);
 		if (n("SELECT COUNT(*) AS n FROM appairages WHERE cree > ?", new Date(now - MINUTE_MS).toISOString()) >= MAX_PAR_MINUTE)
-			throw trop(`trop d'appairages créés en une minute (${MAX_PAR_MINUTE} au plus) : réessaie dans une minute`);
+			throw trop(tr`trop d'appairages créés en une minute (${MAX_PAR_MINUTE} au plus) : réessaie dans une minute`);
 		let code = tirerCode();
 		for (let i = 0; i < 20 && db.prepare("SELECT 1 FROM appairages WHERE code = ?").get(code); i++) code = tirerCode();
 		const id = idAleatoire(12), expire = new Date(now + DUREE_APPAIRAGE_MS).toISOString();
@@ -131,8 +132,8 @@ async function creer(ctx: Contexte, req: IncomingMessage) {
 // clé de la session (empreinte du cookie) pour la limite des codes inconnus.
 function sessionDe(ctx: Contexte, req: IncomingMessage): { compte: Compte; cle: string } {
 	const id = identifier(req, ctx.base);
-	if (id.type === "agent") throw refuse("réservé aux sessions de la méta-interface : un jeton n'autorise pas d'appairage");
-	if (id.type === "aucun") throw new ErreurApi(401, "revoked", id.cookie ? "session expirée : demande un lien de reconnexion à un mainteneur du projet" : "session requise (lien d'invitation ou de reconnexion)");
+	if (id.type === "agent") throw refuse(tr("réservé aux sessions de la méta-interface : un jeton n'autorise pas d'appairage"));
+	if (id.type === "aucun") throw new ErreurApi(401, "revoked", id.cookie ? tr("session expirée : demande un lien de reconnexion à un mainteneur du projet") : tr("session requise (lien d'invitation ou de reconnexion)"));
 	return { compte: id.compte, cle: hacher(valeursCookie(req, COOKIE)[0] || "") };
 }
 // Limite des codes inconnus (10 par session et par minute), en mémoire du serveur : vérifiée avant toute recherche.
@@ -140,13 +141,13 @@ function verifierEssais(ctx: Contexte, cle: string): void {
 	const now = Date.now();
 	const l = (ctx.essaisCodes.get(cle) || []).filter(t => t > now - MINUTE_MS);
 	if (l.length) ctx.essaisCodes.set(cle, l); else ctx.essaisCodes.delete(cle);
-	if (l.length >= MAX_INCONNUS) throw trop(`trop de codes inconnus (${MAX_INCONNUS} par minute au plus) : vérifie le code et réessaie dans une minute`);
+	if (l.length >= MAX_INCONNUS) throw trop(tr`trop de codes inconnus (${MAX_INCONNUS} par minute au plus) : vérifie le code et réessaie dans une minute`);
 }
 function noterInconnu(ctx: Contexte, cle: string): ErreurApi {
 	const l = ctx.essaisCodes.get(cle) || [];
 	l.push(Date.now());
 	ctx.essaisCodes.set(cle, l);
-	return absent("code d'appairage inconnu, expiré ou déjà traité");
+	return absent(tr("code d'appairage inconnu, expiré ou déjà traité"));
 }
 // Appairage en attente et non expiré, par son code ; sinon 404 (compté comme code inconnu).
 function enAttente(ctx: Contexte, cle: string, brut: string): Ligne {
@@ -196,14 +197,14 @@ async function decider(ctx: Contexte, req: IncomingMessage, brut: string, quoi: 
 	let choix: { projet: string; role: RoleJeton; nom: string } | null = null;
 	if (quoi === "autoriser") {
 		if (!estObjet(c)) throw invalide("objet { projet, role, nom? } attendu");
-		for (const k of Object.keys(c)) if (!["projet", "role", "nom"].includes(k)) throw invalide(`clé inconnue : ${k}`);
+		for (const k of Object.keys(c)) if (!["projet", "role", "nom"].includes(k)) throw invalide(tr`clé inconnue : ${k}`);
 		if (typeof c.projet !== "string" || !ID_PROJET.test(c.projet)) throw invalide("projet : [a-z0-9-]{1,40}");
-		if (typeof c.role !== "string" || !(ROLES_JETON as readonly string[]).includes(c.role)) throw invalide(`role : ${ROLES_JETON.join(" ou ")}`);
+		if (typeof c.role !== "string" || !(ROLES_JETON as readonly string[]).includes(c.role)) throw invalide(tr`role : ${ROLES_JETON.join(tr(" ou "))}`);
 		// Étape 3.9, I2 : le rôle d'une demande « retour » reste « retour » (jamais élargi), et inversement.
-		if ((a.role_demande === "retour") !== (c.role === "retour")) throw refuse(a.role_demande === "retour" ? "cette demande vient d'une application : role retour seulement" : "role retour : seulement pour une demande venue d'une application");
+		if ((a.role_demande === "retour") !== (c.role === "retour")) throw refuse(a.role_demande === "retour" ? tr("cette demande vient d'une application : role retour seulement") : tr("role retour : seulement pour une demande venue d'une application"));
 		const max = maxPour(ctx, compte, c.projet, c.role);
-		if (!max) throw refuse(c.role === "retour" ? "ce compte ne peut pas envoyer de retours sur ce projet" : "ce compte ne peut pas autoriser d'agent sur ce projet (contributeur, mainteneur ou admin requis)");
-		if (c.role === "mainteneur" && max !== "mainteneur") throw refuse("role mainteneur : réservé aux mainteneurs du projet et aux admins");
+		if (!max) throw refuse(c.role === "retour" ? tr("ce compte ne peut pas envoyer de retours sur ce projet") : tr("ce compte ne peut pas autoriser d'agent sur ce projet (contributeur, mainteneur ou admin requis)"));
+		if (c.role === "mainteneur" && max !== "mainteneur") throw refuse(tr("role mainteneur : réservé aux mainteneurs du projet et aux admins"));
 		// Nom par défaut « Agent · <poste> » (« Application · <poste> » pour un jeton retour), coupé à 60 caractères.
 		const nom = c.nom === undefined ? validerNom(`${c.role === "retour" ? "Application" : "Agent"} · ${a.poste}`.slice(0, 60)) : validerNom(c.nom);
 		choix = { projet: c.projet, role: c.role as RoleJeton, nom };
@@ -231,8 +232,8 @@ async function decider(ctx: Contexte, req: IncomingMessage, brut: string, quoi: 
 async function livrer(ctx: Contexte, req: IncomingMessage): Promise<{ statut: number; corps: unknown }> {
 	const c = await lireJson(req, 16 * 1024);
 	if (!estObjet(c)) throw invalide("objet { code_appareil } attendu");
-	for (const k of Object.keys(c)) if (k !== "code_appareil") throw invalide(`clé inconnue : ${k}`);
-	if (typeof c.code_appareil !== "string" || !CODE_APPAREIL.test(c.code_appareil)) throw invalide("code_appareil invalide");
+	for (const k of Object.keys(c)) if (k !== "code_appareil") throw invalide(tr`clé inconnue : ${k}`);
+	if (typeof c.code_appareil !== "string" || !CODE_APPAREIL.test(c.code_appareil)) throw invalide(tr("code_appareil invalide"));
 	const empreinte = hacher(c.code_appareil);
 	const intervalle = ctx.config.intervalleAppairageMs;
 	const r = ctx.base.transaction(() => {
@@ -251,7 +252,7 @@ async function livrer(ctx: Contexte, req: IncomingMessage): Promise<{ statut: nu
 		const max = compte && a.projet ? maxPour(ctx, compte, a.projet, a.role === "retour" ? "retour" : "agent") : null;
 		if (!compte || !a.projet || !max) {
 			db.prepare("UPDATE appairages SET etat = 'refuse' WHERE id = ?").run(a.id);
-			return { fin: "refused" as const, raison: "le compte qui a autorisé n'a plus accès à ce projet" };
+			return { fin: "refused" as const, raison: tr("le compte qui a autorisé n'a plus accès à ce projet") };
 		}
 		const role: RoleJeton = a.role === "retour" ? "retour" : a.role === "mainteneur" && max === "mainteneur" ? "mainteneur" : "agent";
 		const nom = a.nom || validerNom(`${role === "retour" ? "Application" : "Agent"} · ${a.poste}`.slice(0, 60));
@@ -263,14 +264,14 @@ async function livrer(ctx: Contexte, req: IncomingMessage): Promise<{ statut: nu
 		const origine = `appairé depuis ${a.poste}${locale && a.ip ? ` (${a.ip})` : ""}`;
 		const j = ctx.base.creerJeton(a.projet, nom, role, compte.id, { expire, origine });
 		if (Number(db.prepare("UPDATE appairages SET etat = 'livre', jeton = ? WHERE id = ? AND etat = 'autorise'").run(j.id, a.id).changes) !== 1)
-			throw new ErreurApi(503, "unavailable", "livraison concurrente, réessaie");
+			throw new ErreurApi(503, "unavailable", tr("livraison concurrente, réessaie"));
 		ctx.base.journaliser({ qui: compte.id, action: "jeton créé", projet: a.projet, cible: j.id, detail: { nom, role, par: "appairage", appairage: a.id, usage: a.usage, expire, origine } });
 		return { fin: "livre" as const, id: a.id, jeton: j.jeton, jetonId: j.id, projet: a.projet, role, nom, pour: { id: compte.id, nom: compte.nom }, usage: a.usage, expire };
 	});
 	switch (r.fin) {
-		case "expired": throw new ErreurApi(410, "expired", "appairage expiré, inconnu ou déjà livré : relancer la demande");
-		case "refused": throw new ErreurApi(410, "refused", "raison" in r && r.raison ? `appairage refusé : ${r.raison}` : "appairage refusé dans le navigateur");
-		case "slow_down": throw trop(`interrogation trop rapprochée : une toutes les ${intervalle / 1000} s`, "slow_down");
+		case "expired": throw new ErreurApi(410, "expired", tr("appairage expiré, inconnu ou déjà livré : relancer la demande"));
+		case "refused": throw new ErreurApi(410, "refused", "raison" in r && r.raison ? tr`appairage refusé : ${r.raison}` : tr("appairage refusé dans le navigateur"));
+		case "slow_down": throw trop(tr`interrogation trop rapprochée : une toutes les ${intervalle / 1000} s`, "slow_down");
 		case "attente": return { statut: 202, corps: { etat: "attente" } };
 	}
 	ctx.journal(`appairage ${r.id} livré : jeton ${r.role} ${r.jetonId} sur ${r.projet} (pour ${r.pour.id})`);

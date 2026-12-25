@@ -2,6 +2,7 @@
 // methode/exporteurs.md, tourne sur un dossier de documents comme les équipes les écrivent (prose, catalogue, ### avec
 // puces et image, tableau à deux colonnes) ; build.js accepte le résultat ; METHODE § 5 dit comment lire des documents
 // déjà écrits et ce que « vérifié » veut dire sans code. Aucun serveur.
+import "./francais.ts";
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

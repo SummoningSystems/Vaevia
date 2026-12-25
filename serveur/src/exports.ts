@@ -7,6 +7,7 @@
 //   Qui, quand, quel point, et quel build (celui dont la date des données est le « codex » du retour). Un « valide »
 //   d'un contributeur est un avis, pas une approbation. Le serveur prouve qu'il a enregistré, pas que la personne a
 //   signé (une signature personnelle est un autre chantier).
+import { tr } from "./langue.ts";
 import type { Base } from "./base.ts";
 import type { Depot } from "./depot.ts";
 import { listerBuilds, validationsDuDernierBuild } from "./builds.ts";
@@ -32,7 +33,7 @@ export function csv(colonnes: string[], lignes: Ligne[]): string {
 	return "﻿" + [colonnes.map(cel).join(";"), ...lignes.map(l => colonnes.map(c => cel(l[c])).join(";"))].join("\r\n") + "\r\n";
 }
 
-const nomDe = (base: Base, id: unknown): string => { const s = String(id ?? ""); if (!s) return ""; const c = base.compte(s); return c ? (c.desactive ? "ancien membre" : c.nom) : "ancien membre"; };
+const nomDe = (base: Base, id: unknown): string => { const s = String(id ?? ""); if (!s) return ""; const c = base.compte(s); return c ? (c.desactive ? tr("ancien membre") : c.nom) : tr("ancien membre"); };
 
 export function lignesRetours(base: Base, depot: Depot, racine: string, projet: string): Ligne[] {
 	const builds = listerBuilds(racine, projet);

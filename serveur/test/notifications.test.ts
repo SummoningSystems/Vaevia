@@ -137,11 +137,12 @@ describe("notifications d'un projet", () => {
 	});
 
 	test("un destinataire lent ne ralentit pas les écritures", async () => {
-		rec.statut.delai = 1500;
+		// Écart large entre le délai du destinataire et le seuil : trois commits Git prennent plus d'une seconde sur un poste chargé.
+		rec.statut.delai = 4000;
 		const t0 = Date.now();
 		for (let i = 0; i < 3; i++) assert.equal((await appel(u, "/api/p/jardin/retours", { cookie: camille, corps: docRetour() })).status, 201);
-		assert.ok(Date.now() - t0 < 1000, "écritures rapides : " + (Date.now() - t0) + " ms");
-		await pause(1900); rec.statut.delai = 0;
+		assert.ok(Date.now() - t0 < 3500, "écritures rapides : " + (Date.now() - t0) + " ms");
+		await pause(4400); rec.statut.delai = 0;
 	});
 
 	test("résumé quotidien : rien avant l'échéance, puis un seul envoi regroupé", async () => {

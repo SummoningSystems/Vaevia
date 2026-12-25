@@ -113,7 +113,7 @@ describe("droits : à travers l'API", () => {
 		const attendu: Record<string, [string, boolean, boolean]> = { lect: ["lecteur", false, false], moi: ["contributeur", false, true], chef: ["mainteneur", true, true], adm: ["admin", true, true] };
 		for (const [id, [role, proprietaire, ecriture]] of Object.entries(attendu)) {
 			const r = await appel(u, "/api/p/jardin/session", { cookie: c[id] });
-			assert.deepEqual(r.corps, { id, nom: id, role, proprietaire, ecriture });
+			assert.deepEqual(r.corps, { id, nom: id, role, proprietaire, ecriture, ...(ecriture ? { suivi: true } : {}) });
 		}
 		const a = await appel(u, "/api/p/jardin/session", { bearer });
 		assert.equal(a.corps.role, "agent"); assert.equal(a.corps.ecriture, false);

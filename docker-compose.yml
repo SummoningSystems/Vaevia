@@ -29,6 +29,7 @@ services:
       WDD_SAUVEGARDE_HEURES: ${WDD_SAUVEGARDE_HEURES:-}
       WDD_SAUVEGARDE_GARDER: ${WDD_SAUVEGARDE_GARDER:-}
       WDD_NOTIF_LOCALES: ${WDD_NOTIF_LOCALES:-}
+      WDD_LANGUE: ${WDD_LANGUE:-fr}
     volumes:
       - wdd-donnees:/donnees
       # Sauvegardes (étape 3.7, A1 ; une par jour, 7 gardées : WDD_SAUVEGARDE_HEURES, WDD_SAUVEGARDE_GARDER). Pour les

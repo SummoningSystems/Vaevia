@@ -2,6 +2,8 @@
 
 Outil auto-hébergé pour faire vivre un wiki de design et ses retours à côté du code : l'équipe commente chaque élément, un agent (quel qu'il soit) traite les retours, et tout le travail de design et de décision est versionné dans Git.
 
+**In English:** the web interface, the Wiki, the server's answers, the `vaevia` CLI and the method for agents ([methode/METHODE.en.md](methode/METHODE.en.md)) exist in English and in French. The interface follows the browser's language (EN / FR button in the bar), the CLI the system's (`VAEVIA_LANG=en` forces it), the notifications `WDD_LANGUE=en`. This README and the files in `docs/` are in French.
+
 - Architecture : [docs/architecture.md](docs/architecture.md)
 - Installer sur un réseau isolé : [docs/hors-ligne.md](docs/hors-ligne.md) ; mettre le serveur en ligne pour l'équipe : [docs/acces-distant.md](docs/acces-distant.md) ; publier depuis une CI : [docs/ci/README.md](docs/ci/README.md) ; retours depuis une application : [docs/retours-depuis-une-application.md](docs/retours-depuis-une-application.md).
 - Les commentaires du code citent parfois des notes de conception (`docs/etape…`) qui ne sont pas publiées avec ce dépôt.
@@ -39,6 +41,7 @@ git clone <adresse de ce dépôt> vaevia && cd vaevia
 Le script installe Docker, Compose et Git (apt) s'ils manquent, écrit `.env`, construit et lance le serveur, puis affiche le lien du compte admin et l'adresse de l'équipe. Relancé, il ne refait que ce qui manque ; les données restent dans les volumes Docker.
 
 - **L'équipe** ouvre `http://<IP du serveur>:8080` : rien à installer sur les postes. Chacun entre la première fois par son lien d'invitation, où il peut choisir un mot de passe (ou plus tard, depuis l'accueil) : avec son nom affiché, il se reconnecte seul depuis un autre navigateur ou un PC réinstallé.
+- **L'IP du serveur a changé** : l'équipe ouvre la nouvelle adresse et se reconnecte ; relancer `./installer-ubuntu.sh` l'écrit dans `.env`. Les dépôts déjà branchés gardent l'ancienne dans `.outil.json` : la remplacer, puis `vaevia connect`. Un nom DNS, une IP fixe ou une réservation DHCP l'évitent.
 - **Les développeurs** disent à leur agent la phrase de l'écran du projet (plus bas). Si la CLI manque sur le poste, l'agent l'installe lui-même depuis `<adresse>/vaevia`, d'une ligne : il faut seulement Node 24 ou plus et Git sur le poste.
 
 - `--mode http` (défaut) : HTTP sur l'IP du serveur. Tout passe en clair sur le réseau, et le Wiki partage l'adresse de l'administration (seule la CSP des pages protège l'administration) : réseau de confiance seulement.

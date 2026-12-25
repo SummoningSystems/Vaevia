@@ -103,10 +103,10 @@ describe("distribution de la CLI : /outil", () => {
 		const e = entrees(zlib.gunzipSync(gz));
 		const noms = e.filter(x => x.type === "0").map(x => x.nom.slice(NOM_ARCHIVE.length + 1));
 		assert.deepEqual(noms, [FICHIER_EMPREINTE, ...fichiersCli()!]);
-		for (const f of ["VERSION", "cli/outil", "cli/outil.cmd", "cli/vaevia", "cli/vaevia.cmd", "cli/outil.ts", "cli/commun.ts", "methode/METHODE.md", "methode/exporteurs.md", "methode/integrations/claude/SKILL.md", "site/valider-notes.js", "site/changements.js"])
+		for (const f of ["VERSION", "cli/outil", "cli/outil.cmd", "cli/vaevia", "cli/vaevia.cmd", "cli/outil.ts", "cli/commun.ts", "methode/METHODE.md", "methode/exporteurs.md", "methode/integrations/claude/SKILL.md", "site/valider-notes.js", "site/changements.js", "site/langue.js", "site/en.js"])
 			assert.ok(noms.includes(f), f);
 		assert.ok(!noms.some(n => /(^|\/)tests?\//.test(n)), "aucun test");
-		assert.ok(noms.every(n => /^(VERSION|EMPREINTE|cli\/|methode\/|site\/(valider-notes|changements)\.js$)/.test(n)), "rien d'autre");
+		assert.ok(noms.every(n => /^(VERSION|EMPREINTE|cli\/|methode\/|site\/(valider-notes|changements|langue|en)\.js$)/.test(n)), "rien d'autre");
 		assert.equal(e.find(x => x.nom === `${NOM_ARCHIVE}/cli/outil`)!.mode, 0o755);
 		assert.equal(e.find(x => x.nom === `${NOM_ARCHIVE}/cli/vaevia`)!.mode, 0o755);
 		const dest = path.join(tmp, "extrait"); fs.mkdirSync(dest);

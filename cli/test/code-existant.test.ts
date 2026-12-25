@@ -3,6 +3,7 @@
 // CMake, qmake, vcpkg, Conan, un sous-module) ; build.js accepte le résultat ; rien de généré, de tiers ni de secret
 // n'en sort (adresse du sous-module, corps de fonction) ; METHODE § 4 dit quand et comment cadrer ce cas. Aucun serveur.
 // 01/12 : Écrans en galerie ; tests de tous les cadres courants, onglet Tests toujours là ; onglet Configuration.
+import "./francais.ts";
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -465,6 +466,12 @@ describe("code existant : exporteur « carte du code » C++ / Qt et METHODE § 4
 		assert.deepEqual(data.ui.fb.cats.map((c: string[]) => c[1]), ["Bug", "Évolution", "Question", "À reprendre dans la nouvelle version", "À revoir dans la nouvelle version", "Pas dans la nouvelle version"]);
 		assert.match(data.subtitle, /^Carte du code · [0-9a-f]{7,} · nouvelle version en parallèle : React \+ Rust$/);
 		assert.match(onglet(data, "tests").intro, /ce que la nouvelle version devra tenir/);
+		// Suivi de la reprise (25/12/2026) : états déclarés, aucun rempli ; pas sur les schémas ni les dépendances.
+		assert.equal(data.suivi.titre, "Reprise dans React + Rust");
+		assert.deepEqual(data.suivi.etats.map((e: string[]) => e[1]), ["À reprendre", "En cours", "Repris", "Ne sera pas repris"]);
+		assert.deepEqual(data.tabs.filter((t: any) => t.suivi === false).map((t: any) => t.id), ["architecture", "dependances"]);
+		const sans = exporter(preparer()).data;
+		assert.ok(sans.suivi === undefined && sans.tabs.every((t: any) => t.suivi === undefined), "sans nouvelle version : pas de suivi");
 		assert.equal(spawnSync(process.execPath, [path.join(RACINE, "site", "build.js"), out, "--check", "--no-notes"], { encoding: "utf8" }).status, 0);
 	});
 

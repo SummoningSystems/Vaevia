@@ -17,6 +17,7 @@
 // puisque l'agent tourne avec les droits de la même personne). Windows : la commande est cherchée dans le PATH avec
 // PATHEXT ; un .exe est lancé directement ; un .cmd ou un .bat passe par cmd.exe /d /s /c, chaque argument entre
 // guillemets, et un argument qui contient % ! ^ " & | < > ou un retour à la ligne y est refusé.
+import { tr } from "./langue.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, execFile } from "node:child_process";
@@ -33,18 +34,18 @@ import { posteParDefaut, validerPoste } from "./appairage.ts";
 // interface refuse toute commande hors de sa liste), aucune commande git (par Bash comme par PowerShell : les règles
 // « allow » d'un .claude/settings.json de projet s'ajoutent à la liste blanche, les règles « deny » l'emportent), ni
 // Artifact.
-export const COMMANDE_VEILLE_CLAUDE = "vaevia watch --remember -- claude -p \"Traite les retours du serveur en suivant AGENTS.md (traitement lancé par la veille).\" " +
+export const COMMANDE_VEILLE_CLAUDE = tr("vaevia watch --remember -- claude -p \"Traite les retours du serveur en suivant AGENTS.md (traitement lancé par la veille).\" ") +
 	"--allowedTools \"Bash(vaevia *)\" \"PowerShell(vaevia *)\" Read Glob Grep Edit Write " +
 	"--disallowedTools \"Bash(git *)\" \"PowerShell(git *)\" Artifact ArtifactData";
-export const REGLE_SANS_HUMAIN = "Traitement sans humain (règle par défaut, METHODE.md « Lancé par la veille ») : lire et répondre aux retours, modifier les fichiers du projet, " +
-	"lancer « vaevia publish » ; interdits : toute commande git (commit, push, branche, stash…), ticket pris ou modifié, Artifact claude.ai. Les modifications restent dans la copie de travail, à relire avant de commiter.";
+export const REGLE_SANS_HUMAIN = tr("Traitement sans humain (règle par défaut, METHODE.md « Lancé par la veille ») : lire et répondre aux retours, modifier les fichiers du projet, ") +
+	tr("lancer « vaevia publish » ; interdits : toute commande git (commit, push, branche, stash…), ticket pris ou modifié, Artifact claude.ai. Les modifications restent dans la copie de travail, à relire avant de commiter.");
 // Dépôt changé pendant le traitement (HEAD, reflog de HEAD, une ref locale ou un stash) : première ligne du résumé,
 // raison, ligne de la veille. Seules des refs distantes (refs/remotes/*) changées : un fetch (de l'IDE, du développeur)
 // ou un push vers un remote nommé ; un texte à part, pour ne pas parler d'un commit qui n'a pas eu lieu.
-export const ALERTE_DEPOT = "⚠ Le dépôt a changé pendant le traitement (commit, branche ou stash) : vérifie avant de pousser.";
-export const RAISON_DEPOT = "dépôt changé pendant le traitement (commit, branche ou stash)";
-export const ALERTE_DEPOT_DISTANT = "⚠ Des refs distantes (refs/remotes) ont changé pendant le traitement (fetch ou push) : vérifie qu'aucun push n'a été fait.";
-export const RAISON_DEPOT_DISTANT = "refs distantes changées pendant le traitement (fetch ou push)";
+export const ALERTE_DEPOT = tr("⚠ Le dépôt a changé pendant le traitement (commit, branche ou stash) : vérifie avant de pousser.");
+export const RAISON_DEPOT = tr("dépôt changé pendant le traitement (commit, branche ou stash)");
+export const ALERTE_DEPOT_DISTANT = tr("⚠ Des refs distantes (refs/remotes) ont changé pendant le traitement (fetch ou push) : vérifie qu'aucun push n'a été fait.");
+export const RAISON_DEPOT_DISTANT = tr("refs distantes changées pendant le traitement (fetch ou push)");
 
 export const INTERVALLE_VEILLE_MS = 5000, INTERVALLE_BATTEMENT_MS = 15000, DELAI_MAX_S = 3600;
 const MAX_JOURNAL = 2000, MAX_RESUME = 4000, MAX_RAISON = 200, TAMPON = 16000;
@@ -94,30 +95,30 @@ const citerCmd = (a: string) => `"${a.replace(/(\\+)$/, "$1$1")}"`;
 // cmd.exe par son chemin absolu sous SystemRoot (jamais « cmd.exe » seul, cherché d'abord dans le dossier courant).
 function cmdExe(env: Env): string {
 	const p = programmeSysteme(env, "System32", "cmd.exe");
-	if (!p) throw erreur("cmd.exe introuvable (SystemRoot non défini ou invalide) : un agent .cmd ou .bat ne peut pas être lancé ; lancer directement un .exe (par ex. node <script.js>)");
+	if (!p) throw erreur(tr("cmd.exe introuvable (SystemRoot non défini ou invalide) : un agent .cmd ou .bat ne peut pas être lancé ; lancer directement un .exe (par ex. node <script.js>)"));
 	return p;
 }
 // Vérifie la commande et prépare son lancement, AVANT toute demande prise (une commande refusée ne bloque jamais une
 // demande). Sous Windows : .exe ou .com direct, .cmd ou .bat par cmd.exe avec refus des caractères dangereux, autre
 // extension refusée.
 export function preparerCommande(commande: string[], env: Env, dossier: string, plateforme = process.platform): Lancement {
-	if (!commande.length || !commande[0].trim()) throw usage("commande vide après « -- »");
-	if (commande.length > MAX_ARGS || commande.some(a => a.length > MAX_ARG || a.includes("\0"))) throw usage(`commande : ${MAX_ARGS} arguments au plus, de ${MAX_ARG} caractères au plus`);
-	if (commande.some(a => contientJeton(a))) throw usage("un argument de la commande ressemble à un jeton (wdd_…) : un jeton ne se passe jamais en argument ; l'agent passe par « outil », qui lit jetons.json. Si un jeton a été tapé, le révoquer.");
+	if (!commande.length || !commande[0].trim()) throw usage(tr("commande vide après « -- »"));
+	if (commande.length > MAX_ARGS || commande.some(a => a.length > MAX_ARG || a.includes("\0"))) throw usage(tr`commande : ${MAX_ARGS} arguments au plus, de ${MAX_ARG} caractères au plus`);
+	if (commande.some(a => contientJeton(a))) throw usage(tr("un argument de la commande ressemble à un jeton (wdd_…) : un jeton ne se passe jamais en argument ; l'agent passe par « outil », qui lit jetons.json. Si un jeton a été tapé, le révoquer."));
 	const win = plateforme === "win32";
 	const resolu = chercherProgramme(commande[0], env, dossier);
-	if (!resolu) throw erreur(`commande introuvable : « ${coupe(commande[0], 200)} » (ni relative au dossier de .outil.json, ni dans le PATH${win ? " avec PATHEXT" : ""}) : rien n'est lancé`, { code: "commande_introuvable" });
+	if (!resolu) throw erreur(tr`commande introuvable : « ${coupe(commande[0], 200)} » (ni relative au dossier de .outil.json, ni dans le PATH${win ? tr(" avec PATHEXT") : ""}) : rien n'est lancé`, { code: "commande_introuvable" });
 	const args = commande.slice(1);
 	if (!win) return { programme: resolu, args, verbatim: false, affichage: affichage(commande) };
 	const ext = path.extname(resolu).toLowerCase();
 	if (ext === ".exe" || ext === ".com") return { programme: resolu, args, verbatim: false, affichage: affichage(commande) };
 	if (estScriptWindows(resolu)) {
 		const faux = [resolu, ...args].findIndex(a => INTERDITS_CMD.test(a));
-		if (faux >= 0) throw usage(`${faux === 0 ? `le chemin du script « ${coupe(resolu, 200)} »` : `l'argument n° ${faux} (« ${coupe(args[faux - 1], 80)} »)`} contient un caractère que cmd.exe interprète (% ! ^ " & | < > ou un retour à la ligne) : ` +
-			`refusé, car ${path.basename(resolu)} est un script .cmd/.bat qui ne se lance que par cmd.exe. Retirer ce caractère, ou lancer directement un .exe (par ex. node <script.js>).`);
+		if (faux >= 0) throw usage(tr`${faux === 0 ? tr`le chemin du script « ${coupe(resolu, 200)} »` : tr`l'argument n° ${faux} (« ${coupe(args[faux - 1], 80)} »)`} contient un caractère que cmd.exe interprète (% ! ^ " & | < > ou un retour à la ligne) : ` +
+			tr`refusé, car ${path.basename(resolu)} est un script .cmd/.bat qui ne se lance que par cmd.exe. Retirer ce caractère, ou lancer directement un .exe (par ex. node <script.js>).`);
 		return { programme: cmdExe(env), args: ["/d", "/s", "/c", `"${[resolu, ...args].map(citerCmd).join(" ")}"`], verbatim: true, affichage: affichage(commande) };
 	}
-	throw usage(`« ${coupe(resolu, 200)} » n'est ni un .exe, ni un .cmd, ni un .bat : lancer un .exe (par ex. node <script.js>)`);
+	throw usage(tr`« ${coupe(resolu, 200)} » n'est ni un .exe, ni un .cmd, ni un .bat : lancer un .exe (par ex. node <script.js>)`);
 }
 
 // --- Sortie de l'agent : tampon, masquage ----------------------------------------------------------------------------------
@@ -141,7 +142,7 @@ function rogner(t: string): string {
 const uneLigne = (s: string) => coupe(s.replace(/[\u0000-\u001f\u007f]+/g, " "), MAX_RAISON);
 // Résumé de la demande (textes déjà masqués) : la fin de la sortie standard ; en cas d'échec, suivie de la fin de la
 // sortie d'erreur (au plus le tiers du résumé), sous un intertitre.
-export const INTERTITRE_ERREURS = "--- sortie d'erreur ---";
+export const INTERTITRE_ERREURS = tr("--- sortie d'erreur ---");
 export function resume(sortie: string, erreurs: string, max = MAX_RESUME): string {
 	if (!erreurs.trim()) return fin(sortie, max);
 	const e = INTERTITRE_ERREURS + "\n" + fin(erreurs, Math.floor(max / 3));
@@ -225,18 +226,18 @@ async function veiller(ctx: Contexte, v: Veille): Promise<Traitee[]> {
 		catch (e) {
 			if (e instanceof ErreurCli && e.sortie === CODES.droits) throw e; // jeton révoqué, rôle changé : s'arrêter
 			const m = e instanceof ErreurCli ? e.message : String(e);
-			if (m !== enPanne) evt(`serveur : ${coupe(m, 200)} ; nouvel essai toutes les ${Math.round(iv.veille / 1000) || 1} s`);
+			if (m !== enPanne) evt(tr`serveur : ${coupe(m, 200)} ; nouvel essai toutes les ${Math.round(iv.veille / 1000) || 1} s`);
 			enPanne = m;
 			await attendre(iv.veille, v.arret);
 			continue;
 		}
-		if (enPanne) { evt("serveur de nouveau joignable"); enPanne = ""; }
+		if (enPanne) { evt(tr("serveur de nouveau joignable")); enPanne = ""; }
 		if (!demande || typeof demande.id !== "string") { await attendre(iv.veille, v.arret); continue; }
 		if (v.arret.aborted) break;
 		try { await requete(ctx, v.cfg, v.jeton, "POST", `/demandes/${encodeURIComponent(demande.id)}/prendre`); }
 		catch (e) {
 			if (e instanceof ErreurCli && e.sortie === CODES.droits) throw e;
-			evt(e instanceof ErreurCli && e.sortie === CODES.conflit ? `demande ${demande.id} : prise par un autre veilleur` : `demande ${demande.id} non prise : ${coupe(e instanceof ErreurCli ? e.message : String(e), 200)}`);
+			evt(e instanceof ErreurCli && e.sortie === CODES.conflit ? tr`demande ${demande.id} : prise par un autre veilleur` : tr`demande ${demande.id} non prise : ${coupe(e instanceof ErreurCli ? e.message : String(e), 200)}`);
 			await attendre(iv.veille, v.arret);
 			continue;
 		}
@@ -245,14 +246,14 @@ async function veiller(ctx: Contexte, v: Veille): Promise<Traitee[]> {
 		const plafond = Number.isInteger(demande.plafond) && demande.plafond > 0 ? demande.plafond : 0;
 		if (!lancement) {
 			// Profil demandé mais pas (ou plus) mémorisé sur ce poste : la demande se termine en échec, rien n'est lancé.
-			const raison = profil ? `profil « ${profil} » non mémorisé sur ce poste (vaevia watch --remember --profile ${profil} -- <commande>)` : "aucune commande par défaut sur ce poste (vaevia watch --remember -- <commande>)";
+			const raison = profil ? tr`profil « ${profil} » non mémorisé sur ce poste (vaevia watch --remember --profile ${profil} -- <commande>)` : tr("aucune commande par défaut sur ce poste (vaevia watch --remember -- <commande>)");
 			try { await requete(ctx, v.cfg, v.jeton, "POST", `/demandes/${encodeURIComponent(demande.id)}/terminer`, JSON.stringify({ etat: "echouee", resume: raison, code_sortie: null, raison: coupe(raison, MAX_RAISON) })); } catch { }
-			evt(`demande ${demande.id} : ${raison}`);
+			evt(tr`demande ${demande.id} : ${raison}`);
 			traitees.push({ id: demande.id, etat: "echouee", code_sortie: null, raison });
 			if (v.uneFois) break;
 			continue;
 		}
-		evt(`demande ${demande.id} prise (demandée par ${nomPersonne(demande.demandeur)})${profil ? `, profil « ${profil} »` : ""}${plafond ? `, plafond de ${plafond} retours` : ""} : lancement de ${lancement.affichage}`);
+		evt(tr`demande ${demande.id} prise (demandée par ${nomPersonne(demande.demandeur)})${profil ? tr`, profil « ${profil} »` : ""}${plafond ? tr`, plafond de ${plafond} retours` : ""} : lancement de ${lancement.affichage}`);
 		traitees.push(await traiter(ctx, { ...v, lancement, profil, plafond }, demande.id, iv.battement, evt));
 		if (v.uneFois) break;
 	}
@@ -307,16 +308,16 @@ async function traiter(ctx: Contexte, v: Veille & { lancement: Lancement; profil
 		if (battementEnCours || motif) return;
 		battementEnCours = (async () => { try {
 			const r = await requete(ctx, v.cfg, v.jeton, "POST", `/demandes/${encodeURIComponent(id)}/battement`, JSON.stringify({ journal: fin(masque(), MAX_JOURNAL) }));
-			if (r.annuler === true && !motif) { evt(`demande ${id} : annulation demandée depuis l'interface : arrêt de l'agent`); arreter("annulee"); }
+			if (r.annuler === true && !motif) { evt(tr`demande ${id} : annulation demandée depuis l'interface : arrêt de l'agent`); arreter("annulee"); }
 		} catch (e) {
 			if (e instanceof ErreurCli && (e.sortie === CODES.conflit || e.sortie === CODES.droits)) {
-				evt(`demande ${id} : plus en cours sur le serveur (${coupe(e.message, 160)}) : arrêt de l'agent`);
+				evt(tr`demande ${id} : plus en cours sur le serveur (${coupe(e.message, 160)}) : arrêt de l'agent`);
 				arreter("perdue");
-			} else evt(`demande ${id} : battement non envoyé (${coupe(e instanceof ErreurCli ? e.message : String(e), 160)})`);
+			} else evt(tr`demande ${id} : battement non envoyé (${coupe(e instanceof ErreurCli ? e.message : String(e), 160)})`);
 		} finally { battementEnCours = null; } })();
 	}, battementMs);
-	const delai = setTimeout(() => { evt(`demande ${id} : délai dépassé (${v.delaiMaxS} s) : arrêt de l'agent`); arreter("delai"); }, v.delaiMaxS * 1000);
-	const surArret = () => { evt(`demande ${id} : veille arrêtée (Ctrl+C) : arrêt de l'agent`); arreter("arret"); };
+	const delai = setTimeout(() => { evt(tr`demande ${id} : délai dépassé (${v.delaiMaxS} s) : arrêt de l'agent`); arreter("delai"); }, v.delaiMaxS * 1000);
+	const surArret = () => { evt(tr`demande ${id} : veille arrêtée (Ctrl+C) : arrêt de l'agent`); arreter("arret"); };
 	if (v.arret.aborted) surArret(); else v.arret.addEventListener("abort", surArret);
 	let res: { code: number | null; signal: string | null };
 	try { res = await finProcessus; }
@@ -327,21 +328,21 @@ async function traiter(ctx: Contexte, v: Veille & { lancement: Lancement; profil
 	if (battementEnCours) await battementEnCours;
 	if (motif !== "perdue") {
 		try { await requete(ctx, v.cfg, v.jeton, "POST", `/demandes/${encodeURIComponent(id)}/battement`, JSON.stringify({ journal: fin(masque(), MAX_JOURNAL) })); }
-		catch (e) { evt(`demande ${id} : dernier journal non envoyé (${coupe(e instanceof ErreurCli ? e.message : String(e), 160)})`); }
+		catch (e) { evt(tr`demande ${id} : dernier journal non envoyé (${coupe(e instanceof ErreurCli ? e.message : String(e), 160)})`); }
 	}
 	const code = typeof res.code === "number" ? res.code : null;
 	// Après l'agent (arrêté ou non) : un dépôt qui n'est plus lisible compte comme changé.
 	const changement = depotAvant === null ? null : changementDepot(depotAvant, await etatDepot(dossier, ctx.env));
 	const { alerte, raison: raisonDepot } = changement ? ALERTES[changement] : { alerte: "", raison: "" };
-	if (alerte) evt(`demande ${id} : ${alerte}`);
-	if (motif === "perdue") return { id, etat: "perdue", code_sortie: code, raison: raisonDepot ? `plus en cours sur le serveur ; ${raisonDepot}` : "plus en cours sur le serveur" };
+	if (alerte) evt(tr`demande ${id} : ${alerte}`);
+	if (motif === "perdue") return { id, etat: "perdue", code_sortie: code, raison: raisonDepot ? tr`plus en cours sur le serveur ; ${raisonDepot}` : tr("plus en cours sur le serveur") };
 	let etat: "terminee" | "echouee" | "annulee", raison: string;
-	if (motif === "annulee") { etat = "annulee"; raison = "annulée depuis l'interface"; }
-	else if (motif === "delai") { etat = "echouee"; raison = "délai dépassé"; }
-	else if (motif === "arret") { etat = "echouee"; raison = "veille arrêtée"; }
-	else if (erreurLancement) { etat = "echouee"; raison = `agent non lancé (${erreurLancement})`; }
+	if (motif === "annulee") { etat = "annulee"; raison = tr("annulée depuis l'interface"); }
+	else if (motif === "delai") { etat = "echouee"; raison = tr("délai dépassé"); }
+	else if (motif === "arret") { etat = "echouee"; raison = tr("veille arrêtée"); }
+	else if (erreurLancement) { etat = "echouee"; raison = tr`agent non lancé (${erreurLancement})`; }
 	else if (code === 0) { etat = "terminee"; raison = ""; }
-	else { etat = "echouee"; raison = code !== null ? `code de sortie ${code}` : `arrêté par le signal ${res.signal ?? "?"}`; }
+	else { etat = "echouee"; raison = code !== null ? tr`code de sortie ${code}` : tr`arrêté par le signal ${res.signal ?? "?"}`; }
 	if (raisonDepot) raison = raison ? `${raison} ; ${raisonDepot}` : raisonDepot;
 	raison = uneLigne(masquerSortie(raison, secrets));
 	const corps = JSON.stringify({ etat, resume: resumeAvecAlerte(masquerSortie(sortie, secrets), etat === "terminee" ? "" : masquerSortie(erreurs, secrets), alerte), code_sortie: code, raison });
@@ -349,11 +350,11 @@ async function traiter(ctx: Contexte, v: Veille & { lancement: Lancement; profil
 		try { await requete(ctx, v.cfg, v.jeton, "POST", `/demandes/${encodeURIComponent(id)}/terminer`, corps); break; }
 		catch (e) {
 			const definitif = e instanceof ErreurCli && (e.sortie === CODES.conflit || e.sortie === CODES.droits || e.sortie === CODES.usage);
-			if (definitif || essai >= 3) { evt(`demande ${id} : fin non enregistrée sur le serveur (${coupe(e instanceof ErreurCli ? e.message : String(e), 160)})`); break; }
+			if (definitif || essai >= 3) { evt(tr`demande ${id} : fin non enregistrée sur le serveur (${coupe(e instanceof ErreurCli ? e.message : String(e), 160)})`); break; }
 			await new Promise(r => setTimeout(r, 2000));
 		}
 	}
-	evt(`demande ${id} : ${etat}${raison ? ` (${raison})` : ""}${code !== null ? `, code de sortie ${code}` : ""}`);
+	evt(tr`demande ${id} : ${etat}${raison ? ` (${raison})` : ""}${code !== null ? tr`, code de sortie ${code}` : ""}`);
 	return { id, etat, code_sortie: code, raison };
 }
 
@@ -379,9 +380,9 @@ export const COMMANDES_VEILLE: Commande[] = [
 			const delaiMaxS = opt["delai-max"] !== undefined ? secondesOption(opt["delai-max"], "delai-max", 7 * 24 * 3600) : DELAI_MAX_S;
 			const cfg = chargerConfig(ctx);
 			const donnee = Array.isArray(opt["--"]) && (opt["--"] as string[]).length ? opt["--"] as string[] : null;
-			if (opt.memoriser && !donnee) throw usage(`--remember : la commande à garder suit « -- », par ex. :\n  ${COMMANDE_VEILLE_CLAUDE}`);
+			if (opt.memoriser && !donnee) throw usage(tr`--remember : la commande à garder suit « -- », par ex. :\n  ${COMMANDE_VEILLE_CLAUDE}`);
 			const profilOpt = opt.profil === undefined ? "" : String(opt.profil);
-			if (profilOpt && !opt.memoriser) throw usage("--profile s'emploie avec --remember : vaevia watch --remember --profile NOM -- <commande>");
+			if (profilOpt && !opt.memoriser) throw usage(tr("--profile s'emploie avec --remember : vaevia watch --remember --profile NOM -- <commande>"));
 			if (profilOpt && !PROFIL.test(profilOpt)) throw usage("--profile : [a-z0-9-]{1,30}");
 			// Commandes : celle donnée après « -- » (sans --remember : la seule de cette veille), sinon les mémorisées
 			// (la commande par défaut et les profils ; une commande qui vient d'être mémorisée y est déjà).
@@ -392,17 +393,17 @@ export const COMMANDES_VEILLE: Commande[] = [
 				if (donnee) preparerCommande(donnee, ctx.env, path.dirname(cfg.chemin)); // refusée avant d'être gardée
 				const m = commandesMemorisees(ctx.env, cfg.chemin);
 				const avec = donnee ? (profilOpt ? { ...m, profils: { ...m.profils, [profilOpt]: { commande: donnee, memorise: new Date().toISOString() } } } : { ...m, defaut: { commande: donnee, memorise: new Date().toISOString() } }) : m;
-				if (Object.keys(avec.profils).length + 1 > 10) throw usage("10 profils au plus par dépôt");
+				if (Object.keys(avec.profils).length + 1 > 10) throw usage(tr("10 profils au plus par dépôt"));
 				memorisee = avec.defaut;
 				if (avec.defaut) lancements.set("", preparerCommande(avec.defaut.commande, ctx.env, path.dirname(cfg.chemin)));
 				for (const [n, x] of Object.entries(avec.profils)) lancements.set(n, preparerCommande(x.commande, ctx.env, path.dirname(cfg.chemin)));
 			}
-			if (!lancements.size) throw usage(`aucune commande à lancer pour ${cfg.chemin} : la donner après « -- » (avec --remember pour la garder sur ce poste). Pour Claude Code :\n  ${COMMANDE_VEILLE_CLAUDE}\n${REGLE_SANS_HUMAIN}`);
+			if (!lancements.size) throw usage(tr`aucune commande à lancer pour ${cfg.chemin} : la donner après « -- » (avec --remember pour la garder sur ce poste). Pour Claude Code :\n  ${COMMANDE_VEILLE_CLAUDE}\n${REGLE_SANS_HUMAIN}`);
 			const lancement = lancements.get("") ?? [...lancements.values()][0];
 			const jeton = jetonPour(ctx, cfg);
 			const s = await requete(ctx, cfg, jeton, "GET", "/session");
-			if (s.role !== "agent") throw droits(`la veille demande un jeton de rôle agent pour ${cfg.projet} (celui-ci : ${s.role}) : brancher ce poste avec un jeton agent (« vaevia connect »), sans OUTIL_JETON mainteneur`, { role: s.role });
-			if (opt.memoriser && donnee) ctx.stderr(`commande${profilOpt ? ` du profil « ${profilOpt} »` : ""} mémorisée dans ${memoriser(ctx.env, cfg.chemin, donnee, profilOpt)} pour ${cfg.chemin}`);
+			if (s.role !== "agent") throw droits(tr`la veille demande un jeton de rôle agent pour ${cfg.projet} (celui-ci : ${s.role}) : brancher ce poste avec un jeton agent (« vaevia connect »), sans OUTIL_JETON mainteneur`, { role: s.role });
+			if (opt.memoriser && donnee) ctx.stderr(tr`commande${profilOpt ? tr` du profil « ${profilOpt} »` : ""} mémorisée dans ${memoriser(ctx.env, cfg.chemin, donnee, profilOpt)} pour ${cfg.chemin}`);
 			// Ctrl+C : le signal du contexte (tests), sinon SIGINT de ce processus ; un second Ctrl+C sort tout de suite.
 			let surSigint: (() => void) | null = null;
 			let arret = ctx.arret;
@@ -413,12 +414,12 @@ export const COMMANDES_VEILLE: Commande[] = [
 				process.on("SIGINT", surSigint);
 			}
 			const evt = evenement(ctx);
-			const autres = [...lancements.entries()].filter(([n]) => n).map(([n, l]) => `profil « ${n} » : ${l.affichage}`);
-			evt(`veille de ${cfg.projet} sur ${cfg.serveur}, poste « ${poste} » (jeton « ${s.nom} ») ; commande${memorisee ? ` mémorisée le ${memorisee.memorise ? dateLocale(memorisee.memorise) : "?"}` : ""} : ${lancements.has("") ? lancement.affichage : "(aucune par défaut)"}${autres.length ? " ; " + autres.join(" ; ") : ""} ; dossier : ${path.dirname(cfg.chemin)}${opt["une-fois"] ? " ; une seule demande" : ""}. Ctrl+C pour arrêter.`);
+			const autres = [...lancements.entries()].filter(([n]) => n).map(([n, l]) => tr`profil « ${n} » : ${l.affichage}`);
+			evt(tr`veille de ${cfg.projet} sur ${cfg.serveur}, poste « ${poste} » (jeton « ${s.nom} ») ; commande${memorisee ? tr` mémorisée le ${memorisee.memorise ? dateLocale(memorisee.memorise) : "?"}` : ""} : ${lancements.has("") ? lancement.affichage : tr("(aucune par défaut)")}${autres.length ? " ; " + autres.join(" ; ") : ""} ; dossier : ${path.dirname(cfg.chemin)}${opt["une-fois"] ? tr(" ; une seule demande") : ""}. Ctrl+C pour arrêter.`);
 			let traitees: Traitee[];
 			try { traitees = await veiller(ctx, { cfg, jeton, poste, lancements, delaiMaxS, uneFois: !!opt["une-fois"], arret }); }
 			finally { if (surSigint) process.removeListener("SIGINT", surSigint); }
-			emettre(ctx, { serveur: cfg.serveur, projet: cfg.projet, poste, traitees }, `veille arrêtée : ${traitees.length} demande(s) traitée(s)${traitees.length ? " (" + traitees.map(t => `${t.id} ${t.etat}`).join(", ") + ")" : ""}`);
+			emettre(ctx, { serveur: cfg.serveur, projet: cfg.projet, poste, traitees }, tr`veille arrêtée : ${traitees.length} demande(s) traitée(s)${traitees.length ? " (" + traitees.map(t => `${t.id} ${t.etat}`).join(", ") + ")" : ""}`);
 			return CODES.ok;
 		},
 	},

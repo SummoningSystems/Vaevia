@@ -10,33 +10,34 @@
 //   rangées (1240 px, ou davantage pour garder des proportions d'écran). Aucune donnée n'entre dans le SVG sans échappement ; le SVG, servi comme image, ne lance rien.
 // Sans dépendance (CommonJS, comme changements.js).
 "use strict";
+const { tr } = require("./langue.js");
 
 const MAX_NOEUDS = 80, MAX_LIENS = 400, MAX_TEXTE = 60;
 const texte = v => typeof v === "string" && v.trim().length > 0;
 
 function validerSchema(s, ou) {
 	const e = [];
-	if (!s || typeof s !== "object" || Array.isArray(s)) return [`${ou} : schema doit être un objet { noeuds, liens }`];
-	if (!Array.isArray(s.noeuds) || !s.noeuds.length) e.push(`${ou} : schema.noeuds doit être une liste non vide`);
-	else if (s.noeuds.length > MAX_NOEUDS) e.push(`${ou} : schema.noeuds : ${s.noeuds.length} nœuds, ${MAX_NOEUDS} au plus (regrouper, ou un schéma par partie)`);
-	if (s.liens !== undefined && !Array.isArray(s.liens)) e.push(`${ou} : schema.liens doit être une liste`);
-	else if ((s.liens || []).length > MAX_LIENS) e.push(`${ou} : schema.liens : ${s.liens.length} liens, ${MAX_LIENS} au plus`);
+	if (!s || typeof s !== "object" || Array.isArray(s)) return [tr`${ou} : schema doit être un objet { noeuds, liens }`];
+	if (!Array.isArray(s.noeuds) || !s.noeuds.length) e.push(tr`${ou} : schema.noeuds doit être une liste non vide`);
+	else if (s.noeuds.length > MAX_NOEUDS) e.push(tr`${ou} : schema.noeuds : ${s.noeuds.length} nœuds, ${MAX_NOEUDS} au plus (regrouper, ou un schéma par partie)`);
+	if (s.liens !== undefined && !Array.isArray(s.liens)) e.push(tr`${ou} : schema.liens doit être une liste`);
+	else if ((s.liens || []).length > MAX_LIENS) e.push(tr`${ou} : schema.liens : ${s.liens.length} liens, ${MAX_LIENS} au plus`);
 	if (e.length) return e;
 	const ids = new Set();
 	for (const [i, n] of s.noeuds.entries()) {
-		const w = `${ou} : schema.noeuds[${i}]`;
-		if (!n || typeof n !== "object" || !texte(n.id) || n.id.length > 200) { e.push(`${w} : id (texte) attendu`); continue; }
-		if (ids.has(n.id)) e.push(`${w} : id « ${n.id} » en double`);
+		const w = tr`${ou} : schema.noeuds[${i}]`;
+		if (!n || typeof n !== "object" || !texte(n.id) || n.id.length > 200) { e.push(tr`${w} : id (texte) attendu`); continue; }
+		if (ids.has(n.id)) e.push(tr`${w} : id « ${n.id} » en double`);
 		ids.add(n.id);
-		if (!texte(n.label) || n.label.length > MAX_TEXTE) e.push(`${w} (${n.id}) : label attendu, ${MAX_TEXTE} caractères au plus`);
-		for (const k of ["groupe", "note"]) if (n[k] !== undefined && (typeof n[k] !== "string" || n[k].length > MAX_TEXTE)) e.push(`${w} (${n.id}) : ${k} : texte de ${MAX_TEXTE} caractères au plus`);
+		if (!texte(n.label) || n.label.length > MAX_TEXTE) e.push(tr`${w} (${n.id}) : label attendu, ${MAX_TEXTE} caractères au plus`);
+		for (const k of ["groupe", "note"]) if (n[k] !== undefined && (typeof n[k] !== "string" || n[k].length > MAX_TEXTE)) e.push(tr`${w} (${n.id}) : ${k} : texte de ${MAX_TEXTE} caractères au plus`);
 	}
 	for (const [i, l] of (s.liens || []).entries()) {
-		const w = `${ou} : schema.liens[${i}]`;
-		if (!l || typeof l !== "object") { e.push(`${w} : objet { de, vers } attendu`); continue; }
-		for (const k of ["de", "vers"]) if (!ids.has(l[k])) e.push(`${w} : ${k} « ${String(l[k]).slice(0, 60)} » n'est pas un nœud du schéma`);
-		if (l.poids !== undefined && !(typeof l.poids === "number" && l.poids > 0 && Number.isFinite(l.poids))) e.push(`${w} : poids : nombre positif attendu`);
-		if (l.sorte !== undefined && (typeof l.sorte !== "string" || l.sorte.length > MAX_TEXTE)) e.push(`${w} : sorte : texte de ${MAX_TEXTE} caractères au plus`);
+		const w = tr`${ou} : schema.liens[${i}]`;
+		if (!l || typeof l !== "object") { e.push(tr`${w} : objet { de, vers } attendu`); continue; }
+		for (const k of ["de", "vers"]) if (!ids.has(l[k])) e.push(tr`${w} : ${k} « ${String(l[k]).slice(0, 60)} » n'est pas un nœud du schéma`);
+		if (l.poids !== undefined && !(typeof l.poids === "number" && l.poids > 0 && Number.isFinite(l.poids))) e.push(tr`${w} : poids : nombre positif attendu`);
+		if (l.sorte !== undefined && (typeof l.sorte !== "string" || l.sorte.length > MAX_TEXTE)) e.push(tr`${w} : sorte : texte de ${MAX_TEXTE} caractères au plus`);
 	}
 	return e;
 }
@@ -117,7 +118,7 @@ function dessinerSchema(s) {
 	const legende = [
 		...(groupes.length > 1 ? groupes : []).filter(g => g).map((g, k) => ({ g: groupes.indexOf(g) % CLAIR.length, t: coupe(g, 30) })),
 		...(sortes.length > 1 || sortes[0] ? sortes.map((so, k) => ({ trait: TIRETS[k % TIRETS.length], t: coupe(so || "lien", 30) })) : []),
-		...(retour.size ? [{ boucle: true, t: "dépendance circulaire" }] : []),
+		...(retour.size ? [{ boucle: true, t: tr("dépendance circulaire") }] : []),
 	];
 	// Légende sur autant de lignes qu'il faut, sous le schéma.
 	let lx = MARGE, ly = 0;

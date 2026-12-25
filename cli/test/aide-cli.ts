@@ -19,7 +19,7 @@ export function environnement(tmp: string): Record<string, string> {
 		PATH: process.env.PATH || "", SystemRoot: process.env.SystemRoot || "", PATHEXT: process.env.PATHEXT || "", TEMP: tmp, TMP: tmp,
 		APPDATA: path.join(maison, "AppData", "Roaming"), LOCALAPPDATA: path.join(maison, "AppData", "Local"), HOME: maison, USERPROFILE: maison,
 		XDG_CONFIG_HOME: path.join(maison, ".config"), XDG_DATA_HOME: path.join(maison, ".local", "share"), XDG_CACHE_HOME: path.join(maison, ".cache"),
-		OUTIL_TEST_NAVIGATEUR: path.join(tmp, "navigateur.txt"),
+		OUTIL_TEST_NAVIGATEUR: path.join(tmp, "navigateur.txt"), VAEVIA_LANG: "fr",
 	};
 }
 // Fichiers utilisateur attendus (mêmes règles que cli/commun.ts).

@@ -16,7 +16,8 @@
 //                                      image ; rend faux si l'on ne peut pas écrire (fichier, lecture seule…)
 //   Retours.epingles(kind, id, anciennes) -> [{ id, n, x, y, empreinte, statut, texte }] : retours qui portent un point
 //   Retours.demarrer({
-//     stockage,      // adaptateur (CONTRAT.md) : { nom, textes?, connecter() }
+//     stockage,      // adaptateur (CONTRAT.md) : { nom, textes?, textesEn?, connecter() }
+//     langue,        // « fr » (défaut) ou « en » : libellés du module et de l'adaptateur
 //     textes,        // libellés à remplacer (fusion sur un niveau, comme « ui.fb » de data.json), facultatif
 //     codex,         // version de la page commentée (data.generated), écrite dans chaque nouveau retour
 //     page: {        // ce que l'affichage fournit
@@ -128,6 +129,67 @@ window.Retours = (() => {
 		pointLbl: "Point sur l'image :", pointRemove: "Retirer le point", pointShow: "Point ({x} %, {y} %)",
 		apprLbl: "Approuvé par {n} · {d}", apprBuild: " · build {b}",
 	});
+	const TEXTES_EN = Object.freeze({
+		retour: "✎ Feedback", one: "feedback item", many: "feedback items", waiting: "waiting",
+		general: "✎ General remark on this tab", generalName: "Tab “{t}”", all: "All feedback", allTitle: "All feedback", follow: "Follow-up",
+		fab: "Feedback", close: "Close", question: "question", questions: "questions",
+		count: "{n} to handle", countQ: "{n} to handle, including {q} {w}",
+		offline: "Feedback unavailable here: this page is open as a file. Open the published page to write feedback.",
+		offlineForm: "Feedback unavailable here: open the published page to write feedback on this item.",
+		unavailable: "Feedback unavailable for this reader (sign in to claude.ai or ask for access to the page).",
+		lost: "Feedback can no longer be reached from this page; reload it to get it back.",
+		gone: "This feedback no longer exists; your text is kept.",
+		readOnly: "This link lets you read the feedback, not write any.",
+		type: "Type of feedback", yours: "Your feedback", answer: "Answer",
+		placeholder: "What is wrong, what you would like to see…",
+		proposal: "Suggested value or text (optional)", proposalPh: "e.g. 6 instead of 4, or another name",
+		send: "Send", sendAnswer: "Send the answer", cancel: "Cancel", sent: "Sent.",
+		replyQ: "Your answer to Claude's question; the feedback goes back to waiting.", replyP: "A detail about this feedback; it goes back to waiting.",
+		answerBtn: "Answer", precise: "Add a detail", del: "Delete", delOk: "Confirm the deletion", keep: "Keep",
+		proposalLbl: "Suggestion:", claude: "Claude's reply", answerWord: "Answer", precisionWord: "Detail", of: "of",
+		needText: "Write your feedback before sending.", needCat: "Choose a type of feedback before sending.",
+		full: "The feedback store is full: delete old applied feedback.", failed: "Sending did not go through. Try again in a moment; your text is kept.",
+		conflict: "This feedback changed in the meantime: read it again, then resend; your text is kept.",
+		conflictDel: "This feedback changed in the meantime: read it again before deleting it.",
+		denied: "You cannot change this feedback; your text is kept.",
+		rejected: "The store refused this feedback (text too long or invalid field); your text is kept.",
+		late: "The saved feedback is not answering yet; the list may be incomplete.",
+		help: "When you have finished a series, tell Claude “process the feedback”: it reads it, changes the project, then replies here in each item.",
+		seeAll: "See all feedback", none: "No feedback on this item yet.",
+		noneAll: "No feedback yet. Each item has a “✎ Feedback” button.", noneCat: "Nothing in this category.",
+		cats: [["fort", "Too strong"], ["faible", "Too weak"], ["texte", "Text or name"], ["idee", "Idea"], ["bug", "Bug"], ["autre", "Other"]],
+		catsBy: {
+			general: [["idee", "Idea"], ["texte", "Presentation"], ["bug", "Bug"], ["autre", "Other"]],
+			validation: [["valide", "Approved"], ["revoir", "To rework"], ["question", "Question"], ["autre", "Other"]],
+			nouveaute: [["valide", "Approved"], ["revoir", "To rework"], ["fort", "Too strong"], ["faible", "Too weak"], ["texte", "Text or name"], ["question", "Question"]],
+			mesure: [["question", "Question"], ["revoir", "To rework"], ["idee", "Idea"], ["autre", "Other"]],
+		},
+		status: { nouveau: "Waiting", pris: "Acknowledged", question: "Question", fait: "Applied", refuse: "Declined" },
+		filters: { ouverts: "To handle", question: "Questions", pris: "Acknowledged", fait: "Applied", refuse: "Declined", tous: "All", orphelins: "No card" },
+		orphan: "missing from this version",
+		serieStart: "Start a series", serieHelp: "During a test session: your feedback stays as drafts in this browser, then goes out together.",
+		serieOne: "{n} draft", serieMany: "{n} drafts", serieTitle: "Series in progress",
+		serieSend: "Send the series", serieDrop: "Drop", serieDropOk: "Confirm dropping it", serieKeep: "Keep",
+		serieAdd: "Add to the series", serieKept: "Kept in the series ({n} in all).", serieFull: "The series is full ({n} items): send it first.",
+		serieLocal: "Drafts kept in this browser only, until sent (lost in private browsing or if you clear the site data).",
+		serieSent: "Series sent: {n} feedback items.", serieNext: "When you want it processed, tell the agent.", serieEmpty: "The series is empty: write some feedback first.",
+		serieFailed: "The series did not go out; its drafts are kept. Try again in a moment.",
+		draft: "Draft", draftRemove: "Remove from the series", draftsTitle: "Drafts of the series",
+		capAttach: "Attach a screenshot", capPaste: "or paste an image (Ctrl+V), or drop it here", capMax: "3 screenshots at most per feedback item.",
+		capNotImage: "This file is not an image.", capPreparing: "Preparing the screenshot…", capFailed: "The screenshot could not be sent; your text is kept.",
+		capRemove: "Remove the screenshot", capAlt: "Screenshot attached to the feedback", capNote: "Re-encoded before sending (no metadata). Leave nothing confidential in it.",
+		tickets: "Tickets", ticketSt: { "a-faire": "to do", pris: "taken", "en-revue": "in review", fait: "done" },
+		fieldLbl: "Field:", fieldRemove: "Remove the targeted field", fieldHint: "Feedback on the field “{f}” of the card",
+		bugTpl: "Steps:\n\nExpected:\n\nGot:",
+		you: "you", former: "former member", byLbl: "by {n}",
+		aussiBtn: "Me too", aussiOff: "No longer concerns me", aussiLbl: "Also:",
+		pourLbl: "For (optional)", pourNone: "nobody in particular", pourShow: "For:", confier: "Assign to",
+		dupBtn: "Duplicate of…", dupOf: "Duplicate of", dupOk: "Merge", dupNone: "No other feedback on this item.",
+		mergedIn: "Merged into another feedback item", mergedGo: "See the main one",
+		serieAuto: "Processing has started: the watching agent will take it (project setting).",
+		pointLbl: "Point on the image:", pointRemove: "Remove the point", pointShow: "Point ({x} %, {y} %)",
+		apprLbl: "Approved by {n} · {d}", apprBuild: " · build {b}",
+	});
 	// Fusion sur un niveau, comme « ui.fb » de data.json dans le gabarit d'origine : chaque clé fournie remplace la
 	// valeur par défaut, en entier (un « status » ou un « catsBy » fourni remplace tout l'objet par défaut).
 	function fusion(base, ...surcharges) {
@@ -161,7 +223,8 @@ window.Retours = (() => {
 		const progression = isObj(o.progression) ? o.progression : null;
 		const codex = o.codex || "";
 		// Libellés : défauts du module, puis ceux de l'adaptateur (ex. un serveur ne parle pas de claude.ai), puis la page.
-		const F = fusion(TEXTES, stockage.textes, o.textes);
+		// « langue » : « en » pour l'anglais (l'adaptateur donne alors textesEn).
+		const F = o.langue === "en" ? fusion(TEXTES, TEXTES_EN, stockage.textesEn, o.textes) : fusion(TEXTES, stockage.textes, o.textes);
 
 		// Retours lus par l'adaptateur ; l'agent les applique au projet puis repond dans chaque retour (status, reply,
 		// replied). Champs : kind, ref, name, tab, anchor, cat, text, proposal, status, reply, replied, created, updated,
@@ -691,7 +754,7 @@ window.Retours = (() => {
 				if (!cites.length) return;
 				const lien = t => /^(https?:\/\/[^\s"'<>]+|\/)[^\s"'<>]*$/.test(String(t.lien || "")) ? String(t.lien) : "";
 				const html = cites.map(t => { const u = lien(t), txt = `${esc(t.id)} · ${esc(t.titre)}`; return `<span class="fb-tk-t">${u ? `<a href="${esc(u)}">${txt}</a>` : txt} <small>(${esc(F.ticketSt[t.statut] || t.statut)})</small></span>`; }).join("");
-				pied.insertAdjacentHTML("beforebegin", `<div class="fb-tk"><span class="fb-tk-l">${esc(F.tickets)} :</span> ${html}</div>`);
+				pied.insertAdjacentHTML("beforebegin", `<div class="fb-tk"><span class="fb-tk-l">${esc(F.tickets)}${o.langue === "en" ? ":" : " :"}</span> ${html}</div>`);
 			});
 		}
 		// Étape 3.9, E5 : sur chaque point « À valider » approuvé (le « Validé » d'un mainteneur ou d'un admin), une ligne
@@ -742,6 +805,8 @@ window.Retours = (() => {
 			if (typeof fb.col.ajouterSerie === "function") { serie = lireSerie(); fbSerie(); }
 			fbDecorate();
 			if (typeof fb.col.tickets === "function") fbTickets();
+			// Suivi par fiche (25/12/2026) : affiché par la page, si l'adaptateur le tient et si ses données le déclarent.
+			if (isObj(fb.col.suivi)) try { document.dispatchEvent(new CustomEvent("retours:suivi", { detail: fb.col.suivi })); } catch (e) { }
 			// Étape 3.9, écart 31 : noms affichés des membres (auteurs, « Moi aussi », « pour »), lus une fois.
 			if (typeof fb.col.noms === "function") fb.col.noms().then(n => { if (isObj(n)) { fb.noms = n; fbRenderForm(); fbRenderList(); } }, () => { });
 			const refresh = () => { fbNote(); fbRenderForm(); fbRenderList(); fbSerie(); };

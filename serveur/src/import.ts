@@ -10,6 +10,7 @@
 // - Ré-import sans doublon : si l'id retenu (d'origine, puis dérivé) existe déjà avec le même « created », l'entrée est
 //   ignorée (comptée). Comme l'id dérivé ne dépend que de l'entrée, un retour renommé au premier import est reconnu
 //   au suivant.
+import { tr } from "./langue.ts";
 import crypto from "node:crypto";
 import type { Depot, Doc, Donnees, Ecriture } from "./depot.ts";
 import { ID_RETOUR } from "./depot.ts";
@@ -24,11 +25,11 @@ const estObjet = (v: unknown): v is Donnees => !!v && typeof v === "object" && !
 // Document importé : champs connus, tous des textes valides (mêmes règles qu'une écriture), les 15 présents sauf « by ».
 // Contrairement à une création, le statut, la réponse et sa date sont gardés.
 export function validerImporte(d: unknown): Donnees {
-	if (!estObjet(d)) throw invalide("donnees : objet attendu");
+	if (!estObjet(d)) throw invalide(tr("donnees : objet attendu"));
 	for (const [k, v] of Object.entries(d)) validerChamp(k, v);
 	const manquants = CHAMPS.filter(k => k !== "by" && d[k] === undefined);
-	if (manquants.length) throw invalide(`champs manquants : ${manquants.join(", ")}`);
-	if (!d.kind || !d.ref) throw invalide("kind et ref ne peuvent pas être vides");
+	if (manquants.length) throw invalide(tr`champs manquants : ${manquants.join(", ")}`);
+	if (!d.kind || !d.ref) throw invalide(tr("kind et ref ne peuvent pas être vides"));
 	// « import: » + by d'origine : tronqué pour rester dans la limite d'un champ court (sinon document hors contrat).
 	return { ...d, by: ("import:" + String(d.by ?? "")).slice(0, MAX_COURT) };
 }
@@ -55,12 +56,12 @@ export type BilanImport = {
 };
 
 export function importer(depot: Depot, a: Acteur, corps: unknown, diffuser: Diffuseur): Promise<BilanImport> {
-	if (a.role !== "mainteneur" && a.role !== "admin") return Promise.reject(refuse("seuls un mainteneur ou un admin importent des retours"));
+	if (a.role !== "mainteneur" && a.role !== "admin") return Promise.reject(refuse(tr("seuls un mainteneur ou un admin importent des retours")));
 	if (!estObjet(corps)) return Promise.reject(invalide("objet { retours } attendu"));
-	for (const k of Object.keys(corps)) if (k !== "retours") return Promise.reject(invalide(`clé inconnue : ${k}`));
+	for (const k of Object.keys(corps)) if (k !== "retours") return Promise.reject(invalide(tr`clé inconnue : ${k}`));
 	const liste = corps.retours;
-	if (!Array.isArray(liste) || !liste.length) return Promise.reject(invalide("retours : liste non vide attendue"));
-	if (liste.length > MAX_IMPORT) return Promise.reject(invalide(`retours : ${MAX_IMPORT} au plus par appel (reçu ${liste.length})`));
+	if (!Array.isArray(liste) || !liste.length) return Promise.reject(invalide(tr("retours : liste non vide attendue")));
+	if (liste.length > MAX_IMPORT) return Promise.reject(invalide(tr`retours : ${MAX_IMPORT} au plus par appel (reçu ${liste.length})`));
 	return depot.file.executer(async () => {
 		const bilan: BilanImport = { importes: [], ignores: [], refuses: [], rev: depot.rev };
 		const lot = new Map<string, Doc>();
@@ -73,9 +74,9 @@ export function importer(depot: Depot, a: Acteur, corps: unknown, diffuser: Diff
 		liste.forEach((x: unknown, index: number) => {
 			const origine = estObjet(x) ? x.id : undefined;
 			try {
-				if (!estObjet(x)) throw invalide("entrée : objet { id, donnees } attendu");
-				for (const k of Object.keys(x)) if (k !== "id" && k !== "donnees") throw invalide(`entrée : clé inconnue ${k}`);
-				if (typeof x.id !== "string" || !x.id || x.id.length > 200) throw invalide("id d'origine : texte de 1 à 200 caractères attendu");
+				if (!estObjet(x)) throw invalide(tr("entrée : objet { id, donnees } attendu"));
+				for (const k of Object.keys(x)) if (k !== "id" && k !== "donnees") throw invalide(tr`entrée : clé inconnue ${k}`);
+				if (typeof x.id !== "string" || !x.id || x.id.length > 200) throw invalide(tr("id d'origine : texte de 1 à 200 caractères attendu"));
 				const donnees = validerImporte(x.donnees);
 				const created = String(donnees.created);
 				const candidats = idGardable(x.id) ? [x.id, idDerive(x.id, created)] : [idDerive(x.id, created)];

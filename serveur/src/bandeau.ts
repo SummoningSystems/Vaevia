@@ -11,6 +11,7 @@
 //   en ligne (style-src 'unsafe-inline' dans la CSP des pages), classes préfixées wdd-b pour ne rencontrer ni les règles
 //   du gabarit ni les sélecteurs des scénarios (#fb-…, .fb-btn, [data-goto]…). Dans le flux normal (ni fixe ni collant) :
 //   le tiroir des retours, les ancres et le retour en haut du gabarit restent tels quels.
+import { tr, pl, langue } from "./langue.ts";
 import type { Role, RoleJeton } from "./base.ts";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
@@ -74,6 +75,8 @@ export const STYLE_BANDEAU = [
 	`.wdd-bandeau .wdd-b-admin a{display:inline-flex;align-items:center;min-height:30px;padding:0 8px;border-radius:6px}`,
 	`.wdd-bandeau .wdd-b-admin a:hover{color:var(--wb-texte);background:var(--wb-survol)}`,
 	`.wdd-bandeau .wdd-b-qui{flex:1 1 0;min-width:6rem;padding-left:12px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--wb-doux);font-size:.93rem}`,
+	`.wdd-bandeau .wdd-b-langue{display:inline-flex;align-items:center;min-height:30px;padding:0 6px;margin-left:4px;border-radius:6px;font-size:.86rem}`,
+	`.wdd-bandeau .wdd-b-langue:hover{color:var(--wb-texte);background:var(--wb-survol)}`,
 	`.wdd-bandeau .wdd-b-nom{font-weight:600;color:var(--wb-texte);min-width:0}`,
 	`.wdd-bandeau .wdd-b-titre{display:inline-flex;align-items:center;gap:12px;font:600 15px/1.2 ${POLICE_TITRES};color:var(--wb-texte);margin-right:4px;min-height:40px}`,
 	`.wdd-bandeau .wdd-b-titre::after{${SEPARATEUR}}`,
@@ -84,7 +87,7 @@ export const STYLE_BANDEAU = [
 	`.wdd-bandeau .wdd-b-onglets a:hover{color:var(--wb-texte);box-shadow:inset 0 -3px 0 var(--wb-bord)}`,
 	`.wdd-bandeau .wdd-b-onglets a:focus-visible{outline-offset:-3px}`,
 	`.wdd-bandeau a[aria-current="page"]{color:var(--wb-texte);font-weight:600;box-shadow:inset 0 -3px 0 var(--wb-actif)}`,
-	`@media (min-width:48rem){.wdd-bandeau{display:flex;flex-wrap:wrap;align-items:center;column-gap:4px;min-height:44px}.wdd-bandeau .wdd-b-ligne{display:contents}.wdd-bandeau .wdd-b-ligne>ul{order:1}.wdd-bandeau .wdd-b-titre{order:2;min-height:44px}.wdd-bandeau .wdd-b-titre::before{${SEPARATEUR}}.wdd-bandeau .wdd-b-projet>ul{order:3;align-self:stretch}.wdd-bandeau .wdd-b-onglets a{min-height:44px}.wdd-bandeau .wdd-b-qui{order:4}}`,
+	`@media (min-width:48rem){.wdd-bandeau{display:flex;flex-wrap:wrap;align-items:center;column-gap:4px;min-height:44px}.wdd-bandeau .wdd-b-ligne{display:contents}.wdd-bandeau .wdd-b-ligne>ul{order:1}.wdd-bandeau .wdd-b-titre{order:2;min-height:44px}.wdd-bandeau .wdd-b-titre::before{${SEPARATEUR}}.wdd-bandeau .wdd-b-projet>ul{order:3;align-self:stretch}.wdd-bandeau .wdd-b-onglets a{min-height:44px}.wdd-bandeau .wdd-b-qui{order:4}.wdd-bandeau .wdd-b-langue{order:6}}`,
 	// Téléphone, comme .nav-projet (ui.css) : projet et onglets sur une même ligne quand le nom tient en entier à côté ;
 	// sinon les onglets passent ensemble à la ligne suivante (jamais un onglet seul). Pas de séparateur (il resterait seul).
 	`@media (max-width:40rem){.wdd-bandeau .wdd-b-projet{column-gap:8px}.wdd-bandeau .wdd-b-titre{display:block;flex:0 1 auto;min-width:0;line-height:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:0}.wdd-bandeau .wdd-b-titre::after{content:none}.wdd-bandeau .wdd-b-onglets{flex:0 1 auto;flex-wrap:wrap}.wdd-bandeau .wdd-b-onglets a{padding:0 6px;gap:4px}.wdd-bandeau .wdd-b-compte{min-width:1.1rem;padding:0 4px}}`,
@@ -116,19 +119,20 @@ export function bandeau(i: InfoBandeau): string {
 		? `<span class="wdd-b-compte ${classe}"><span aria-hidden="true">${Math.floor(n)}</span><span class="wdd-b-invisible"> (${esc(texte)})</span></span>` : "";
 	const nr = i.retours || 0, nq = i.questions || 0, nt = i.aFaire || 0;
 	return `<style>\n${STYLE_BANDEAU}\n</style>` +
-		`<nav class="wdd-bandeau" id="wdd-bandeau" aria-label="Outil et projet">` +
+		tr`<nav class="wdd-bandeau" id="wdd-bandeau" aria-label="Outil et projet">` +
 		`<div class="wdd-b-ligne">` +
 		// Marque neutre (étape 3.6, lot B) : icône et « Accueil », qui est aussi le lien vers l'accueil (data-onglet).
-		`<a href="${vers("")}" data-onglet="accueil" class="wdd-b-marque">${ICONE}<span class="wdd-b-marque-texte">Accueil</span></a>` +
+		tr`<a href="${vers("")}" data-onglet="accueil" class="wdd-b-marque">${ICONE}<span class="wdd-b-marque-texte">Accueil</span></a>` +
 		(i.role === "admin" && !i.agent ? `<ul class="wdd-b-admin"><li><a href="${vers("admin")}" data-onglet="admin">Administration</a></li></ul>` : "") +
-		`<p class="wdd-b-qui" title="${esc(i.nom)}"><span class="wdd-b-invisible">Connecté : </span><span class="wdd-b-nom">${esc(i.nom)}</span></p>` +
+		tr`<p class="wdd-b-qui" title="${esc(i.nom)}"><span class="wdd-b-invisible">Connecté : </span><span class="wdd-b-nom">${esc(i.nom)}</span></p>` +
+		`<a class="wdd-b-langue" data-onglet="langue" rel="nofollow" ${langue() === "en" ? `href="?langue=fr" lang="fr" hreflang="fr" title="Interface en français">FR` : `href="?langue=en" lang="en" hreflang="en" title="Interface in English">EN`}</a>` +
 		`</div>` +
 		`<div class="wdd-b-ligne wdd-b-projet">` +
 		`<strong class="wdd-b-titre">${esc(i.titre)}</strong>` +
 		`<ul class="wdd-b-onglets">` +
 		onglet("wiki", esc(`/p/${p}/`), "Wiki", true) +
-		(i.testeur ? "" : onglet("retours", vers(`p/${p}/retours`), "Retours", false, pastille(nr, "nouveaux", `${nr} à traiter${nq ? `, dont ${nq} question${nq > 1 ? "s" : ""}` : ""}`)) +
-		onglet("kanban", vers(`p/${p}/kanban`), "Kanban", false, pastille(nt, "a-faire", `${nt} à faire`))) +
-		(estMainteneur(i) ? onglet("membres", vers(`p/${p}/membres`), "Membres") : "") +
+		(i.testeur ? "" : onglet("retours", vers(`p/${p}/retours`), tr("Retours"), false, pastille(nr, "nouveaux", tr`${nr} à traiter${nq ? tr`, dont ${nq} question${pl(nq)}` : ""}`)) +
+		onglet("kanban", vers(`p/${p}/kanban`), "Kanban", false, pastille(nt, "a-faire", tr`${nt} à faire`))) +
+		(estMainteneur(i) ? onglet("membres", vers(`p/${p}/membres`), tr("Membres")) : "") +
 		`</ul></div></nav>`;
 }

@@ -1,6 +1,8 @@
 // Construction du DOM sans HTML : chaque texte passe par un nœud texte (jamais innerHTML de données).
 // h("p", { class: "x", on: { click: f } }, "texte", enfant…)
 
+import { locale } from "./langue.js";
+
 export function h(balise, attrs, ...enfants) {
 	const el = document.createElement(balise);
 	if (attrs) {
@@ -53,8 +55,8 @@ export function options(liste, choisie) {
 	return liste.map(([v, l]) => h("option", { value: v, selected: v === choisie }, l));
 }
 
-// Date lisible en français.
-const FMT = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+// Date lisible, dans la langue de l'interface.
+const FMT = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
 export function date(iso) {
 	if (!iso) return "";
 	const t = Date.parse(iso);

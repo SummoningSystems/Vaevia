@@ -1,5 +1,6 @@
 // Configuration du serveur, lue dans l'environnement (voir serveur/README.md).
 import fs from "node:fs";
+import { estLangue, type Langue } from "./langue.ts";
 import path from "node:path";
 
 export type Config = {
@@ -20,6 +21,7 @@ export type Config = {
 	sauvegardeGarder: number; // WDD_SAUVEGARDE_GARDER : sauvegardes gardées (7)
 	buildsGarder: number;     // WDD_BUILDS_GARDER : builds gardés par projet (30 ; 0 = tous), plus ceux que cite un retour ouvert (étape 3.9, A3)
 	verifSauvegardeMs: number;
+	langue: Langue;         // WDD_LANGUE (fr ou en) : langue des notifications, et des réponses quand la requête n'en demande aucune
 	notifLocales: boolean;  // WDD_NOTIF_LOCALES=1 : notifications vers http et adresses internes permises (étape 3.7, I1)
 	notifRegroupementMs: number; // événements regroupés avant envoi (10 s ; réglable pour les tests)
 	notifEssaiMs: number[];  // pauses entre les essais d'envoi (2 s puis 10 s)
@@ -55,6 +57,7 @@ export function lireConfig(env: NodeJS.ProcessEnv = process.env, surcharge: Part
 		sauvegardeGarder: surcharge.sauvegardeGarder ?? (env.WDD_SAUVEGARDE_GARDER ? Number(env.WDD_SAUVEGARDE_GARDER) : 7),
 		buildsGarder: surcharge.buildsGarder ?? (env.WDD_BUILDS_GARDER ? Number(env.WDD_BUILDS_GARDER) : 30),
 		verifSauvegardeMs: surcharge.verifSauvegardeMs ?? 60 * 1000,
+		langue: (surcharge.langue ?? (env.WDD_LANGUE || "fr")) as Langue,
 		notifLocales: surcharge.notifLocales ?? env.WDD_NOTIF_LOCALES === "1",
 		notifRegroupementMs: surcharge.notifRegroupementMs ?? 10000,
 		notifEssaiMs: surcharge.notifEssaiMs ?? [2000, 10000],
@@ -66,7 +69,28 @@ export function lireConfig(env: NodeJS.ProcessEnv = process.env, surcharge: Part
 
 export const estBouclage = (h: string): boolean => /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h) || h === "::1" || h === "localhost";
 
+// Mode « http simple » (25/12/2026) : WDD_URL en http://, un seul hôte (pas de WDD_URL_PAGES), pas de proxy HTTPS. Tout
+// Host y est déjà servi ; l'adresse de la machine peut changer sous le serveur (DHCP), sans que WDD_URL suive.
+export const httpSimple = (c: Config): boolean => !!c.url && !c.urlPages && !c.https && new URL(c.url).protocol === "http:";
+// Origine déduite de l'en-tête Host, ou "" s'il manque ou n'a pas la forme d'un hôte (rien d'autre n'entre dans un lien).
+export function origineHote(host: string | undefined, https = false): string {
+	if (!host || !/^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+)(:\d{1,5})?$/.test(host)) return "";
+	try { return new URL(`${https ? "https" : "http"}://${host}`).origin; } catch { return ""; }
+}
+const estIp = (u: string): boolean => { const h = new URL(u).hostname; return h.startsWith("[") || /^\d+\.\d+\.\d+\.\d+$/.test(h); };
+// Adresse publique à mettre dans une réponse (liens d'invitation, ligne d'installation de la CLI…). WDD_URL, sauf quand
+// elle est une IP et que la requête arrive par une autre IP du serveur (http simple) : la première n'est peut-être plus
+// la sienne, la seconde marche. Un nom choisi dans WDD_URL reste, et une adresse de bouclage n'est jamais donnée à d'autres.
+export function urlPour(c: Config, host: string | undefined): string {
+	if (!c.url) return origineHote(host, c.https);
+	if (!httpSimple(c)) return c.url;
+	const vue = origineHote(host);
+	if (!vue || !estIp(vue) || !estIp(c.url) || estBouclage(new URL(vue).hostname.replace(/^\[|\]$/g, ""))) return c.url;
+	return vue;
+}
+
 function verifierConfig(c: Config): void {
+	if (!estLangue(c.langue)) throw new Error("WDD_LANGUE : fr ou en attendu");
 	if (!c.donnees) throw new Error("WDD_DONNEES manquant : dossier des données du serveur (hors du dépôt de l'outil)");
 	c.donnees = path.resolve(c.donnees);
 	fs.mkdirSync(c.donnees, { recursive: true });

@@ -20,6 +20,7 @@ Un fichier JavaScript autonome (aucune dépendance, aucun `import`, il est injec
 window.RetoursStockage = {
   nom: "artifact",              // texte, pour les messages du build
   textes: { … },                // facultatif : libellés propres à ce stockage (voir § 8)
+  textesEn: { … },              // facultatif : les mêmes en anglais (option langue: "en")
   async connecter() { … },      // voir § 2 ; appelé une seule fois, au démarrage du module
 };
 ```
@@ -93,6 +94,7 @@ options = { version }   // facultatif : la version connue du document (§ 7) ; a
 - **Facultatif (étape 3.7, R2) : `async envoyerCapture(blob) -> { id }` et `urlCapture(id) -> adresse`.** Seulement si l'adaptateur fournit les deux, le formulaire d'un nouveau retour propose « Joindre une capture » (aussi par collage ou dépôt). Le module réencode l'image dans le navigateur (canvas, 1600 px au plus, WebP sinon PNG : sans métadonnées), l'envoie, puis met les ids dans le champ facultatif `captures` du document (§ 9), séparés par une espace, 3 au plus. Il affiche les vignettes de `urlCapture(id)`, qui est une adresse de même origine. L'adaptateur `http` les fournit (`POST <api>/captures`, `GET <api>/captures/<id>`) ; l'adaptateur `artifact` non, et rien ne change pour lui.
 - **Facultatif (étape 3.9, L7) : `async tickets() -> [{ id, titre, statut, pages, lien }]`.** Les tickets du projet qui citent des éléments (`pages` : références `sorte:ref`). Seulement si l'adaptateur la fournit, le module ajoute une ligne « Tickets » sur chaque fiche citée (alias compris), au-dessus de son pied, avec un lien `lien` vers le ticket (adresse `http(s)` ou chemin local, sinon pas de lien). Titre et statut sont des données, échappés. L'adaptateur `http` la fournit (`GET <api>/tickets-fiches`, lecture seule, permise sur l'hôte des pages) ; l'adaptateur `artifact` non.
 - **Facultatif (étape 3.9, lot 2) : `async noms() -> { id: nom }`, `async aussi(id, oui, options)`, `async fusionner(id, doublons, options)`.** `noms` : noms affichés des membres (jamais d'e-mail ; « ancien membre » pour un compte retiré), montrés comme auteur (« par … »), dans « Aussi : … » et dans le choix « Pour ». `aussi` : l'appelant s'ajoute aux « Moi aussi » d'un retour d'un autre (`oui`), ou s'en retire ; rien d'autre ne change. `fusionner` : un propriétaire fusionne `doublons` (`[{ id, version }]`) dans le retour `id` ; chaque doublon passe `fait` avec une réponse et `fusionne_dans`, et le principal reçoit leurs auteurs dans `aussi` ; tout ou rien. Chacune n'est proposée par le module que si l'adaptateur la fournit (`http` : `GET <api>/noms`, `POST|DELETE <api>/retours/<id>/aussi`, `POST <api>/retours/<id>/fusionner`) ; `artifact` ne les fournit pas. Champ visé (`field`) : la page marque un champ par `data-fb-field` (libellé) et `data-fb-valeur` (valeur affichée) ; un clic ouvre le formulaire de l'élément avec ce champ.
+- **Facultatif (25/12/2026) : `suivi = { ecriture, ecouter(suivant), poser(kind, ref, etat, avant) }`.** Suivi par fiche (`suivi` de `data.json`, `SCHEMA.md`) : `ecouter` livre `{ "sorte:ref": { etat, nom, le } }` à l'abonnement puis à chaque changement ; `poser` écrit l'état d'une fiche (`avant` : l'état affiché) et rejette si quelqu'un l'a changé entre-temps ; `ecriture` : la personne peut le poser. Le module le transmet à la page par l'événement `retours:suivi`.
 - **Facultatif (étape 3.9, E5) : `async approbations() -> [{ point, approuve_par, quand, build, … }]`.** Approbations nominatives des points « À valider » (le « Validé » d'un mainteneur ou d'un admin, calculé par le stockage). Le module ajoute « Approuvé par … · date · build n » sur chaque élément de sorte `validation` concerné, relu à chaque changement des retours (au plus toutes les 5 s). `http` : `GET <api>/approbations`. Ancienne version du Wiki (étape 3.9, L3) : la balise `<meta name="wdd-lecture-seule">`, posée par le serveur, met l'adaptateur `http` en lecture seule (`identite.ecriture: false`).
 
 ## 5. Écoute
@@ -176,7 +178,7 @@ Rien ne change pour `artifact` : ses documents n'ont pas de `version`, le module
 
 ## 8. Libellés propres à un stockage
 
-Les messages par défaut du module parlent de claude.ai et de Claude (« Ouvre la page publiée sur claude.ai », « Réponse de Claude »). Un adaptateur peut fournir `textes` avec les mêmes clés que `Retours.textes` : ils remplacent les défauts, et la page (`ui.fb` de `data.json`) a le dernier mot. Fusion sur un niveau, comme dans le gabarit d'origine : chaque clé fournie remplace la valeur par défaut en entier (un `status` ou un `catsBy` fourni doit donc être complet). L'adaptateur `artifact` n'en fournit pas (les défauts sont les siens).
+Les messages par défaut du module parlent de claude.ai et de Claude (« Ouvre la page publiée sur claude.ai », « Réponse de Claude »). Un adaptateur peut fournir `textes` avec les mêmes clés que `Retours.textes` : ils remplacent les défauts, et la page (`ui.fb` de `data.json`) a le dernier mot. Fusion sur un niveau, comme dans le gabarit d'origine : chaque clé fournie remplace la valeur par défaut en entier (un `status` ou un `catsBy` fourni doit donc être complet). L'adaptateur `artifact` n'en fournit pas (les défauts sont les siens). Avec `langue: "en"`, le module part de ses textes anglais, puis de `textesEn` de l'adaptateur (mêmes règles), puis de la page.
 
 ## 9. Document d'un retour
 
@@ -239,6 +241,7 @@ Pour mémoire (détail dans l'en-tête de `retours.js`) : la page marque chaque 
 Retours.demarrer({
   stockage: window.RetoursStockage,
   textes,            // ui.fb de data.json (facultatif)
+  langue,            // "fr" (défaut) ou "en" : textes par défaut du module et de l'adaptateur (textesEn)
   codex,             // data.generated
   page: { sorte(kind), date(iso), ongletCourant(), aller(tab, el) },
   progression,       // { element, kind, ids, texte } (facultatif)

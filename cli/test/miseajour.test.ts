@@ -1,6 +1,7 @@
 // Mise à jour de la CLI (01/12/2026) : l'état calculé d'après l'empreinte et la VERSION, le message, les refus qui ne
 // demandent pas de serveur. Le parcours complet (installée, annoncée ancienne, remplacée) est dans
 // serveur/test/distribution.test.ts, avec la vraie ligne d'installation.
+import "./francais.ts";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

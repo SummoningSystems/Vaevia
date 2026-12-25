@@ -1,38 +1,39 @@
 // Libellés, droits vus par l'interface, messages, dialogues et menu partagés par les vues.
 // Les droits calculés ici ne servent qu'à proposer les bons boutons : le serveur reste juge (§ 1.3).
+import { tr, pl } from "./langue.js";
 import { h, remplacer } from "./dom.js";
 
-export const STATUTS = [["a-faire", "À faire"], ["pris", "Pris"], ["en-revue", "En revue"], ["fait", "Fait"]];
+export const STATUTS = [["a-faire", tr("À faire")], ["pris", tr("Pris")], ["en-revue", tr("En revue")], ["fait", tr("Fait")]];
 export const LIBELLE_STATUT = Object.fromEntries(STATUTS);
 // Mêmes mots que le Wiki (site/retours/stockage-http.js, « status ») : un retour porte le même nom des deux côtés.
 // « À traiter » = en attente + question (compteur de l'onglet Retours, bouton flottant du Wiki).
-export const STATUTS_RETOUR = [["nouveau", "En attente"], ["pris", "Pris en compte"], ["question", "Question"], ["fait", "Appliqué"], ["refuse", "Non retenu"]];
+export const STATUTS_RETOUR = [["nouveau", tr("En attente")], ["pris", tr("Pris en compte")], ["question", tr("Question")], ["fait", tr("Appliqué")], ["refuse", tr("Non retenu")]];
 export const LIBELLE_STATUT_RETOUR = Object.fromEntries(STATUTS_RETOUR);
-export const ROLES = [["lecteur", "Lecteur"], ["contributeur", "Contributeur"], ["mainteneur", "Mainteneur"]];
-export const LIBELLE_ROLE = { ...Object.fromEntries(ROLES), admin: "Admin", testeur: "Testeur externe" };
-export const MESSAGE_409 = "Quelqu'un a modifié ce ticket entre-temps";
+export const ROLES = [["lecteur", tr("Lecteur")], ["contributeur", tr("Contributeur")], ["mainteneur", tr("Mainteneur")]];
+export const LIBELLE_ROLE = { ...Object.fromEntries(ROLES), admin: tr("Admin"), testeur: tr("Testeur externe") };
+export const MESSAGE_409 = tr("Quelqu'un a modifié ce ticket entre-temps");
 // Libellé d'une ligne d'invitation : un lien de reconnexion (étape 3.5, § 2.4) est une invitation au rôle
 // « reconnexion », liée à un compte existant.
-export const libelleInvitation = (i, nomCible) => i.role === "reconnexion" ? `Reconnexion de ${nomCible || i.compte_cible || "?"}` : LIBELLE_ROLE[i.role] || i.role;
+export const libelleInvitation = (i, nomCible) => i.role === "reconnexion" ? tr`Reconnexion de ${nomCible || i.compte_cible || "?"}` : LIBELLE_ROLE[i.role] || i.role;
 
 // Durée lisible : « 20 s », « 3 min », « 2 h », « 3 j ».
 export function duree(ms) {
 	const s = Math.max(0, Math.round(ms / 1000));
-	if (s < 60) return `${s} s`;
-	if (s < 3600) return `${Math.floor(s / 60)} min`;
+	if (s < 60) return tr`${s} s`;
+	if (s < 3600) return tr`${Math.floor(s / 60)} min`;
 	if (s < 86400) return `${Math.floor(s / 3600)} h`;
-	return `${Math.floor(s / 86400)} j`;
+	return tr`${Math.floor(s / 86400)} j`;
 }
 // « il y a 20 s » depuis une date ISO (vide si illisible).
 export function ilYa(iso, maintenant = Date.now()) {
 	const t = Date.parse(iso);
-	return Number.isNaN(t) ? "" : "il y a " + duree(maintenant - t);
+	return Number.isNaN(t) ? "" : tr`il y a ${duree(maintenant - t)}`;
 }
 
 // « Agent · pour Camille » pour un jeton à propriétaire, le nom sinon.
 export function nomPersonne(p) {
-	if (!p) return "personne";
-	return p.pour && p.pour.nom ? `${p.nom} · pour ${p.pour.nom}` : String(p.nom ?? "");
+	if (!p) return tr("personne");
+	return p.pour && p.pour.nom ? tr`${p.nom} · pour ${p.pour.nom}` : String(p.nom ?? "");
 }
 
 // Moi, vu du projet (GET …/session) : { id, nom, role }.
@@ -89,9 +90,9 @@ export function lienCommit(gabarit, c) {
 
 // Réponse par défaut de la fermeture, comme le serveur : « Réglé par T-12 (commits 411d036, 9fe02ab). »
 export function reponseParDefaut(t) {
-	if (!t.commits.length) return `Réglé par ${t.id}.`;
+	if (!t.commits.length) return tr`Réglé par ${t.id}.`;
 	const hs = t.commits.slice(0, 10).map(c => c.hash.slice(0, 7));
-	return `Réglé par ${t.id} (commit${hs.length > 1 ? "s" : ""} ${hs.join(", ")}${t.commits.length > 10 ? ", …" : ""}).`;
+	return tr`Réglé par ${t.id} (commit${pl(hs.length)} ${hs.join(", ")}${t.commits.length > 10 ? ", …" : ""}).`;
 }
 
 // --- Messages -------------------------------------------------------------------------------------------------
@@ -111,13 +112,13 @@ export function zoneMessage() {
 // --- Dialogues --------------------------------------------------------------------------------------------------
 // Confirmation dans un <dialog> (pas de window.confirm, bloquant). Geste destructeur (danger) : le focus va sur
 // « Annuler », pour qu'un double appui sur Entrée ne supprime rien.
-export function confirmer(question, libelleOui = "Confirmer", danger = false) {
+export function confirmer(question, libelleOui = tr("Confirmer"), danger = false) {
 	return new Promise(ok => {
 		const d = h("dialog", { class: "dialogue", "aria-labelledby": "confirmer-titre", dataset: { role: "confirmer" } });
 		const fin = v => { if (d.open) d.close(); d.remove(); ok(v); };
-		const annuler = h("button", { type: "button", on: { click: () => fin(false) } }, "Annuler");
+		const annuler = h("button", { type: "button", on: { click: () => fin(false) } }, tr("Annuler"));
 		d.append(
-			h("h2", { id: "confirmer-titre" }, "Confirmer"),
+			h("h2", { id: "confirmer-titre" }, tr("Confirmer")),
 			h("p", null, question),
 			h("div", { class: "actions" },
 				h("button", { type: "button", class: danger ? "danger" : "principal", on: { click: () => fin(true) } }, libelleOui),
@@ -154,7 +155,7 @@ export function siMenuFerme(f) { apresFermeture = f; }
 export function boutonMenu(libelle, cle, entrees, choisir, etiquette) {
 	const b = h("button", { type: "button", class: "menu-bouton", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": etiquette, dataset: { cle } }, libelle);
 	const conteneur = h("div", { class: "menu" }, b);
-	if (!entrees.length) { b.disabled = true; b.title = "Aucun déplacement possible pour toi"; return conteneur; }
+	if (!entrees.length) { b.disabled = true; b.title = tr("Aucun déplacement possible pour toi"); return conteneur; }
 	const ouvrir = (dernier = false) => {
 		fermerMenu(false);
 		const items = entrees.map(([valeur, texte]) => h("button", {

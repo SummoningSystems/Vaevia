@@ -6,6 +6,7 @@
 // OUTIL_JETON quelle que soit sa casse. Les essais de faux programmes passent par un sous-processus de la CLI :
 // l'environnement de test ne contient pas NoDefaultCurrentDirectoryInExePath (le processus des tests peut l'avoir).
 // Lancement : WDD_TESTS_TMP=<dossier hors dépôt> node --test "cli/test/*.test.ts"
+import "./francais.ts";
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

@@ -11,6 +11,7 @@
 // reset : alerte du dépôt.
 // Intervalles raccourcis par OUTIL_TEST_VEILLE_MS (variable réservée aux tests).
 // Lancement : WDD_TESTS_TMP=<dossier hors dépôt> node --test "cli/test/*.test.ts"
+import "./francais.ts";
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

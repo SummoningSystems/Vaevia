@@ -19,4 +19,6 @@ done
 code=0
 node "$TESTS/scenario.js" "$OUT" "$B" || code=1
 node "$TESTS/wiki.mjs" "$OUT" "$B" || code=1
+# Tout en anglais (25/12/2026) : aucun mot français à l'écran, aucun débordement.
+node "$TESTS/anglais.mjs" "$OUT" "$B" || code=1
 exit $code

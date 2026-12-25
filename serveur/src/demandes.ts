@@ -17,6 +17,7 @@
 // Aucun texte libre du demandeur : le corps de la création est vide. journal, resume, raison et code_sortie (écrits par
 // le poste du code) ne sont donnés qu'au demandeur, aux mainteneurs et aux admins ; ce sont des textes non sûrs, que
 // l'interface affiche en texte brut. Tout « wdd_… » y est masqué par le serveur aussi.
+import { tr } from "./langue.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Contexte } from "./http.ts";
 import type { Depot } from "./depot.ts";
@@ -66,12 +67,12 @@ export function creerDemande(ctx: Contexte, projet: string, depot: Depot, a: Act
 	const db = ctx.base.db;
 	const traitement = lireReglages(depot).traitement;
 	if (!peutLancer(a.role, traitement))
-		throw refuse(traitement === "personne" ? "traitement désactivé pour ce projet (réglage « personne »)" : `réservé aux ${traitement === "contributeur" ? "contributeurs, mainteneurs" : "mainteneurs"} et aux admins (réglage du projet)`);
-	if (typeof profil !== "string" || (profil !== "" && !PROFIL.test(profil))) throw invalide("profil : nom [a-z0-9-]{1,30}, ou vide (commande par défaut du poste)");
+		throw refuse(traitement === "personne" ? tr("traitement désactivé pour ce projet (réglage « personne »)") : tr`réservé aux ${traitement === "contributeur" ? tr("contributeurs, mainteneurs") : tr("mainteneurs")} et aux admins (réglage du projet)`);
+	if (typeof profil !== "string" || (profil !== "" && !PROFIL.test(profil))) throw invalide(tr("profil : nom [a-z0-9-]{1,30}, ou vide (commande par défaut du poste)"));
 	entretenir(ctx, projet);
 	const vs = veilleurs(ctx, projet);
-	if (profil && !vs.some(v => v.profils.includes(profil))) throw invalide(`profil « ${profil} » : aucun veilleur connecté ne le propose`);
-	const conflit = () => { const x = active(ctx, projet); return new ErreurApi(409, "conflict", "une demande est déjà active pour ce projet", { demande: x ? exposer(ctx, x, complet(a, x)) : null }); };
+	if (profil && !vs.some(v => v.profils.includes(profil))) throw invalide(tr`profil « ${profil} » : aucun veilleur connecté ne le propose`);
+	const conflit = () => { const x = active(ctx, projet); return new ErreurApi(409, "conflict", tr("une demande est déjà active pour ce projet"), { demande: x ? exposer(ctx, x, complet(a, x)) : null }); };
 	if (active(ctx, projet)) throw conflit();
 	const id = idAleatoire(16);
 	try { db.prepare("INSERT INTO demandes (id, projet, etat, demandeur, cree, profil) VALUES (?, ?, 'attente', ?, ?, ?)").run(id, projet, a.id, iso(Date.now()), profil); }
@@ -151,13 +152,13 @@ export async function routeDemandes(ctx: Contexte, req: IncomingMessage, res: Se
 	const [r0, r1, r2] = seg;
 	if (r0 !== "demandes" && r0 !== "veille") return false;
 	const db = ctx.base.db;
-	const session = () => { if (a.agent) throw refuse("réservé aux sessions de la méta-interface"); };
-	const agent = () => { if (!a.agent || a.role !== "agent") throw refuse("réservé à un jeton d'agent (rôle agent) : vaevia watch"); };
+	const session = () => { if (a.agent) throw refuse(tr("réservé aux sessions de la méta-interface")); };
+	const agent = () => { if (!a.agent || a.role !== "agent") throw refuse(tr("réservé à un jeton d'agent (rôle agent) : vaevia watch")); };
 	const corpsObjet = async (cles: string[]): Promise<Record<string, unknown>> => {
 		const c = await lireJson(req, MAX_CORPS_DEMANDE);
 		if (c === undefined) return {};
-		if (!estObjet(c)) throw invalide("objet JSON attendu");
-		for (const k of Object.keys(c)) if (!cles.includes(k)) throw invalide(`clé inconnue : ${k}`);
+		if (!estObjet(c)) throw invalide(tr("objet JSON attendu"));
+		for (const k of Object.keys(c)) if (!cles.includes(k)) throw invalide(tr`clé inconnue : ${k}`);
 		return c;
 	};
 
@@ -183,7 +184,7 @@ export async function routeDemandes(ctx: Contexte, req: IncomingMessage, res: Se
 		// Étape 3.9, G5 : profils mémorisés sur ce poste (noms seulement), annoncés à chaque interrogation.
 		const profils = c.profils === undefined ? [] : c.profils;
 		if (!Array.isArray(profils) || profils.length > MAX_PROFILS || !profils.every(x => typeof x === "string" && PROFIL.test(x)) || new Set(profils).size !== profils.length)
-			throw invalide(`profils : ${MAX_PROFILS} noms distincts au plus, [a-z0-9-]{1,30}`);
+			throw invalide(tr`profils : ${MAX_PROFILS} noms distincts au plus, [a-z0-9-]{1,30}`);
 		db.prepare("INSERT INTO veilles (jeton, projet, poste, vu, profils) VALUES (?, ?, ?, ?, ?) ON CONFLICT (jeton) DO UPDATE SET projet = excluded.projet, poste = excluded.poste, vu = excluded.vu, profils = excluded.profils")
 			.run(a.jeton!, projet, poste, iso(Date.now()), profils.join(","));
 		entretenir(ctx, projet);
@@ -199,14 +200,14 @@ export async function routeDemandes(ctx: Contexte, req: IncomingMessage, res: Se
 	const c = r2 === "battement" ? await corpsObjet(["journal"]) : r2 === "terminer" ? await corpsObjet(["etat", "resume", "code_sortie", "raison"]) : (await corpsVide(req), {});
 	entretenir(ctx, projet);
 	let l = ligneDe(ctx, projet, r1);
-	if (!l) throw absent("demande introuvable");
+	if (!l) throw absent(tr("demande introuvable"));
 	const now = iso(Date.now());
 	const conflit = (m: string) => new ErreurApi(409, "conflict", m, { demande: exposer(ctx, ligneDe(ctx, projet, r1)!, complet(a, l!)) });
 
 	if (r2 === "annuler") {
-		if (a.role !== "mainteneur" && a.role !== "admin" && a.id !== l.demandeur) throw refuse("seuls le demandeur, un mainteneur ou un admin annulent une demande");
+		if (a.role !== "mainteneur" && a.role !== "admin" && a.id !== l.demandeur) throw refuse(tr("seuls le demandeur, un mainteneur ou un admin annulent une demande"));
 		if (l.etat === "attente") {
-			if (Number(db.prepare("UPDATE demandes SET etat = 'annulee', fini = ?, raison = ? WHERE id = ? AND etat = 'attente'").run(now, `annulée par ${ligne(a.nom, 60)}`, l.id).changes) !== 1) throw conflit("la demande a changé entre-temps");
+			if (Number(db.prepare("UPDATE demandes SET etat = 'annulee', fini = ?, raison = ? WHERE id = ? AND etat = 'attente'").run(now, `annulée par ${ligne(a.nom, 60)}`, l.id).changes) !== 1) throw conflit(tr("la demande a changé entre-temps"));
 			ctx.journal(`demande ${l.id} du projet ${projet} annulée par ${a.id}`);
 			journaliser(ctx, a, "demande finie", projet, l.id, { etat: "annulee", par: "annulation" });
 			signaler(ctx, projet, l.id, "annulee");
@@ -216,7 +217,7 @@ export async function routeDemandes(ctx: Contexte, req: IncomingMessage, res: Se
 			ctx.journal(`demande ${l.id} du projet ${projet} : annulation demandée par ${a.id}`);
 			journaliser(ctx, a, "annulation demandée", projet, l.id);
 			signaler(ctx, projet, l.id, "en-cours");
-		} else throw conflit(`demande déjà finie (${l.etat})`);
+		} else throw conflit(tr`demande déjà finie (${l.etat})`);
 		l = ligneDe(ctx, projet, l.id)!;
 		json(res, 200, { demande: exposer(ctx, l, complet(a, l)) });
 		return true;
@@ -224,7 +225,7 @@ export async function routeDemandes(ctx: Contexte, req: IncomingMessage, res: Se
 	if (r2 === "prendre") {
 		const poste = (db.prepare("SELECT poste FROM veilles WHERE jeton = ?").get(a.jeton!) as { poste: string } | undefined)?.poste ?? "";
 		if (Number(db.prepare("UPDATE demandes SET etat = 'en-cours', preneur = ?, pris = ?, battement = ?, poste = ? WHERE id = ? AND etat = 'attente'").run(a.jeton!, now, now, poste, l.id).changes) !== 1)
-			throw conflit(l.etat === "en-cours" ? "demande déjà prise par un autre veilleur" : `demande ${l.etat === "attente" ? "changée entre-temps" : "déjà finie (" + l.etat + ")"}`);
+			throw conflit(l.etat === "en-cours" ? tr("demande déjà prise par un autre veilleur") : tr`demande ${l.etat === "attente" ? tr("changée entre-temps") : tr("déjà finie (") + l.etat + ")"}`);
 		ctx.journal(`demande ${l.id} du projet ${projet} prise par ${a.id}`);
 		journaliser(ctx, a, "demande prise", projet, l.id, { poste });
 		signaler(ctx, projet, l.id, "en-cours");
@@ -233,10 +234,10 @@ export async function routeDemandes(ctx: Contexte, req: IncomingMessage, res: Se
 		return true;
 	}
 	// battement, terminer : le preneur seulement, sur une demande en cours.
-	if (l.preneur !== a.jeton) throw refuse("seul le veilleur qui a pris la demande la fait avancer");
-	if (l.etat !== "en-cours") throw conflit(`demande ${l.etat === "attente" ? "pas encore prise" : "déjà finie (" + l.etat + (l.raison ? ", " + l.raison : "") + ")"}`);
+	if (l.preneur !== a.jeton) throw refuse(tr("seul le veilleur qui a pris la demande la fait avancer"));
+	if (l.etat !== "en-cours") throw conflit(tr`demande ${l.etat === "attente" ? tr("pas encore prise") : tr("déjà finie (") + l.etat + (l.raison ? ", " + l.raison : "") + ")"}`);
 	if (r2 === "battement") {
-		if (c.journal !== undefined && (typeof c.journal !== "string" || c.journal.length > MAX_JOURNAL)) throw invalide(`journal : texte de ${MAX_JOURNAL} caractères au plus`);
+		if (c.journal !== undefined && (typeof c.journal !== "string" || c.journal.length > MAX_JOURNAL)) throw invalide(tr`journal : texte de ${MAX_JOURNAL} caractères au plus`);
 		if (typeof c.journal === "string") db.prepare("UPDATE demandes SET battement = ?, journal = ? WHERE id = ?").run(now, masquer(c.journal), l.id);
 		else db.prepare("UPDATE demandes SET battement = ? WHERE id = ?").run(now, l.id);
 		db.prepare("UPDATE veilles SET vu = ? WHERE jeton = ?").run(now, a.jeton!);
@@ -244,15 +245,15 @@ export async function routeDemandes(ctx: Contexte, req: IncomingMessage, res: Se
 		return true;
 	}
 	// terminer
-	if (typeof c.etat !== "string" || !(ETATS_FIN as readonly string[]).includes(c.etat)) throw invalide(`etat : ${ETATS_FIN.join(", ")}`);
-	if (c.resume !== undefined && (typeof c.resume !== "string" || c.resume.length > MAX_RESUME)) throw invalide(`resume : texte de ${MAX_RESUME} caractères au plus`);
+	if (typeof c.etat !== "string" || !(ETATS_FIN as readonly string[]).includes(c.etat)) throw invalide(tr`etat : ${ETATS_FIN.join(", ")}`);
+	if (c.resume !== undefined && (typeof c.resume !== "string" || c.resume.length > MAX_RESUME)) throw invalide(tr`resume : texte de ${MAX_RESUME} caractères au plus`);
 	// Tout entier sûr : sous Windows, Node rend les codes sans signe (3221225786 pour Ctrl+C, 3221225477 pour un plantage).
-	if (c.code_sortie !== undefined && c.code_sortie !== null && !Number.isSafeInteger(c.code_sortie)) throw invalide("code_sortie : entier ou null");
-	if (c.raison !== undefined && (typeof c.raison !== "string" || c.raison.length > MAX_RAISON || /[\u0000-\u001f\u007f]/.test(c.raison))) throw invalide(`raison : une ligne de ${MAX_RAISON} caractères au plus`);
+	if (c.code_sortie !== undefined && c.code_sortie !== null && !Number.isSafeInteger(c.code_sortie)) throw invalide(tr("code_sortie : entier ou null"));
+	if (c.raison !== undefined && (typeof c.raison !== "string" || c.raison.length > MAX_RAISON || /[\u0000-\u001f\u007f]/.test(c.raison))) throw invalide(tr`raison : une ligne de ${MAX_RAISON} caractères au plus`);
 	const etat = c.etat, resume = masquer(typeof c.resume === "string" ? c.resume : ""), raison = masquer(typeof c.raison === "string" ? c.raison : "");
 	const code = typeof c.code_sortie === "number" ? c.code_sortie : null;
 	if (Number(db.prepare("UPDATE demandes SET etat = ?, fini = ?, resume = ?, code_sortie = ?, raison = ? WHERE id = ? AND etat = 'en-cours'").run(etat, now, resume, code, raison, l.id).changes) !== 1)
-		throw conflit("la demande a changé entre-temps");
+		throw conflit(tr("la demande a changé entre-temps"));
 	ctx.journal(`demande ${l.id} du projet ${projet} : ${etat} (code ${code ?? "—"})`);
 	journalFin(ctx, { id: a.id, pour: a.pour?.id }, projet, l.id, { etat, code_sortie: code, ...(raison ? { raison } : {}) });
 	signaler(ctx, projet, l.id, etat);

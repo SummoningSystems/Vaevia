@@ -72,4 +72,28 @@ describe("installeur Ubuntu : installer-ubuntu.sh", { skip: BASH ? false : "bash
 			assert.equal(r.env, false, args.join(" ") + " : .env écrit");
 		}
 	});
+
+	// L'IP de la machine a changé (25/12/2026) : adresse_http() seule, avec un faux « hostname », sans Docker ni apt.
+	test("mode http : une IP que la machine n'a plus est remplacée dans .env ; un nom, une IP encore là ou un autre mode ne bougent pas", () => {
+		const src = fs.readFileSync(SCRIPT, "utf8");
+		const bloc = (n: string) => { const m = new RegExp("^" + n + "\\(\\) \\{.*?^\\}$", "ms").exec(src); assert.ok(m, n); return m[0]; };
+		const ligne = (n: string) => src.split("\n").find(l => l.startsWith(n + "() {"))!;
+		const essai = (env: string) => {
+			const tmp = fs.mkdtempSync(path.join(process.env.WDD_TESTS_TMP || os.tmpdir(), "ubuntu-ip-"));
+			try {
+				fs.writeFileSync(path.join(tmp, ".env"), env);
+				fs.writeFileSync(path.join(tmp, "e.sh"), ["set -euo pipefail", "OUI=1", "hostname() { echo '192.0.2.77 172.17.0.1 '; }", ligne("info"), ligne("lire_env"), bloc("poser_env"), bloc("demander"), bloc("adresse_http"), "adresse_http", ""].join("\n"));
+				const r = spawnSync(BASH!, ["e.sh"], { cwd: tmp, encoding: "utf8", windowsHide: true, timeout: 30000 });
+				assert.equal(r.status, 0, r.stderr);
+				return { env: fs.readFileSync(path.join(tmp, ".env"), "utf8"), sortie: r.stdout };
+			} finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+		};
+		const r = essai("VAEVIA_MODE=http\nWDD_URL=http://192.0.2.10:8081\nAUTRE=x\n");
+		assert.equal(r.env, "VAEVIA_MODE=http\nWDD_URL=http://192.0.2.77:8081\nAUTRE=x\n");
+		assert.match(r.sortie, /192\.0\.2\.10 is no longer an address[\s\S]*address changed/);
+		for (const env of ["VAEVIA_MODE=http\nWDD_URL=http://vaevia.lan:8080\n", "VAEVIA_MODE=http\nWDD_URL=http://172.17.0.1:8080\n", "VAEVIA_MODE=http\nWDD_URL=http://127.0.0.1:8080\n", "VAEVIA_MODE=interne\nWDD_URL=http://192.0.2.10:8080\n"]) {
+			const x = essai(env);
+			assert.equal(x.env, env); assert.equal(x.sortie, "");
+		}
+	});
 });

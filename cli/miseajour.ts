@@ -8,6 +8,7 @@
 // La mise à jour elle-même : l'installeur du serveur (<serveur>/vaevia/installer.mjs), lancé par Node sur le dossier
 // de cette CLI (VAEVIA_OUTIL_DOSSIER). Refusée depuis un dépôt de l'outil (git pull), dans un dossier que l'installeur
 // n'a pas écrit (pas d'EMPREINTE : rien n'est supprimé), et sous la veille (changer le programme est un choix humain).
+import { tr } from "./langue.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -48,23 +49,23 @@ export const COMMANDES_MISE_A_JOUR: Commande[] = [{
 	exemple: "vaevia update",
 	options: { serveur: "valeur" }, positionnels: [0, 0],
 	refuseeSousVeille: () => true,
-	raisonSousVeille: "changer la CLI du poste est un choix de l'humain : le signaler dans le compte rendu (METHODE § 3, « Mise à jour de la CLI »).",
+	raisonSousVeille: tr("changer la CLI du poste est un choix de l'humain : le signaler dans le compte rendu (METHODE § 3, « Mise à jour de la CLI »)."),
 	faire: async (ctx, _pos, opt) => {
-		if (DEPOT_OUTIL) throw erreur(`cette CLI tourne depuis un dépôt de l'outil (${RACINE_OUTIL}) : la mettre à jour comme il a été installé (dépôt cloné : git pull ; paquet hors ligne : le paquet suivant), pas avec vaevia update`);
+		if (DEPOT_OUTIL) throw erreur(tr`cette CLI tourne depuis un dépôt de l'outil (${RACINE_OUTIL}) : la mettre à jour comme il a été installé (dépôt cloné : git pull ; paquet hors ligne : le paquet suivant), pas avec vaevia update`);
 		if (!EMPREINTE_CLI || !fs.existsSync(path.join(RACINE_OUTIL, "cli", "outil.ts")))
-			throw erreur(`${RACINE_OUTIL} n'a pas été installé par la ligne d'un serveur (fichier EMPREINTE absent) : rien n'est remplacé. Relancer la ligne que donne <serveur>/vaevia`);
-		if (dedans(path.resolve(ctx.cwd), RACINE_OUTIL)) throw erreur(`lancer vaevia update hors du dossier de la CLI (${RACINE_OUTIL}) : il est remplacé`);
+			throw erreur(tr`${RACINE_OUTIL} n'a pas été installé par la ligne d'un serveur (fichier EMPREINTE absent) : rien n'est remplacé. Relancer la ligne que donne <serveur>/vaevia`);
+		if (dedans(path.resolve(ctx.cwd), RACINE_OUTIL)) throw erreur(tr`lancer vaevia update hors du dossier de la CLI (${RACINE_OUTIL}) : il est remplacé`);
 		const s = serveurDe(ctx, opt);
-		if (!s) throw usage("serveur inconnu : vaevia update --server <URL> (l'adresse du serveur, celle du navigateur)");
+		if (!s) throw usage(tr("serveur inconnu : vaevia update --server <URL> (l'adresse du serveur, celle du navigateur)"));
 		let script: string;
 		try {
 			const r = await fetch(s.serveur + "/vaevia/installer.mjs", { redirect: "error", signal: AbortSignal.timeout(60000) });
-			if (!r.ok) throw erreur(`le serveur ${s.serveur} n'a pas donné l'installeur (${r.status}) : relancer à la main la ligne que donne ${s.serveur}/vaevia`);
+			if (!r.ok) throw erreur(tr`le serveur ${s.serveur} n'a pas donné l'installeur (${r.status}) : relancer à la main la ligne que donne ${s.serveur}/vaevia`);
 			script = await r.text();
 		} catch (e) {
 			if (e instanceof ErreurCli) throw e;
 			const c = (e as Error)?.cause as Error | undefined;
-			throw erreur(`serveur injoignable (${s.serveur}) : ${c?.message || (e as Error)?.message || e}`);
+			throw erreur(tr`serveur injoignable (${s.serveur}) : ${c?.message || (e as Error)?.message || e}`);
 		}
 		const avant = { version: VERSION_CLI, empreinte: EMPREINTE_CLI };
 		// L'installeur lu sur l'entrée standard (module) ; il remplace ce dossier, puis réécrit SERVEUR et les lanceurs.
@@ -73,14 +74,14 @@ export const COMMANDES_MISE_A_JOUR: Commande[] = [{
 		const journal = [x.stdout || "", x.stderr || ""].join("\n").split(/\r?\n/).map(l => l.trimEnd()).filter(l => l && !/^In this terminal/.test(l));
 		if (x.status !== 0) {
 			for (const l of journal) ctx.stderr(l);
-			throw erreur(`mise à jour échouée (${x.error ? x.error.message : "code " + x.status}) : relancer à la main la ligne que donne ${s.serveur}/vaevia`, { journal });
+			throw erreur(tr`mise à jour échouée (${x.error ? x.error.message : "code " + x.status}) : relancer à la main la ligne que donne ${s.serveur}/vaevia`, { journal });
 		}
 		const apres = { version: lire("VERSION") || "inconnue", empreinte: lire("EMPREINTE") };
 		const change = apres.empreinte !== avant.empreinte;
 		emettre(ctx, { serveur: s.serveur, source: s.source, dossier: RACINE_OUTIL, avant, apres, change, journal }, [
 			...journal,
-			change ? `CLI mise à jour depuis ${s.serveur} : version ${avant.version} → ${apres.version} (${RACINE_OUTIL})` : `CLI déjà à jour (version ${apres.version}, ${s.serveur}) : réinstallée telle quelle`,
-			...(change ? ["La méthode a pu changer : la relire (vaevia method) avant de continuer. Le Wiki, lui, n'a pas changé : le comparer au § 4 et proposer à l'humain de refaire le cadrage s'il y manque des onglets (METHODE § 3, « Mise à jour de la CLI »)."] : []),
+			change ? tr`CLI mise à jour depuis ${s.serveur} : version ${avant.version} → ${apres.version} (${RACINE_OUTIL})` : tr`CLI déjà à jour (version ${apres.version}, ${s.serveur}) : réinstallée telle quelle`,
+			...(change ? [tr("La méthode a pu changer : la relire (vaevia method) avant de continuer. Le Wiki, lui, n'a pas changé : le comparer au § 4 et proposer à l'humain de refaire le cadrage s'il y manque des onglets (METHODE § 3, « Mise à jour de la CLI »).")] : []),
 		]);
 		return CODES.ok;
 	},
@@ -88,4 +89,4 @@ export const COMMANDES_MISE_A_JOUR: Commande[] = [{
 
 // Pour vaevia status : la phrase de l'état connu (après au moins un appel au serveur).
 export const phraseMiseAJour = (etat: string, serveur: string): string =>
-	etat === "a-jour" ? "à jour" : etat === "inconnu" ? "état inconnu (serveur ancien ?)" : (messageMiseAJour(etat as any, serveur) || "");
+	etat === "a-jour" ? tr("à jour") : etat === "inconnu" ? tr("état inconnu (serveur ancien ?)") : (messageMiseAJour(etat as any, serveur) || "");
