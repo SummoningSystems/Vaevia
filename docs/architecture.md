@@ -1,5 +1,7 @@
 # Architecture
 
+[English](architecture.en.md)
+
 > Vaevia, système de retours. La CLI s'appelle `vaevia`.
 
 ## 1. But

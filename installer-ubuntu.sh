@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the Vaevia team server on Ubuntu (22.04 or later), with Docker Compose, from the root of this repository.
-# Guide: docs/acces-distant.md (HTTPS) and serveur/README.md (« Docker Compose »).
+# Guide: docs/acces-distant.en.md (HTTPS) and serveur/README.en.md (Docker Compose).
 #
 #   ./installer-ubuntu.sh                          installs or brings up to date (asks questions if needed)
 #   ./installer-ubuntu.sh --yes                    no questions: default answers
@@ -16,7 +16,7 @@
 # Developers install nothing by hand: their agent gets the CLI from the server (<address>/vaevia).
 # Run again, it only redoes what is missing: the data stays in the Docker volumes.
 # Internet is needed during the installation (apt packages, node and caddy Docker images); afterwards nothing goes out.
-# Network without Internet: docs/hors-ligne.md.
+# Network without Internet: docs/hors-ligne.en.md.
 # French option names (--oui, --mettre-a-jour, --etat, --arreter, --reconnecter, --domaine, --sans-paquets) still work.
 set -euo pipefail
 
@@ -177,7 +177,7 @@ reglages() {
 	[ -n "$dp" ] || dp="$(demander "Wiki name (other than the first one)" vaevia-pages.lan)"
 	[[ "$d" =~ $NOM_OK ]] || usage "invalid admin name: « $d » (e.g. vaevia.lan)"
 	[[ "$dp" =~ $NOM_OK ]] || usage "invalid Wiki name: « $dp » (e.g. vaevia-pages.lan)"
-	[ "${d,,}" != "${dp,,}" ] || usage "the two names must differ (Wiki isolation: docs/acces-distant.md)"
+	[ "${d,,}" != "${dp,,}" ] || usage "the two names must differ (Wiki isolation: docs/acces-distant.en.md)"
 	DOMAINE="$d"; DOMAINE_PAGES="$dp"
 	poser_env COMPOSE_FILE "docker-compose.yml:docker-compose.https.yml"
 	poser_env WDD_DOMAINE "$d"
@@ -188,7 +188,7 @@ reglages() {
 	# Posés par docker-compose.https.yml à partir des deux noms : vides ici.
 	poser_env WDD_URL ""; poser_env WDD_URL_PAGES ""; poser_env WDD_HTTPS ""
 	info "admin: https://$d   Wikis: https://$dp   ($([ "$MODE" = interne ] && echo internal || echo "$MODE"))"
-	case "${dp,,}" in *".${d,,}") info "warning: $dp is a subdomain of $d; another domain is better (serveur/README.md, « Isolement des pages »)." ;; esac
+	case "${dp,,}" in *".${d,,}") info "warning: $dp is a subdomain of $d; another domain is better (serveur/README.en.md, “Page isolation”)." ;; esac
 }
 
 attendre_sante() {

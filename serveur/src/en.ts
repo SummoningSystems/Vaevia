@@ -186,7 +186,7 @@ const EN: Record<string, string> = {
 	"<p>Ton compte n'a plus accès à ce projet.</p>": "<p>Your account no longer has access to this project.</p>",
 	"<p>Accès sur invitation : ouvre le lien que tu as reçu.</p>": "<p>Access by invitation: open the link you received.</p>",
 	"<p>Aucun projet pour l'instant.</p>": "<p>No project yet.</p>",
-	"<p>Administration : API <code>/api/admin/…</code> (voir serveur/README.md).</p>": "<p>Administration: API <code>/api/admin/…</code> (see serveur/README.md).</p>",
+	"<p>Administration : API <code>/api/admin/…</code> (voir serveur/README.md).</p>": "<p>Administration: API <code>/api/admin/…</code> (see serveur/README.md, in French).</p>",
 	"<p>Connecté : {0}</p>{1}{2}": "<p>Signed in: {0}</p>{1}{2}",
 	"Invitation invalide": "Invalid invitation",
 	"<p>Ce lien d'invitation n'est plus valable (déjà utilisé, expiré ou inconnu). Demande un nouveau lien.</p>": "<p>This invitation link is no longer valid (already used, expired or unknown). Ask for a new link.</p>",

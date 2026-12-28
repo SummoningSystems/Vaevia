@@ -1,5 +1,7 @@
 # Mettre le serveur en ligne pour l'équipe (étape 3.7, A2)
 
+[English](acces-distant.en.md)
+
 Par défaut, le serveur n'écoute que sur la machine qui le fait tourner. `-Reseau` (installeur Windows) ou `WDD_PORT_PUBLIE` (Docker) l'ouvrent au réseau, mais en HTTP clair : liens d'invitation et cookies de session passent alors en clair. Pour une équipe qui ne partage pas un bureau, il faut du HTTPS devant le serveur. C'est ce que fait cette page, avec Caddy, un mandataire HTTPS en un seul binaire, ajouté à Docker Compose.
 
 ## Ce qu'il faut

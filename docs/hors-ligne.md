@@ -1,5 +1,7 @@
 # Installer l'outil sur un réseau isolé (étape 3.9, A7)
 
+[English](hors-ligne.en.md)
+
 Pour un poste ou un serveur sans Internet (un programme de défense, une usine), l'outil s'installe depuis une seule archive. Une fois installé, il n'appelle rien à l'extérieur. Cette page dit comment fabriquer l'archive, l'installer, et ce qu'il faut vérifier avec la sécurité du programme.
 
 ## Fabriquer le paquet (sur un poste relié)

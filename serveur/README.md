@@ -1,10 +1,12 @@
 # Serveur (étapes 1 à 3.5)
 
-Étape 3.5 (prise en main, [docs/etape3-5-prise-en-main.md](../docs/etape3-5-prise-en-main.md)), partie serveur faite : `lien-admin.txt`, `GET /api/sante`, expiration et origine des jetons, révocation d'un jeton par lui-même, liens de reconnexion (`serveur/src/lien.ts` compris), session prolongée à l'usage, appairage d'un poste, réglage `traitement`, demandes de traitement et veilleurs, Docker Compose (§ 1.3 : `docker-compose.yml`, `.env.exemple`, `HEALTHCHECK`, section « Docker Compose »). Détail plus bas, section « Étape 3.5 ».
+[English](README.en.md)
 
-Étape 3 : tickets, gestion du projet (membres, invitations, jetons, réglages), administration, journal d'audit, isolement des pages de projet, méta-interface servie depuis `serveur/ui/`. Spécification : [docs/etape3-meta-interface.md](../docs/etape3-meta-interface.md) (voir aussi ses « Écarts et précisions », sous-section « Serveur »).
+Étape 3.5 (prise en main, docs/etape3-5-prise-en-main.md), partie serveur faite : `lien-admin.txt`, `GET /api/sante`, expiration et origine des jetons, révocation d'un jeton par lui-même, liens de reconnexion (`serveur/src/lien.ts` compris), session prolongée à l'usage, appairage d'un poste, réglage `traitement`, demandes de traitement et veilleurs, Docker Compose (§ 1.3 : `docker-compose.yml`, `.env.exemple`, `HEALTHCHECK`, section « Docker Compose »). Détail plus bas, section « Étape 3.5 ».
 
-Serveur minimal de l'outil : sert le Wiki d'un projet (la page construite par l'agent, avec un bouton de retour sur chaque élément), garde chaque retour dans le dépôt Git de design du projet (un commit par écriture) et diffuse les changements en direct (SSE). Spécification : [docs/etape1-serveur.md](../docs/etape1-serveur.md) ; ajouts de l'étape 2 (notes datées, jetons à rôle, import depuis claude.ai, dernier build) : [docs/etape2-cli-methode.md](../docs/etape2-cli-methode.md) § 2 ; contrat côté page : [site/retours/CONTRAT.md](../site/retours/CONTRAT.md). Les agents passent par la CLI [`vaevia`](../cli/README.md).
+Étape 3 : tickets, gestion du projet (membres, invitations, jetons, réglages), administration, journal d'audit, isolement des pages de projet, méta-interface servie depuis `serveur/ui/`. Spécification : docs/etape3-meta-interface.md (voir aussi ses « Écarts et précisions », sous-section « Serveur »).
+
+Serveur minimal de l'outil : sert le Wiki d'un projet (la page construite par l'agent, avec un bouton de retour sur chaque élément), garde chaque retour dans le dépôt Git de design du projet (un commit par écriture) et diffuse les changements en direct (SSE). Spécification : docs/etape1-serveur.md ; ajouts de l'étape 2 (notes datées, jetons à rôle, import depuis claude.ai, dernier build) : docs/etape2-cli-methode.md § 2 ; contrat côté page : [site/retours/CONTRAT.md](../site/retours/CONTRAT.md). Les agents passent par la CLI [`vaevia`](../cli/README.md).
 
 Node 24, TypeScript exécuté directement (suppression des types), aucune dépendance npm. Git doit être dans le `PATH`.
 
@@ -23,7 +25,6 @@ Admin perdu (cookies effacés, aucun autre admin, pas de mot de passe) : `node s
 | Variable | Rôle | Défaut |
 |---|---|---|
 | `WDD_DONNEES` | dossier des données : `outil.sqlite`, `gitconfig`, `projets/<projet>/depot` et `builds/` ; refusé s'il est dans le dépôt de l'outil ; un seul serveur à la fois (`serveur.verrou`, voir « Étape 3.5 ») | (obligatoire) |
-
 | `WDD_PORT` | port d'écoute | `8080` |
 | `WDD_HOTE` | adresse d'écoute | `127.0.0.1` (`0.0.0.0` dans Docker) |
 | `WDD_URL` | adresse publique (`https://retours.exemple.fr`) : liens d'invitation, contrôle d'`Origin` derrière un proxy. En `http://`, sans `WDD_URL_PAGES` ni `WDD_HTTPS`, l'adresse par laquelle on joint le serveur est acceptée aussi (l'IP de la machine a changé, autre nom), et une IP de `WDD_URL` laisse la place, dans les liens, à celle par laquelle on arrive | déduite de `Host` |
@@ -35,7 +36,7 @@ Admin perdu (cookies effacés, aucun autre admin, pas de mot de passe) : `node s
 | `WDD_SAUVEGARDE` | dossier des sauvegardes (étape 3.7, A1) : jamais dans les données ni dans le dépôt de l'outil ; de préférence sur un autre disque | `<WDD_DONNEES>-sauvegardes` (`/sauvegardes` dans Docker, volume à part) |
 | `WDD_SAUVEGARDE_HEURES` | intervalle de la sauvegarde planifiée par le serveur, en heures ; `0` = jamais | `24` (`0` avec `WDD_TEST=1`) |
 | `WDD_NOTIF_LOCALES` | `1` : notifications par webhook permises vers `http` et des adresses internes (étape 3.7, I1 ; réseau isolé). Sinon `https` vers une adresse publique seulement | — |
-| `WDD_LANGUE` | `fr` (défaut) ou `en` : langue des notifications, et des réponses de l'API quand la requête n'en demande aucune. L'interface, les pages et le bandeau du Wiki suivent chaque navigateur (cookie `vaevia_langue` posé par le bouton EN / FR, sinon `Accept-Language`) |
+| `WDD_LANGUE` | `fr` ou `en` : langue des notifications, et des réponses de l'API quand la requête n'en demande aucune. L'interface, les pages et le bandeau du Wiki suivent chaque navigateur (cookie `vaevia_langue` posé par le bouton EN / FR, sinon `Accept-Language`) | `fr` |
 | `WDD_SAUVEGARDE_GARDER` | nombre de sauvegardes gardées (les plus anciennes sont supprimées) | `7` |
 
 ### Isolement des pages (`WDD_URL_PAGES`)
@@ -261,7 +262,7 @@ Les jetons créés avant l'étape 2 sont des jetons `agent` (colonne ajoutée au
 
 ### Étape 3.5
 
-Spécification : [docs/etape3-5-prise-en-main.md](../docs/etape3-5-prise-en-main.md) § 1.1, § 2.1 (appairage, jetons), § 2.2 (redirection seulement), § 2.4, § 5.1 et § 5.2. Tests : `test/prise-en-main-a.test.ts`, `test/appairage.test.ts`, `test/demandes.test.ts`.
+Spécification : docs/etape3-5-prise-en-main.md § 1.1, § 2.1 (appairage, jetons), § 2.2 (redirection seulement), § 2.4, § 5.1 et § 5.2. Tests : `test/prise-en-main-a.test.ts`, `test/appairage.test.ts`, `test/demandes.test.ts`.
 
 | Méthode et chemin | Qui | Rôle |
 |---|---|---|

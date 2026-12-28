@@ -237,7 +237,7 @@ describe("CLI vaevia : publier et methode", () => {
 		// La phrase de départ (8.4, point 1), mot pour mot : § 0, README racine, cli/README.md (l'aide : test de l'aide).
 		const phrase = "Connect this repo to the feedback server <URL> (project <P>) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: <URL>/vaevia).";
 		assert.ok(zero.includes(phrase), "§ 0");
-		for (const f of ["README.md", path.join("cli", "README.md")]) assert.ok(fs.readFileSync(path.join(RACINE, f), "utf8").includes(phrase), f);
+		for (const f of ["README.md", "README.fr.md", path.join("cli", "README.md"), path.join("cli", "README.en.md")]) assert.ok(fs.readFileSync(path.join(RACINE, f), "utf8").includes(phrase), f);
 		// Brancher ne passe plus par un jeton collé : vaevia login seulement pour un poste sans navigateur.
 		assert.doesNotMatch(methode, /demande à l'humain de lancer `vaevia login`/);
 		assert.doesNotMatch(methode, /l'humain lance `vaevia login --server/);

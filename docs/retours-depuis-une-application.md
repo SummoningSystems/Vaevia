@@ -1,5 +1,7 @@
 # Retours depuis une application
 
+[English](retours-depuis-une-application.en.md)
+
 Étape 3.9, idée I2. Un testeur envoie un retour sans quitter le logiciel qu'il essaie : un jeu, une application de bureau, un outil métier, une application web. Une touche ouvre un petit formulaire. Le retour part ancré sur la fiche de l'objet visé, celle que l'exporteur publie dans le Wiki, avec une capture de l'écran.
 
 Le protocole ne dépend d'aucun moteur : trois requêtes HTTP. Le greffon Godot (`adaptateurs/godot/`) n'en est que le premier adaptateur ; un exemple `curl` suit, et tout autre langage fait de même.

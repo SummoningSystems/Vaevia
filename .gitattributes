@@ -6,3 +6,5 @@
 *.sh text eol=lf
 cli/outil text eol=lf
 cli/vaevia text eol=lf
+# Images : jamais converties.
+*.png binary

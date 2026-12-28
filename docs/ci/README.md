@@ -1,5 +1,7 @@
 # Publier le Wiki depuis une CI (étape 3.7, G2)
 
+[English](README.en.md)
+
 Le Wiki n'est utile que s'il est à jour. Une tâche de CI peut le republier à chaque fusion sur la branche principale. Elle lance l'exporteur du projet, puis envoie `data.json`.
 
 ## 1. Un jeton « publieur »

@@ -58,7 +58,7 @@ describe("CLI : noms anglais", () => {
 	});
 
 	test("documentation publiée : commandes et options qui existent, plus de commande française", () => {
-		const fichiers = ["methode/METHODE.md", "methode/METHODE.en.md", "methode/AGENTS.md", "methode/AGENTS.en.md", "methode/integrations/claude/SKILL.md", "methode/integrations/claude/SKILL.en.md", "methode/exporteurs.md", "README.md", "cli/README.md", "serveur/README.md"];
+		const fichiers = ["methode/METHODE.md", "methode/METHODE.en.md", "methode/AGENTS.md", "methode/AGENTS.en.md", "methode/integrations/claude/SKILL.md", "methode/integrations/claude/SKILL.en.md", "methode/exporteurs.md", "README.md", "README.fr.md", "cli/README.md", "cli/README.en.md", "serveur/README.md", "serveur/README.en.md", "docs/ci/README.md", "docs/ci/README.en.md", "docs/acces-distant.en.md", "docs/hors-ligne.en.md"];
 		const ancienne = "lance outil methode et suis le § 0";
 		const francais = new RegExp(`\\boutil (${Object.keys(COMMANDES_EN).map(n => n.replace(/[-]/g, "\\-")).join("|")})(?![\\w-])`);
 		for (const f of fichiers) {

@@ -2,7 +2,7 @@
 // un serveur sans Internet, en une archive.
 //   node outils/paquet-hors-ligne.mjs --out <dossier> [--sans-node]
 // Contenu : les fichiers suivis par Git du dépôt de l'outil (git ls-files), sans les tests, sans heritage/ et sans les
-// documents internes (seuls README, docs/hors-ligne.md, docs/acces-distant.md et docs/ci/ restent) ; le Node qui lance ce
+// documents internes (seuls README, docs/hors-ligne, docs/acces-distant, docs/windows et docs/ci/ restent, dans les deux langues) ; le Node qui lance ce
 // script, en node/ (l'installeur et outil.cmd le prennent avant celui du PATH), sauf --sans-node ; MANIFESTE.txt
 // (version, date, empreinte SHA-256 de chaque fichier). Archive : <out>/outil-hors-ligne-<version>.zip (tar du système,
 // présent sous Windows 10 et plus, Linux, macOS). Aucun appel réseau.
@@ -20,7 +20,7 @@ if (sortie === RACINE || sortie.startsWith(RACINE + path.sep)) { console.error("
 const version = fs.readFileSync(path.join(RACINE, "VERSION"), "utf8").trim();
 
 // Ce qui part : les fichiers suivis par Git, moins les tests, la référence et les documents de travail internes.
-const EXCLUS = [/^heritage\//, /(^|\/)test\//, /(^|\/)tests\//, /^docs\/(?!hors-ligne\.md$|acces-distant\.md$|ci\/)/, /^\.github\//];
+const EXCLUS = [/^heritage\//, /(^|\/)test\//, /(^|\/)tests\//, /^docs\/(?!(?:hors-ligne|acces-distant|windows)(?:\.en)?\.md$|ci\/)/, /^\.github\//];
 const fichiers = execFileSync("git", ["-C", RACINE, "ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean)
 	.filter(f => !EXCLUS.some(r => r.test(f)) && fs.existsSync(path.join(RACINE, f)));
 const nom = `outil-hors-ligne-${version}`;

@@ -156,7 +156,7 @@ export default {
 	"Le Wiki d'un projet contient du contenu envoyé par les agents. Sur la même origine, un script piégé pourrait agir avec les droits d'un admin connecté.": "A project's Wiki holds content sent by agents. On the same origin, a booby-trapped script could act with the rights of a signed-in admin.",
 	"Pour les isoler : poser ": "To isolate them: set ",
 	" et ": " and ",
-	" avec un autre nom d'hôte (de préférence un autre domaine), puis redémarrer le serveur. Voir serveur/README.md, « Isolement des pages », et docs/acces-distant.md (HTTPS prêt à l'emploi avec Docker Compose).": " with another host name (preferably another domain), then restart the server. See serveur/README.md (page isolation) and docs/acces-distant.md (ready-made HTTPS with Docker Compose).",
+	" avec un autre nom d'hôte (de préférence un autre domaine), puis redémarrer le serveur. Voir serveur/README.md, « Isolement des pages », et docs/acces-distant.md (HTTPS prêt à l'emploi avec Docker Compose).": " with another host name (preferably another domain), then restart the server. See serveur/README.en.md (page isolation) and docs/acces-distant.en.md (ready-made HTTPS with Docker Compose).",
 	"… et {0} autre{1}": "… and {0} more",
 	"À valider": "To approve",
 	"Pour toi": "For you",

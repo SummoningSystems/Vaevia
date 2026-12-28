@@ -1,6 +1,6 @@
 # Scénarios de régression contre le serveur (adaptateur `http`)
 
-`site/tests/scenarios.js`, **inchangé**, rejoué contre le vrai serveur de l'étape 1 (`serveur/`) avec l'adaptateur `site/retours/stockage-http.js` (critère 2 de [docs/etape1-serveur.md](../../docs/etape1-serveur.md) § 6).
+`site/tests/scenarios.js`, **inchangé**, rejoué contre le vrai serveur de l'étape 1 (`serveur/`) avec l'adaptateur `site/retours/stockage-http.js` (critère 2 de docs/etape1-serveur.md § 6).
 
 ```
 sh site/tests/lancer-http.sh <dossier de sortie hors dépôt> [mode ...]
