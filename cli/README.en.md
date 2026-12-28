@@ -16,7 +16,9 @@ To update: `vaevia update`. The CLI says when the server has a newer version.
 
 Tell your agent, opened in the code repository:
 
-> Connect this repo to the feedback server <URL> (project <P>) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: <URL>/vaevia).
+```text
+Connect this repo to the feedback server <URL> (project <P>) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: <URL>/vaevia).
+```
 
 The agent runs `vaevia install`, which can be run again safely and never writes with Git:
 

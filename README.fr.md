@@ -53,7 +53,9 @@ Ouvre le serveur dans ton navigateur, va dans **Administration**, crée un proje
 
 Ouvre ton agent dans le dépôt du code et dis-lui la phrase affichée sur l'écran du projet :
 
-> Connect this repo to the feedback server <URL> (project <P>) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: <URL>/vaevia).
+```text
+Connect this repo to the feedback server <URL> (project <P>) with the vaevia CLI: run vaevia method and follow § 0 (if vaevia is missing: <URL>/vaevia).
+```
 
 Si la CLI `vaevia` manque, l'agent l'installe depuis ton serveur, d'une ligne (il faut Node 24 et Git). Tu cliques une fois sur **Autoriser** dans le navigateur. L'agent te demande ensuite ce que le Wiki doit montrer, écrit l'exporteur et publie la première version.
 
