@@ -326,10 +326,10 @@ describe("CLI vaevia : apercu avec un vrai navigateur (page piégée)", { skip: 
 		pages.reseau = () => enveloppe(`<meta http-equiv="refresh" content="0;url=${B}/refresh-beacon">`);
 	});
 	const pages: Record<string, () => unknown> = {};
-	const apercu = (projet: string) => {
+	const apercu = (projet: string, ...plus: string[]) => {
 		const code = path.join(tmp, "code-" + projet); fs.mkdirSync(code, { recursive: true });
 		fs.writeFileSync(path.join(code, ".outil.json"), JSON.stringify({ serveur: `http://127.0.0.1:${port}`, projet }));
-		return lancer(env, ["apercu", "--json"], { cwd: code, env: { OUTIL_JETON: "wdd_" + "x".repeat(40), OUTIL_NAVIGATEUR: NAVIGATEUR! } });
+		return lancer(env, ["apercu", "--json", ...plus], { cwd: code, env: { OUTIL_JETON: "wdd_" + "x".repeat(40), OUTIL_NAVIGATEUR: NAVIGATEUR! } });
 	};
 	after(async () => { await new Promise(ok => faux.close(ok)); nettoyer(tmp); try { nettoyer(tempNavigateur); } catch { } });
 
@@ -346,6 +346,8 @@ describe("CLI vaevia : apercu avec un vrai navigateur (page piégée)", { skip: 
 		}
 		assert.ok(r.json.avertissements.some((a: string) => /capture 390 : 42 image\(s\) cassée\(s\)/.test(a)), JSON.stringify(r.json.avertissements));
 		assert.ok(!fs.readdirSync(r.json.dossier).some(f => f.startsWith("profil-navigateur")), "profil retiré");
+		assert.ok(!r.json.avertissements.some((a: string) => /inconnue dans ce Wiki/.test(a)));
+		const a = await apercu("piege", "--anchor", "nulle--part"); assert.equal(a.json.avertissements.filter((x: string) => /ancre « nulle--part » inconnue dans ce Wiki/.test(x)).length, 1, JSON.stringify(a.json.avertissements));
 	});
 
 	test("redirection (meta refresh) vers un fichier du poste ou vers le réseau : bloquée, aucune capture gardée, avertissements ; aucune requête reçue", async () => {

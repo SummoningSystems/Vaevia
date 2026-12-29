@@ -11,6 +11,7 @@ Your agent generates the Wiki from the real data of the project (code, data file
 ## What you get
 
 - **A Wiki that matches the project.** Cards, tables, screenshot galleries and diagrams, built from what the exporter reads in your repository. It shows what changed since the previous version.
+- **Pages that explain how it works**, written by the agent from the code. Each passage cites its file and lines; when that code changes, the page says it must be reread. Contradictions between two sources are shown, and the team settles them.
 - **Feedback on each item**: a comment, a suggested value, a pasted screenshot. The agent's reply arrives in the same place, live.
 - **Tickets and a Kanban board**, linked to the feedback, the Wiki pages and the commits.
 - **Points to approve**: what the agent proposes stays “to approve” until a person decides.
@@ -21,6 +22,12 @@ Your agent generates the Wiki from the real data of the project (code, data file
 | Give feedback on an item | Follow the work |
 |---|---|
 | ![Feedback panel open on an item, with the agent's reply](docs/images/feedback.png) | ![Kanban board with tickets linked to the feedback](docs/images/kanban.png) |
+
+## Look at a real one
+
+Vaevia's own Wiki was made with Vaevia. Its agent wrote ten pages that explain how the tool works, each passage linked to the lines it comes from, next to the commands, roles, settings and tables read from the code. It is a single HTML file: [download it](docs/demo/wiki.html) (“Download raw file”) and open it in a browser.
+
+[![A page of Vaevia's own Wiki: a diagram, and numbered sources after each statement](docs/images/demo.png)](docs/demo/wiki.html)
 
 The interface, the Wiki, the CLI and the agent's method exist in English and French. The interface follows the browser's language, and an EN / FR button switches it.
 

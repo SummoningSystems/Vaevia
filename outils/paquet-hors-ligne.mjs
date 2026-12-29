@@ -20,7 +20,7 @@ if (sortie === RACINE || sortie.startsWith(RACINE + path.sep)) { console.error("
 const version = fs.readFileSync(path.join(RACINE, "VERSION"), "utf8").trim();
 
 // Ce qui part : les fichiers suivis par Git, moins les tests, la référence et les documents de travail internes.
-const EXCLUS = [/^heritage\//, /(^|\/)test\//, /(^|\/)tests\//, /^docs\/(?!(?:hors-ligne|acces-distant|windows)(?:\.en)?\.md$|ci\/)/, /^\.github\//];
+const EXCLUS = [/^heritage\//, /(^|\/)test\//, /(^|\/)tests\//, /^docs\/(?!(?:hors-ligne|acces-distant|windows)(?:\.en)?\.md$|ci\/)/, /^\.github\//, /^outils\/wiki\//, /^\.outil\.json$/];
 const fichiers = execFileSync("git", ["-C", RACINE, "ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean)
 	.filter(f => !EXCLUS.some(r => r.test(f)) && fs.existsSync(path.join(RACINE, f)));
 const nom = `outil-hors-ligne-${version}`;

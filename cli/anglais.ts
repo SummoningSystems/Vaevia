@@ -31,6 +31,9 @@ export const COMMANDES_EN: Record<string, string> = {
 	"publier": "publish",
 	"veille": "watch",
 	"apercu": "preview",
+	"pages verifier": "pages check",
+	"pages sources": "pages sources",
+	"pages sceller": "pages seal",
 	"brancher": "connect",
 	"installer": "install",
 	"exporteur": "exporter",
@@ -47,6 +50,7 @@ export const OPTIONS_EN: Record<string, string> = {
 	"sans-navigateur": "no-browser",
 	"sans-attendre": "no-wait",
 	"attendre": "wait",
+	"partie": "part",
 	"delai": "timeout",
 	"agent": "agent",
 	"oui": "yes",
@@ -78,6 +82,7 @@ export const OPTIONS_EN: Record<string, string> = {
 	"une-fois": "once",
 	"memoriser": "remember",
 	"profil": "profile",
+	"tout": "all",
 	"json": "json",
 };
 

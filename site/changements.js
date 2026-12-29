@@ -32,6 +32,22 @@ function elements(data) {
 	return m;
 }
 
+// Parties d'une page rédigée (titres ##) : titre -> texte, sans l'en-tête ni les numéros de ligne des citations (un bloc
+// cité qui se déplace n'est pas une partie réécrite).
+function parties(page) {
+	const m = new Map();
+	if (typeof page !== "string") return m;
+	let titre = "", code = false;
+	for (const l of page.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n/, "").split(/\r?\n/)) {
+		if (/^\s*(```|~~~)/.test(l)) code = !code;
+		const t = !code && l.match(/^##\s+(.*?)\s*#*\s*$/);
+		if (t) { titre = t[1]; if (!m.has(titre)) m.set(titre, ""); continue; }
+		const v = l.replace(/\^\[[^\]]*\]/g, "").trim();
+		if (v) m.set(titre, (m.get(titre) || "") + v + "\n");
+	}
+	return m;
+}
+
 // Différences entre deux fiches : [libellé, avant, après] (avant ou après vides pour un ajout ou un retrait de champ).
 function differences(a, b) {
 	const d = [];
@@ -49,6 +65,12 @@ function differences(a, b) {
 	for (const [k, v] of fa) if (!fb.has(k)) d.push([k, v, ""]);
 	cmp("Texte", valeur(a.text), valeur(b.text));
 	cmp("Liste", valeur(a.list || []), valeur(b.list || []));
+	// Page rédigée : les parties ajoutées, retirées ou réécrites, pas leur texte.
+	if (typeof a.page === "string" || typeof b.page === "string") {
+		const x = parties(a.page), y = parties(b.page);
+		for (const [k, v] of y) if (!x.has(k)) d.push([k || "Début", "", "partie ajoutée"]); else if (x.get(k) !== v) d.push([k || "Début", "partie", "partie réécrite"]);
+		for (const k of x.keys()) if (!y.has(k)) d.push([k || "Début", "partie", ""]);
+	}
 	if (JSON.stringify(a.schema ?? null) !== JSON.stringify(b.schema ?? null)) d.push(["Schéma", a.schema ? "schéma" : "", b.schema ? (a.schema ? "schéma modifié" : "schéma") : ""]);
 	if (JSON.stringify(a.table ?? null) !== JSON.stringify(b.table ?? null)) d.push(["Tableau", a.table ? "tableau" : "", b.table ? (a.table ? "tableau modifié" : "tableau") : ""]);
 	return d;

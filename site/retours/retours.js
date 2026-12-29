@@ -93,6 +93,8 @@ window.Retours = (() => {
 			validation: [["valide", "Validé"], ["revoir", "À revoir"], ["question", "Question"], ["autre", "Autre"]],
 			nouveaute: [["valide", "Validé"], ["revoir", "À revoir"], ["fort", "Trop fort"], ["faible", "Trop faible"], ["texte", "Texte ou nom"], ["question", "Question"]],
 			mesure: [["question", "Question"], ["revoir", "À revoir"], ["idee", "Idée"], ["autre", "Autre"]],
+			// Page rédigée : ce qu'on reproche à une explication.
+			guide: [["faux", "C'est faux"], ["obscur", "Pas clair"], ["manque", "Il manque"], ["question", "Question"], ["autre", "Autre"]],
 		},
 		// Mêmes mots que la méta-interface du serveur (serveur/ui/js/commun.js, STATUTS_RETOUR). « À traiter » = en attente
 		// + questions : c'est ce que compte le bouton flottant, comme l'onglet Retours du serveur.
@@ -117,7 +119,7 @@ window.Retours = (() => {
 		tickets: "Tickets", ticketSt: { "a-faire": "à faire", pris: "pris", "en-revue": "en revue", fait: "fait" },
 		// Étape 3.9, lot 2 : champ visé (R3), gabarit de bug et proposition préremplie (R4), « Moi aussi » (R6), fusion (R5),
 		// noms des auteurs (écart 31), « pour » (E3).
-		fieldLbl: "Champ :", fieldRemove: "Retirer le champ visé", fieldHint: "Retour sur le champ « {f} » de la fiche",
+		fieldLbl: "Champ :", partLbl: "Partie :", fieldRemove: "Retirer le champ visé", fieldHint: "Retour sur le champ « {f} » de la fiche",
 		bugTpl: "Étapes :\n\nAttendu :\n\nObtenu :", prefillCats: ["fort", "faible"],
 		you: "toi", former: "ancien membre", byLbl: "par {n}",
 		aussiBtn: "Moi aussi", aussiOff: "Je ne suis plus concerné", aussiLbl: "Aussi :",
@@ -163,6 +165,7 @@ window.Retours = (() => {
 			validation: [["valide", "Approved"], ["revoir", "To rework"], ["question", "Question"], ["autre", "Other"]],
 			nouveaute: [["valide", "Approved"], ["revoir", "To rework"], ["fort", "Too strong"], ["faible", "Too weak"], ["texte", "Text or name"], ["question", "Question"]],
 			mesure: [["question", "Question"], ["revoir", "To rework"], ["idee", "Idea"], ["autre", "Other"]],
+			guide: [["faux", "Wrong"], ["obscur", "Unclear"], ["manque", "Missing"], ["question", "Question"], ["autre", "Other"]],
 		},
 		status: { nouveau: "Waiting", pris: "Acknowledged", question: "Question", fait: "Applied", refuse: "Declined" },
 		filters: { ouverts: "To handle", question: "Questions", pris: "Acknowledged", fait: "Applied", refuse: "Declined", tous: "All", orphelins: "No card" },
@@ -179,7 +182,7 @@ window.Retours = (() => {
 		capNotImage: "This file is not an image.", capPreparing: "Preparing the screenshot…", capFailed: "The screenshot could not be sent; your text is kept.",
 		capRemove: "Remove the screenshot", capAlt: "Screenshot attached to the feedback", capNote: "Re-encoded before sending (no metadata). Leave nothing confidential in it.",
 		tickets: "Tickets", ticketSt: { "a-faire": "to do", pris: "taken", "en-revue": "in review", fait: "done" },
-		fieldLbl: "Field:", fieldRemove: "Remove the targeted field", fieldHint: "Feedback on the field “{f}” of the card",
+		fieldLbl: "Field:", partLbl: "Section:", fieldRemove: "Remove the targeted field", fieldHint: "Feedback on the field “{f}” of the card",
 		bugTpl: "Steps:\n\nExpected:\n\nGot:",
 		you: "you", former: "former member", byLbl: "by {n}",
 		aussiBtn: "Me too", aussiOff: "No longer concerns me", aussiLbl: "Also:",
@@ -334,7 +337,7 @@ window.Retours = (() => {
 			const aussi = aussiDe(r);
 			return `<div class="fb-item st-${esc(r.status)}">
 		${withTarget ? `<button type="button" class="goto" data-goto="${esc(r.id)}">${esc(r.name || r.ref)}</button>` : ""}
-		<div class="meta"><span class="fb-pill">${esc(F.status[r.status] || r.status)}</span>${withTarget ? `<span>${esc(kindLabel(r.kind))}</span>` : ""}${withTarget && fbOrphan(r) ? `<span class="fb-orphan">${esc(F.orphan || TEXTES.orphan)}</span>` : ""}${cat ? `<span>${esc(cat)}</span>` : ""}${r.field ? `<span class="fb-field">${esc(F.fieldLbl)} ${esc(r.field)}</span>` : ""}${r.point ? `<span class="fb-point">${esc(pointTexte(r.point))}</span>` : ""}<span>${esc(fmtDate(r.created))}</span>${nomDe(r.by) ? `<span>${esc(fmt(F.byLbl, { n: nomDe(r.by) }))}</span>` : ""}${r.pour && nomDe(r.pour) ? `<span class="fb-pour">${esc(F.pourShow)} ${esc(nomDe(r.pour))}</span>` : ""}</div>
+		<div class="meta"><span class="fb-pill">${esc(F.status[r.status] || r.status)}</span>${withTarget ? `<span>${esc(kindLabel(r.kind))}</span>` : ""}${withTarget && fbOrphan(r) ? `<span class="fb-orphan">${esc(F.orphan || TEXTES.orphan)}</span>` : ""}${cat ? `<span>${esc(cat)}</span>` : ""}${r.field ? `<span class="fb-field">${esc(r.kind === "guide" ? F.partLbl : F.fieldLbl)} ${esc(r.field)}</span>` : ""}${r.point ? `<span class="fb-point">${esc(pointTexte(r.point))}</span>` : ""}<span>${esc(fmtDate(r.created))}</span>${nomDe(r.by) ? `<span>${esc(fmt(F.byLbl, { n: nomDe(r.by) }))}</span>` : ""}${r.pour && nomDe(r.pour) ? `<span class="fb-pour">${esc(F.pourShow)} ${esc(nomDe(r.pour))}</span>` : ""}</div>
 		<div class="txt">${esc(r.text)}</div>${aussi.length ? `<div class="fb-aussi">${esc(F.aussiLbl)} ${esc(fb.noms ? aussi.map(nomDe).join(", ") : String(aussi.length))}</div>` : ""}${fusionne ? `<div class="fb-merged">${esc(F.mergedIn)} · <button type="button" class="linkish" data-merged="${esc(r.fusionne_dans)}">${esc(F.mergedGo)}</button></div>` : ""}
 		${r.proposal ? `<div><b>${esc(F.proposalLbl)}</b> ${esc(r.proposal)}</div>` : ""}
 		${vignettes(r.captures)}
@@ -366,7 +369,7 @@ window.Retours = (() => {
 		${reply ? `${ctx}<p class="fb-msg">${esc(reply.status === "question" ? F.replyQ : F.replyP)}</p>` : `<label>${esc(F.type)}</label><div class="fb-cats">${fbCats(fb.target.kind).map(([k, l]) => `<button type="button" data-cat="${esc(k)}" aria-pressed="${k === fb.cat}">${esc(l)}</button>`).join("")}</div>`}
 		<label for="fb-text">${esc(reply ? F.answer : F.yours)}</label>
 		<textarea id="fb-text" placeholder="${esc(reply ? "" : F.placeholder)}"></textarea>
-		${reply ? "" : `<label for="fb-prop">${esc(F.proposal)}</label><input id="fb-prop" type="text" placeholder="${esc(F.proposalPh)}">`}${!reply && fb.point ? `<p class="fb-champ-chip fb-point-chip"><span>${esc(F.pointLbl)} <b>${esc(pointTexte(fb.point))}</b></span><button type="button" class="btn small" data-point-del="1" aria-label="${esc(F.pointRemove)}">×</button></p>` : ""}${!reply && fb.field ? `<p class="fb-champ-chip"><span>${esc(F.fieldLbl)} <b>${esc(fb.field)}</b></span><button type="button" class="btn small" data-field-del="1" aria-label="${esc(F.fieldRemove)}">×</button></p>` : ""}${!reply && fb.noms ? `<label for="fb-pour">${esc(F.pourLbl)}</label><select id="fb-pour">${optionsPour("")}</select>` : ""}
+		${reply ? "" : `<label for="fb-prop">${esc(F.proposal)}</label><input id="fb-prop" type="text" placeholder="${esc(F.proposalPh)}">`}${!reply && fb.point ? `<p class="fb-champ-chip fb-point-chip"><span>${esc(F.pointLbl)} <b>${esc(pointTexte(fb.point))}</b></span><button type="button" class="btn small" data-point-del="1" aria-label="${esc(F.pointRemove)}">×</button></p>` : ""}${!reply && fb.field ? `<p class="fb-champ-chip"><span>${esc(fb.target.kind === "guide" ? F.partLbl : F.fieldLbl)} <b>${esc(fb.field)}</b></span><button type="button" class="btn small" data-field-del="1" aria-label="${esc(F.fieldRemove)}">×</button></p>` : ""}${!reply && fb.noms ? `<label for="fb-pour">${esc(F.pourLbl)}</label><select id="fb-pour">${optionsPour("")}</select>` : ""}
 		${!reply && capturesOk() ? `<div class="fb-captures" id="fb-captures"><div class="fb-cap-row"><button type="button" class="btn small" data-cap-add="1">${esc(F.capAttach)}</button><span class="fb-msg">${esc(F.capPaste)}</span><input type="file" id="fb-file" accept="image/*" tabindex="-1" aria-hidden="true" hidden></div><div class="fb-pieces" id="fb-pieces"></div><p class="fb-msg fb-cap-note">${esc(F.capNote)}</p></div>` : ""}
 		<div class="fb-send-row"><button type="submit" class="btn send" id="fb-send">${esc(reply ? F.sendAnswer : serie ? F.serieAdd : F.send)}</button>${reply ? `<button type="button" class="btn" data-reply-cancel="1">${esc(F.cancel)}</button>` : ""}<span class="fb-msg" id="fb-status" role="status"></span></div>
 	</form>`;

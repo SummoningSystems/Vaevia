@@ -7,7 +7,8 @@
 // - manifeste.json : format, date, projets, et taille plus SHA-256 de chaque fichier, que la restauration vérifie.
 // Écrite d'abord sous <nom>.partiel, renommée à la fin : une sauvegarde interrompue n'est jamais prise pour bonne.
 // Pas copiés : gitconfig (réécrit à chaque démarrage), serveur.verrou, lien-admin.txt (lien d'invitation, secret).
-// La sauvegarde contient les empreintes des jetons et des sessions : la traiter comme un secret.
+// La sauvegarde contient les empreintes des jetons et des sessions, et en clair le secret de la forge et l'adresse de la
+// messagerie (base.ts) : la traiter comme un secret. Une copie perdue : renouveler ces deux-là.
 // Planifiée par le serveur (WDD_SAUVEGARDE_HEURES, 24 par défaut, 0 = jamais ; WDD_SAUVEGARDE_GARDER, 7 par défaut) ;
 // en mode test (WDD_TEST=1), seulement si WDD_SAUVEGARDE_HEURES est donné.
 import fs from "node:fs";

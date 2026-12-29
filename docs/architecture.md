@@ -58,13 +58,14 @@ Sur le **poste où se trouve le code**. L'exporteur appelle les vraies fonctions
 ## 4. Le dépôt de design (un par projet, séparé du code)
 
 ```
-design/            pages Markdown ; en-tête YAML : id stable, titre, statut, origine, responsable
-decisions/         une décision par fichier : date, contexte, choix, alternatives, retours d'origine
 notes/             notes_<date>.json (Nouveautés, Mesures, À valider) — format du skill
 retours/<id>.json  un fichier par retour, réponses comprises
 tickets/<id>.md    un ticket par fichier ; statut = colonne du Kanban ; retours, pages et commits liés
 site.json          réglages : titre, onglets, sortes, types de retour, langue
+suivi.json         suivi par fiche (« repris », « en cours »…), s'il est activé
 ```
+
+Les pages écrites ne sont pas ici. Celles qui expliquent le projet (`docs/wiki/`, onglet « Comprendre ») vivent dans le **dépôt du code**, commitées avec le code qu'elles citent ; celles d'un projet sans code (`design/`, décisions comprises) aussi, dans le dépôt du projet.
 
 Un fichier par retour et par ticket : deux écritures simultanées ne touchent jamais le même fichier, donc pas de conflit de fusion.
 
@@ -82,9 +83,9 @@ Un fichier par retour et par ticket : deux écritures simultanées ne touchent j
 
 Les écritures sont sérialisées par une file d'attente côté serveur (une équipe écrit quelques retours par minute : un commit par action suffit).
 
-### 4.2 Pages de design : pas de verrou global
+### 4.2 Pages écrites : pas de verrou global
 
-L'agent (ou un éditeur) modifie les pages sur une **branche**, poussée au serveur. Le serveur montre les différences ; un mainteneur fusionne. Les retours restent ouverts pendant ce temps. Le seul verrou est la **prise d'un ticket** (« pris par X »), pour un humain comme pour un agent.
+L'agent modifie les pages dans le dépôt du code, avec les branches et les relectures habituelles de l'équipe ; le serveur ne reçoit que le Wiki construit. Les retours restent ouverts pendant ce temps. Le seul verrou est la **prise d'un ticket** (« pris par X »), pour un humain comme pour un agent. (Le premier plan prévoyait des pages modifiées sur une branche du serveur et un rôle « éditeur » : pas fait, écarté le 29/12.)
 
 ## 5. Rôles
 
@@ -92,9 +93,9 @@ L'agent (ou un éditeur) modifie les pages sur une **branche**, poussée au serv
 |---|---|
 | lecteur | lire |
 | contributeur | écrire des retours ; modifier ou supprimer **les siens** ; ajouter une précision au retour d'un autre (décision 6, confirmée le 23/11) |
-| éditeur | modifier les pages de design (branche) |
-| mainteneur | fusionner, trancher les « À valider », changer les statuts, gérer les tickets |
-| agent | lire ; répondre aux retours (statut, réponse) ; pousser des builds et des branches ; prendre un ticket |
+| mainteneur | trancher les « À valider », confier un retour à quelqu'un, fusionner des doublons, gérer les tickets, les membres et les jetons ; pas changer à la main le statut du retour d'un autre : c'est la réponse de l'agent qui le porte |
+| testeur | voir les seuls onglets qu'on lui ouvre, pour un temps, et ses propres retours |
+| agent | lire ; répondre aux retours (statut, réponse) ; publier le Wiki ; prendre un ticket ; jamais en fermer un |
 | admin | utilisateurs, invitations, projets |
 
 Invitation par lien : aucun compte Git nécessaire, tout passe par l'interface web.

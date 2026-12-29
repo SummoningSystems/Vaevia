@@ -107,7 +107,7 @@ const avecDelai = <T>(p: Promise<T>, ms: number, quoi: string): Promise<T> => {
 
 // requetesBloquees : requêtes de la page hors du fichier (réseau, autre fichier), refusées ; horsFichier : la page a
 // quitté le fichier avant la capture (redirection), capture retirée.
-export type Controle = { capture: string; largeurDocument: number; largeurFenetre: number; images: number; imagesCassees: number; texteCasse: number; requetesBloquees: number; horsFichier: boolean };
+export type Controle = { capture: string; largeurDocument: number; largeurFenetre: number; images: number; imagesCassees: number; texteCasse: number; requetesBloquees: number; horsFichier: boolean; ancreInconnue?: boolean; onglets?: string[] };
 // Adresse d'un fichier sans fragment, décodée, en minuscules (lettre de lecteur, encodage) : pour comparer l'URL ouverte
 // à celle d'une requête ou du document.
 const memeFichier = (u: string) => { const sans = u.split("#")[0]; try { return decodeURI(sans).toLowerCase(); } catch { return sans.toLowerCase(); } };
@@ -119,11 +119,12 @@ const CHARGER_IMAGES = `(() => { const imgs = [...document.images].filter(i => i
 	return Promise.race([Promise.all(imgs.map(i => i.decode().catch(() => null))), new Promise(r => setTimeout(r, ${ATTENTE_IMAGES_MS}))]).then(() => imgs.length); })()`;
 // Mesures prises dans la page après le rendu : débordement horizontal, images (chargées ; cassées ou jamais chargées),
 // texte cassé.
-const MESURE = `(() => { const t = document.body ? document.body.innerText : "";
+// Une ancre que rien ne porte montre le premier onglet : à dire, sinon la capture passe pour celle qui était demandée.
+const MESURE = `(() => { const h = decodeURIComponent(location.hash.slice(1)), onglets = [...document.querySelectorAll("[data-tab-btn]")].map(b => b.dataset.tabBtn), t = document.body ? document.body.innerText : "";
 	const imgs = [...document.images].filter(i => i.getAttribute("src")), bonne = i => i.complete && i.naturalWidth > 0;
 	return JSON.stringify({ largeurDocument: document.documentElement.scrollWidth, largeurFenetre: innerWidth,
 		images: imgs.filter(bonne).length, imagesCassees: imgs.filter(i => !bonne(i)).length,
-		texteCasse: (t.match(/\\bundefined\\b|\\bNaN\\b|\\[object Object\\]/g) || []).length }); })()`;
+		texteCasse: (t.match(/\\bundefined\\b|\\bNaN\\b|\\[object Object\\]/g) || []).length, ...(h && !onglets.includes(h) && !document.getElementById(h) ? { ancreInconnue: true, onglets } : {}) }); })()`;
 
 // --- CSP du fichier local ----------------------------------------------------------------------------------------------
 // La CSP que le serveur poserait sur la page (en-tête), adaptée à un fichier ouvert en file:// : frame-ancestors (et
@@ -271,6 +272,7 @@ export async function apercu(ctx: Contexte, o: { ancre?: string; dossier?: strin
 		try { controles = await capturerAvecNavigateur(ctx, navigateur, url, sorties, dossier); faites = sorties.filter(x => fs.existsSync(x.chemin)); }
 		catch (e) { avertissements.push(tr`captures impossibles avec ${navigateur} (${coupe((e as Error).message, 200)}) : le Wiki téléchargé est ${html}`); }
 	}
+	if (o.ancre && controles[0]?.ancreInconnue) avertissements.push(tr`ancre « ${o.ancre} » inconnue dans ce Wiki : les captures montrent le premier onglet (onglets : ${(controles[0].onglets || []).slice(0, 20).map(x => coupe(String(x), 60)).join(", ")})`);
 	for (const c of controles) {
 		if (c.largeurDocument > c.largeurFenetre + 1) avertissements.push(tr`capture ${c.capture} : défilement horizontal (contenu de ${c.largeurDocument} px pour ${c.largeurFenetre} px de large)`);
 		if (c.imagesCassees) avertissements.push(tr`capture ${c.capture} : ${c.imagesCassees} image(s) cassée(s)`);

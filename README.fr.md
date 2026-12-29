@@ -11,6 +11,7 @@ Ton agent génère le Wiki à partir des vraies données du projet (code, fichie
 ## Ce que ça apporte
 
 - **Un Wiki fidèle au projet.** Fiches, tableaux, galeries d'écrans et schémas, construits à partir de ce que l'exporteur lit dans ton dépôt. Il montre ce qui a changé depuis la version précédente.
+- **Des pages qui expliquent comment ça marche**, écrites par l'agent à partir du code. Chaque passage cite son fichier et ses lignes ; quand ce code change, la page dit qu'elle est à relire. Les contradictions entre deux sources sont montrées, et l'équipe les tranche.
 - **Des retours sur chaque élément** : un commentaire, une valeur proposée, une capture collée. La réponse de l'agent arrive au même endroit, en direct.
 - **Des tickets et un Kanban**, liés aux retours, aux pages du Wiki et aux commits.
 - **Des points à valider** : ce que l'agent propose reste « à valider » tant qu'une personne n'a pas tranché.
@@ -21,6 +22,12 @@ Ton agent génère le Wiki à partir des vraies données du projet (code, fichie
 | Donner un retour sur un élément | Suivre le travail |
 |---|---|
 | ![Tiroir de retour ouvert sur un élément, avec la réponse de l'agent](docs/images/feedback.png) | ![Kanban avec des tickets liés aux retours](docs/images/kanban.png) |
+
+## En voir un vrai
+
+Le Wiki de Vaevia a été fait avec Vaevia. Son agent a écrit dix pages qui expliquent comment l'outil marche, chaque passage relié aux lignes dont il vient, à côté des commandes, rôles, réglages et tables lus dans le code. C'est un seul fichier HTML, en anglais : [télécharge-le](docs/demo/wiki.html) (« Download raw file ») et ouvre-le dans un navigateur. Les mêmes pages en français, à lire telles quelles : [docs/wiki](docs/wiki).
+
+[![Une page du Wiki de Vaevia : un schéma, et des sources numérotées après chaque affirmation](docs/images/demo.png)](docs/demo/wiki.html)
 
 L'interface, le Wiki, la CLI et la méthode de l'agent existent en français et en anglais. L'interface suit la langue du navigateur, et un bouton EN / FR permet d'en changer.
 

@@ -16,7 +16,7 @@ const RACINE = path.resolve(import.meta.dirname, "..", "..");
 const OUTIL = path.join(RACINE, "cli", "outil.ts");
 const EXEMPLES = path.join(RACINE, "site", "examples");
 // Nombre de commandes de l'aide : 18 à l'étape 3, 21 avec brancher, publier et methode (étape 3.5), 24 avec apercu (étape 3.6), 25 avec capture (étape 3.7), 27 avec exporteur et mcp (étape 3.9), 28 avec executable (étape 3.10).
-const NB_COMMANDES = 30;
+const NB_COMMANDES = 33; // dont pages verifier, sources et sceller (29/12/2026)
 
 type Resultat = { code: number; stdout: string; stderr: string; json: any };
 

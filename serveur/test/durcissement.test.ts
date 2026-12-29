@@ -59,7 +59,7 @@ describe("page servie : CSP par empreintes, libellés ui", () => {
 
 	test("gabarit : tout libellé UI inséré dans du HTML passe par esc() (ui.notes.points injecté brut avant correction)", () => {
 		const t = fs.readFileSync(path.join(RACINE_OUTIL, "site", "gabarit", "template.html"), "utf8");
-		const permis = new Set(["setHead(s, UI.notes[key])"]); // setHead échappe elle-même
+		const permis = new Set(["setHead(s, UI.notes[key])", 'typeof v.lien === "string" ? " · " + linkHtml([UI.guide.see, "#" + v.lien]) : ""']); // setHead et linkHtml échappent elles-mêmes
 		const bruts = [...t.matchAll(/\$\{([^{}]*\bUI\.[^{}]*)\}/g)].map(m => m[1].trim()).filter(e => !e.startsWith("esc(") && !permis.has(e));
 		assert.deepEqual(bruts, []);
 		assert.ok(t.includes("esc(items.length > 1 ? UI.notes.points : UI.notes.point)"));

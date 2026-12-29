@@ -15,7 +15,7 @@ describe("image Docker du serveur", () => {
 		// Les modules des modules aussi (langue.js charge en.js).
 		const modules: string[] = [], aVoir = requis("site/build.js");
 		for (let m = aVoir.shift(); m; m = aVoir.shift()) if (!modules.includes(m)) { modules.push(m); aVoir.push(...requis(m)); }
-		assert.ok(modules.includes("site/changements.js") && modules.includes("site/en.js") && modules.includes("site/schema-svg.js"), modules.join(", "));
+		assert.ok(modules.includes("site/changements.js") && modules.includes("site/en.js") && modules.includes("site/schema-svg.js") && modules.includes("site/pages.js"), modules.join(", "));
 		const docker = lire("serveur/Dockerfile"), ignore = lire("serveur/Dockerfile.dockerignore").split(/\r?\n/);
 		for (const m of ["LICENSE", "site/build.js", ...modules]) {
 			assert.ok(new RegExp(`^COPY ${m.replace(/[.]/g, "\\.")} ${m.replace(/[.]/g, "\\.")}$`, "m").test(docker), `Dockerfile : COPY ${m}`);

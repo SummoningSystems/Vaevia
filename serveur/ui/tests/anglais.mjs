@@ -42,8 +42,14 @@ try {
 			{ id: "rd", donnees: doc("tomato", { status: "pris", reply: "Planned for J2.", replied: iso }) }, { id: "re", donnees: doc("tomato", { status: "refuse", reply: "Declined: too costly.", replied: iso }) }, { id: "rf", donnees: doc("pepper") }] } });
 	const ck = prep.comptes[0].cookie;
 	const IMG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==";
-	const donnees = (jours, extra) => ({ title: "Garden", generated: iso, kinds: { plant: "Plant", screen: "Screen" }, suivi: { titre: "Takeover", etats: [["todo", "To take over"], ["done", "Taken over"]] },
-		tabs: [{ id: "plants", label: "Plants", sections: [{ id: "all", title: "Plants", items: [
+	// Pages rédigées : une page à relire, une contradiction, une question, un schéma, un sujet à écrire.
+	const LONG = "A plant that dries out loses its flowers first, then its leaves. ".repeat(6);
+	const PAGES = { id: "guide", label: "Understand", pages: true, sections: [{ id: "start", title: "Start", items: [
+		{ id: "overview", kind: "guide", name: "Overview", subtitle: "Where to begin.", origine: "agent", page: "# Overview\n\n" + LONG + "^[src/a.ts:1] See [watering](watering.md) and [[Frost]].", sources: [{ ref: "src/a.ts:1" }] },
+		{ id: "watering", kind: "guide", name: "Watering", origine: "agent", verifie: { date: "2026-12-01", commit: "abc1234" }, sources: [{ ref: "src/w.ts:1-4", etat: "changee" }, { ref: "README.md:2", etat: "absente" }],
+			page: "---\nfeedback: [rc]\n---\n# Watering\n\n" + LONG + "^[src/w.ts:1-4]\n\n## How often\n\n" + LONG + "\n\n## When\n\nIn the morning. See [Tomato](#plants--tomato).\n\n## Why\n\n```mermaid\nflowchart TD\n  a[Dry] -->|water| b[Wet]\n```\n\n> [!CONTRADICTION] days\n> The code says 3. ^[src/w.ts:1-4] The README says 2. ^[README.md:2]\n\n> [!QUESTION] winter\n> Nothing says what happens in winter.\n\n> [!NOTE]\n> A note." }] }] };
+	const donnees = (jours, extra) => ({ title: "Garden", generated: iso, kinds: { plant: "Plant", screen: "Screen", guide: "Page" }, suivi: { titre: "Takeover", etats: [["todo", "To take over"], ["done", "Taken over"]] },
+		tabs: [PAGES, { id: "plants", label: "Plants", sections: [{ id: "all", title: "Plants", items: [
 			{ id: "tomato", kind: "plant", name: "Tomato", statut: "specifie", origine: "equipe", image: IMG, image_grande: IMG, fields: [["Watering", jours], ["Height (cm)", 120]], links: [["Basil", "#plants--basil"]] },
 			{ id: "basil", kind: "plant", name: "Basil", statut: "idee", origine: "agent", fields: [["Watering", "2 days"], ["Height (cm)", 30]], table: { head: ["Month", "Water"], rows: [["May", 2], ["June", 3]] } }, ...extra] }] },
 			{ id: "screens", label: "Screens", galerie: true, sections: [{ id: "main", title: "Main", items: [{ id: "home", kind: "screen", name: "Home", image: IMG, image_grande: IMG, fields: [["Route", "/"]] }, { id: "settings", kind: "screen", name: "Settings" }] }] }] });
@@ -113,6 +119,8 @@ try {
 	await s("Page.navigate", { url: `${U}/p/${P}/` });
 	ok(await attendre(`!!document.querySelector("#fb-fab:not([hidden])") && !!document.querySelector(".fb-btn")`), "Wiki chargé, retours branchés"); await sleep(400);
 	for (const id of await ev(`[...document.querySelectorAll("#tabs [data-tab-btn]")].map(b => b.dataset.tabBtn)`)) { await ev(`document.getElementById(${JSON.stringify("t-" + id)}).click(); 0`); await sleep(150); await ev(tout); await verifier("wiki-" + id); }
+	await ev(`location.hash = "#guide--watering"; 0`); await sleep(400); await ev(tout); await verifier("wiki-page");
+	ok(await ev(`/must be reread|reread/i.test(document.querySelector("#guide--watering .pg-perimee").textContent) && !!document.querySelector('#guide--watering .contradiction')`), "page rédigée : alerte et contradiction en anglais");
 	await ev(`document.getElementById("t-plants").click(); document.querySelector('[data-fb-kind="plant"][data-fb-id="basil"] .fb-btn').click(); 0`); await sleep(300); await verifier("wiki-tiroir");
 	await ev(`document.getElementById("fb-all-top").click(); 0`); await sleep(300); await verifier("wiki-tous");
 	await ev(`document.getElementById("fb-close").click(); { const z = document.querySelector("#plants--tomato img"); if (z) z.click(); } 0`); await sleep(300); await verifier("wiki-image");

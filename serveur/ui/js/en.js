@@ -67,6 +67,7 @@ export default {
 	"Mainteneur": "Maintainer",
 	"Admin": "Admin",
 	"Testeur externe": "External tester",
+	" · pages internes : elles expliquent comment le projet marche, fichiers compris": " · internal pages: they explain how the project works, file names included",
 	"Quelqu'un a modifié ce ticket entre-temps": "Someone changed this ticket in the meantime",
 	"Reconnexion de {0}": "Sign-in link for {0}",
 	"{0} min": "{0} min",

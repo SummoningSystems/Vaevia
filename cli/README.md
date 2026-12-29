@@ -12,6 +12,7 @@ Node 24, TypeScript exécuté directement, **aucune dépendance**. Git (pour `ti
 | `commun.ts` | contexte, erreurs et codes de sortie, `.outil.json`, fichiers utilisateur (`jetons.json`, `appairages.json`), HTTP, affichage ; étape 3.5 : `installation.json`, dossier de travail, recherche d'un programme dans le `PATH` (avec `PATHEXT`), arrêt d'un arbre de processus |
 | `appairage.ts` | `vaevia connect` et `obtenirJeton()` (appairage, attente, livraison, révocation de soi) |
 | `publier.ts` | `vaevia publish`, et l'envoi d'un build et d'une note partagé avec `export envoyer` et `notes envoyer` |
+| `pages.ts` | `vaevia pages check`, `sources` et `seal` (29/12/2026), et l'ajout des pages rédigées à `data.json` par `vaevia publish` ; format et contrôles partagés avec `build.js` : `site/pages.js` |
 | `apercu.ts` | `vaevia preview` (étape 3.6) : dernier build téléchargé, captures par Edge ou Chrome sans fenêtre (protocole DevTools sur un tube) |
 | `installer.ts` | `vaevia install` (dépôt, connexion par `brancher`, blocs d'`AGENTS.md` et `CLAUDE.md`, raccourci Claude, ancien site, `.outil.json`, première publication par `publier`) |
 | `executable.ts` | `vaevia executable` (étape 3.10) : chemins des logiciels à lancer (moteur, application), propres au poste, dans `executables.json` du dossier utilisateur ; repris par `vaevia publish` pour un exporteur nommé par son nom nu |
@@ -81,6 +82,9 @@ Un jeton s'obtient d'un mainteneur du projet (méta-interface, vue Membres) ou d
 | `vaevia notes show <nom>` | contenu d'un fichier de notes : jalons et commits, ids, nouveautés, mesures, texte complet des points à valider |
 | `vaevia publish` | notes, exporteur, envoi de `data.json`, adresse de la page (plus bas) |
 | `vaevia preview [--anchor ID] [--dir D]` | aperçu du Wiki : dernier build téléchargé dans `<travail>/apercu`, trois captures PNG (bureau 1280 px, sombre, 390 px), chemins affichés ; sans navigateur, sortie 0 et un avertissement (plus bas) |
+| `vaevia pages check` | contrôle les pages rédigées du dossier `publier.pages`, sans rien écrire : liens et sources cassés (sortie 1), pages à relire, contradictions, sujets sans page (plus bas) |
+| `vaevia pages sources <page> [--part N]` | chaque phrase d'une page en face des lignes de code qu'elle cite |
+| `vaevia pages seal [<page> …] [--all]` | note que des pages ont été relues contre le code : empreintes, date et commit dans `<dossier>/.sources.json` |
 | `vaevia executable [<nom> [<chemin> \| --forget]]` | chemin d'un logiciel à lancer, propre à ce poste (enregistré, sinon le `PATH`), seul sur la sortie standard ; avec un chemin : l'enregistre dans `executables.json` du dossier utilisateur (`{ serveur: { projet: { nom: chemin } } }`), jamais dans le dépôt ; sans argument : la liste. Enregistrer et oublier sont refusés sous la veille. `vaevia publish` lance le chemin enregistré quand `publier.exporteur` commence par ce nom |
 | `vaevia import-artifact <dossier> [--authorize [--wait] [--no-browser] [--timeout S]]` | import d'un dossier ArtifactData (`retours/<doc_id>.json`), lots de 500, bilan ; `--authorize` : jeton mainteneur ponctuel par appairage, en mémoire, révoqué après l'import (plus bas) |
 | `vaevia update [--server URL]` | remplace la CLI de ce poste (méthode et recettes comprises) par celle que distribue le serveur (`--server`, sinon `.outil.json`, sinon le serveur noté à l'installation dans `SERVEUR`) : lance l'installeur du serveur sur le dossier de cette CLI. Refusée depuis un dépôt de l'outil (`git pull`), dans un dossier sans `EMPREINTE` (pas écrit par l'installeur : rien n'est supprimé), depuis ce dossier même, et sous la veille. Voir « Mise à jour » plus bas |
@@ -133,6 +137,17 @@ Lit `publier` dans `.outil.json` :
 Étapes : programme vérifié, notes, exporteur (l'ancien `data.json` du dossier de travail est retiré d'abord : un exporteur qui n'écrit rien ne republie pas la fois d'avant), envoi comme `vaevia export send` (même résumé, mêmes avertissements), adresse de la page. Code de sortie non nul de l'exporteur, délai dépassé, `data.json` absent ou illisible : 1, rien n'est envoyé, avec la fin de sa sortie. Sans `publier.exporteur` : 1, avec la marche à suivre (rien n'est envoyé, pas même les notes).
 
 **Confiance** : `.outil.json` est commité, donc `vaevia publish` lance une commande écrite dans le dépôt. C'est le même niveau de confiance que `npm run` : **ne pas publier depuis un dépôt dont on n'a pas relu `.outil.json`**.
+
+## Pages rédigées : `vaevia pages check`, `sources` et `seal` (29/12/2026)
+
+Des fichiers Markdown du dépôt du projet qui expliquent comment il marche, écrits par l'agent à partir du code (`METHODE.md` § 4, « Pages rédigées »). Activées par `publier.pages` de `.outil.json` : un dossier (`"docs/wiki"`), ou `{ "dossier", "onglet", "titre", "source_url" }`. Sans cette clé, rien n'est lu ni publié.
+
+- **Publication** : après l'exporteur, `vaevia publish` ajoute l'onglet des pages en tête de `data.json`. Une erreur (lien ou source introuvable) arrête tout avant l'envoi. `vaevia export send` envoie le fichier tel quel et prévient si les pages y manquent.
+- **Ce qui part au serveur** : le texte des pages, le chemin et les numéros des lignes citées. Jamais le code cité.
+- **Page à relire** : `.sources.json` garde l'empreinte des lignes citées (espaces de début et de fin ignorés). Bloc retrouvé ailleurs dans le fichier : les numéros suivent, et le prochain `pages seal` les réécrit dans la page. Bloc différent ou fichier disparu : la page est publiée avec un bandeau, jusqu'à sa relecture.
+- **`pages seal` sans argument** ne scelle jamais une page à relire : elle se nomme, une fois corrigée. Le commit n'est noté que si le code cité y est.
+
+Exemple complet : ce dépôt lui-même (`docs/wiki/`, `outils/wiki/export.mjs`, `.outil.json`).
 
 ## Voir le Wiki : `vaevia preview` (étape 3.6)
 

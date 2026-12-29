@@ -611,6 +611,44 @@ try {
 	ok(await ev(`document.documentElement.scrollWidth <= 390`), "suivi : pas de débordement à 390 px", await ev(`document.documentElement.scrollWidth`));
 	await capture("suivi-390");
 	await s("Emulation.clearDeviceMetricsOverride");
+	// Pages rédigées (29/12/2026) : une seule page affichée, liens internes et bouton Précédent, recherche, retour sur une
+	// partie, encadré relié à « À valider », page à relire, fiche qui renvoie à sa page ; clavier, impression, 390 px.
+	const LONG = "Une plante qui sèche perd ses fleurs avant ses feuilles. ".repeat(6), dg = JSON.parse(JSON.stringify(d));
+	dg.kinds = { ...dg.kinds, guide: "Page" };
+	dg.tabs.unshift({ id: "guide", label: "Comprendre", pages: true, sections: [{ id: "depart", title: "Départ", items: [
+		{ id: "accueil", kind: "guide", name: "Vue d'ensemble", origine: "agent", page: "# Vue\n\n" + LONG + "^[src/a.ts:1] Voir [l'arrosage](arrosage.md#la-nuit) et [[Le gel]].", sources: [{ ref: "src/a.ts:1" }] },
+		{ id: "arrosage", kind: "guide", name: "L'arrosage", origine: "agent", verifie: { date: "2026-12-01", commit: "abc1234" }, sources: [{ ref: "src/w.ts:1-4", etat: "changee" }],
+			page: "# L'arrosage\n\n" + LONG + "^[src/w.ts:1-4] <img src=x onerror=\"window.__vole=1\">\n\n## Le matin\n\n" + LONG + "\n\n## La nuit\n\nVoir la fiche [Tomate](#plantes--tomate-coeur). Mot rare : zinzolin.\n\n```mermaid\nflowchart TD\n  a[Sec] -->|eau| b[Humide]\n```\n\n> [!CONTRADICTION] jours\n> Le code dit 3. ^[src/w.ts:1-4] Le README dit 2. ^[README.md:2]\n\n## Le reste\n\n" + LONG }] }] });
+	const bp = await appel("POST", `/api/p/${P}/builds`, { brut: JSON.stringify(dg), cookie: ck });
+	ok(/pages : 2/.test(bp.resume) && bp.avertissements.some(a => /pages à relire.* : arrosage/.test(a)), "pages : résumé, page à relire annoncée à l'agent", bp);
+	await s("Page.navigate", { url: `${U}/p/${P}/` });
+	ok(await attendre(`!!document.querySelector("#fb-fab:not([hidden])") && !!document.querySelector("#guide--accueil.ouverte .fb-btn")`), "pages : le Wiki s'ouvre sur la première page"); await sleep(300);
+	const visibles = () => ev(`[...document.querySelectorAll(".pg-page")].filter(p => p.getClientRects().length).map(p => p.id)`);
+	ok(JSON.stringify(await visibles()) === '["guide--accueil"]', "pages : une seule affichée", await visibles());
+	await ev(`document.querySelector('#guide--accueil .pg-corps a[data-nav="guide--arrosage--la-nuit"]').click(); 0`); await sleep(400);
+	ok(JSON.stringify(await visibles()) === '["guide--arrosage"]' && await ev(`{ const y = document.getElementById("guide--arrosage--la-nuit").getBoundingClientRect().top; y >= 0 && y < 400; }`), "pages : un lien ouvre l'autre page, à la bonne partie", await visibles());
+	await ev(`history.back(); 0`); await sleep(400);
+	ok(JSON.stringify(await visibles()) === '["guide--accueil"]', "pages : Précédent revient à la page d'avant", await visibles());
+	ok(await ev(`!!document.querySelector("#guide--accueil .pg-a-ecrire") && /Le gel/.test(document.querySelector(".pg-sante").textContent)`), "pages : sujet à écrire, dans la page et dans l'état des pages");
+	await ev(`{ const q = document.getElementById("q"); q.value = "zinzolin"; q.dispatchEvent(new Event("input")); } 0`); await sleep(200);
+	ok(JSON.stringify(await visibles()) === '["guide--arrosage"]' && await ev(`[...document.querySelectorAll("[data-pg-li]")].filter(l => !l.hidden).length === 1`), "pages : la recherche lit le corps et ouvre la page trouvée", await visibles());
+	await ev(`{ const q = document.getElementById("q"); q.value = ""; q.dispatchEvent(new Event("input")); } 0`);
+	ok(await ev(`/à relire|a changé/i.test(document.querySelector("#guide--arrosage .pg-perimee").textContent) && document.querySelector("#guide--arrosage .pg-src.perimee") !== null && !window.__vole && !document.querySelector("#guide--arrosage .pg-corps img[src=x]")`), "pages : alerte de la source changée ; une balise écrite dans la page reste du texte");
+	await capture("page-perimee");
+	await ev(`document.querySelector('#guide--arrosage--la-nuit .pg-fb').click(); 0`); await sleep(300);
+	ok(await ev(`/L'arrosage/.test(document.getElementById("fb-drawer") ? document.getElementById("fb-drawer").textContent : document.body.textContent) && /Partie : La nuit/.test(document.body.innerText.replace(/\\s+/g, " "))`), "pages : retour sur une partie, nommée dans le tiroir");
+	await ev(`document.getElementById("fb-close").click(); 0`);
+	await ev(`document.querySelector("#guide--arrosage .contradiction .pg-mot a").click(); 0`); await sleep(400);
+	ok(await ev(`!document.getElementById("tab-a-valider").hidden && [...document.querySelectorAll('#tab-a-valider [data-fb-id="guide:arrosage:jours"]')].length === 1`), "pages : la contradiction mène à son point « À valider »");
+	await ev(`document.querySelector('#tab-a-valider [data-fb-id="guide:arrosage:jours"] a[data-nav]').click(); 0`); await sleep(400);
+	ok(JSON.stringify(await visibles()) === '["guide--arrosage"]', "pages : et le point ramène à la page");
+	ok(await ev(`[...document.querySelectorAll('#plantes--tomate-coeur a[data-nav="guide--arrosage"]')].length === 1`), "pages : la fiche citée dit où elle est expliquée");
+	await s("Emulation.setEmulatedMedia", { media: "print" }); await sleep(200);
+	ok((await visibles()).length === 2 && await ev(`getComputedStyle(document.querySelector(".pg-cote")).display === "none"`), "pages : à l'impression, toutes les pages, sans la liste", await visibles());
+	await s("Emulation.setEmulatedMedia", { media: "" });
+	await s("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await sleep(300);
+	ok(await ev(`document.documentElement.scrollWidth <= 390 && !document.querySelector(".pg-cote").open`), "pages : à 390 px, liste repliée, pas de débordement", await ev(`document.documentElement.scrollWidth`));
+	await capture("page-390"); await s("Emulation.clearDeviceMetricsOverride");
 	const fin3 = await ev(`({ csp: window.__csp, err: window.__err })`);
 	ok(!fin3.csp.length && !fin3.err.length, "lot 3 : ni CSP ni erreur JS", fin3);
 	await cdp("Browser.close").catch(() => { });

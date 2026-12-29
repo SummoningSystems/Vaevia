@@ -276,6 +276,95 @@ dialog.dlg::backdrop { background: color-mix(in srgb, #000 55%, transparent); }
 /* Etape 3.9, R3 : le libelle d'un champ ouvre un retour sur ce champ (souligne au survol et au focus seulement). */
 button.fb-champ { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 button.fb-champ:hover, button.fb-champ:focus-visible { color: var(--accent); text-decoration: underline dotted; text-underline-offset: 3px; }
+/* Pages rédigées (onglet « pages: true », 29/12/2026) : la liste des pages à gauche, une page à la fois, à lire. Une
+   colonne de lecture (70 caractères environ), le plan à droite quand il y a la place. */
+.pg { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 14px 28px; align-items: start; }
+.pg-cote { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; font-size: 14px; }
+.pg-cote > summary { display: none; cursor: pointer; font-weight: 600; min-height: 32px; }
+.pg-groupe { margin-bottom: 12px; }
+.pg-groupe h2, .pg-sante > summary, .pg-plan h3 { font: 600 13px/1.4 var(--display); color: var(--muted); margin: 0 0 2px; }
+.pg-cote ul, .pg-plan ul { list-style: none; margin: 0; padding: 0; }
+.pg-cote li a { display: flex; gap: 6px; align-items: baseline; justify-content: space-between; padding: 5px 9px; border-radius: 6px; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.pg-cote li a:hover { background: var(--raised); }
+.pg-cote li a[aria-current="page"] { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line-strong); font-weight: 600; }
+.pg-marque { flex: none; font: 600 11.5px/18px var(--body); border-radius: 999px; padding: 0 7px; color: var(--muted); background: var(--raised); }
+.pg-marque.warn { color: var(--st-new); background: color-mix(in srgb, var(--st-new) 12%, var(--panel)); }
+.pg-marque.bad { color: var(--st-question); background: color-mix(in srgb, var(--st-question) 11%, var(--panel)); }
+.pg-sante { border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; }
+.pg-sante > summary { cursor: pointer; min-height: 24px; }
+.pg-sante dl { margin: 4px 0 0; display: grid; gap: 6px; }
+.pg-sante dt { font-weight: 600; }
+.pg-sante dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.pg-lecture { min-width: 0; }
+.pg-page { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 22px 28px 10px; scroll-margin-top: 12px; }
+.pg-page.ouverte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; align-items: start; }
+.pg-tete, .pg-corps, .pg-fin { min-width: 0; max-width: 640px; }
+.pg-tete { display: grid; gap: 6px; }
+.pg-tete h2 { font-size: clamp(22px, 2.6vw, 27px); font-weight: 700; line-height: 1.15; }
+.pg-tete .resume { font-size: 16px; color: var(--muted); }
+.pg-tete .badges { align-items: center; font-size: 12.5px; color: var(--muted); gap: 4px 8px; }
+.pg-perimee { border: 1px solid color-mix(in srgb, var(--st-new) 50%, var(--panel)); background: color-mix(in srgb, var(--st-new) 8%, var(--panel)); border-radius: 6px; padding: 8px 12px; font-size: 14px; margin-top: 6px; }
+.pg-perimee ul { margin: 4px 0 0; padding-left: 18px; }
+.pg-plan { font-size: 13.5px; margin-top: 12px; }
+.pg-plan a { display: block; padding: 3px 0; color: var(--muted); text-decoration: none; }
+.pg-plan a:hover { color: var(--accent); text-decoration: underline; }
+@media (min-width: 1180px) {
+	.pg-page.avec-plan { grid-template-columns: minmax(0, 640px) minmax(140px, 190px); }
+	.pg-page.avec-plan .pg-tete, .pg-page.avec-plan .pg-corps, .pg-page.avec-plan .pg-fin { grid-column: 1; }
+	.pg-plan { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 16px; margin-top: 4px; border-left: 1px solid var(--line); padding-left: 14px; }
+}
+.pg-corps { font-size: 15.5px; line-height: 1.62; overflow-wrap: anywhere; }
+.pg-corps > * { margin: 0 0 14px; }
+.pg-corps > :first-child { margin-top: 16px; }
+.pg-corps h3, .pg-corps h4, .pg-corps h5, .pg-corps h6 { font-family: var(--display); font-weight: 600; margin: 26px 0 8px; scroll-margin-top: 14px; }
+.pg-corps h3 { font-size: 20px; } .pg-corps h4 { font-size: 17px; } .pg-corps h5, .pg-corps h6 { font-size: 15px; }
+.pg-corps ul, .pg-corps ol { padding-left: 22px; }
+.pg-corps li { margin-bottom: 5px; }
+.pg-corps li > ul, .pg-corps li > ol { margin: 5px 0 0; }
+.pg-corps code { font-size: .88em; background: var(--raised); border-radius: 4px; padding: 1px 4px; }
+.pg-corps pre { background: var(--raised); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+.pg-corps pre code { background: none; padding: 0; font-size: inherit; }
+.pg-corps .tbl th { white-space: normal; }
+.pg-corps .tbl table { font-size: 14px; line-height: 1.45; }
+.pg-corps blockquote { margin-left: 0; padding-left: 14px; border-left: 3px solid var(--line-strong); color: var(--muted); }
+.pg-corps hr { border: 0; border-top: 1px solid var(--line); }
+.pg-corps blockquote > :last-child, .pg-encadre > :last-child { margin-bottom: 0; }
+.pg-src { line-height: 0; font-size: 11px; margin-left: 2px; }
+.pg-src a { display: inline-block; font: 600 11px/15px var(--mono); min-width: 15px; text-align: center; padding: 0 3px; border-radius: 4px; background: var(--raised); color: var(--muted); text-decoration: none; }
+.pg-src a:hover, .pg-src a:focus-visible { background: var(--accent-bg); color: var(--accent); }
+.pg-src.perimee a { background: color-mix(in srgb, var(--st-new) 18%, var(--panel)); color: var(--st-new); }
+.pg-a-ecrire { border-bottom: 1px dashed var(--field); cursor: help; }
+.pg-encadre { border: 1px solid var(--line-strong); border-radius: 6px; padding: 10px 14px; scroll-margin-top: 14px; }
+.pg-encadre > p { margin: 0 0 8px; }
+.pg-encadre > .pg-mot { font: 600 13.5px/1.4 var(--display); margin-bottom: 4px; display: flex; flex-wrap: wrap; gap: 2px 12px; justify-content: space-between; }
+.pg-encadre.contradiction { border-color: color-mix(in srgb, var(--st-question) 45%, var(--panel)); background: color-mix(in srgb, var(--st-question) 5%, var(--panel)); }
+.pg-encadre.contradiction .pg-mot span { color: var(--st-question); }
+.pg-encadre.question { border-color: color-mix(in srgb, var(--st-new) 45%, var(--panel)); background: color-mix(in srgb, var(--st-new) 5%, var(--panel)); }
+.pg-encadre.question .pg-mot span { color: var(--st-new); }
+.pg-schema { margin: 4px 0 18px; }
+.pg-corps button.zoom { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.pg-corps button.zoom img { display: block; max-width: 100%; max-height: 560px; height: auto; }
+.pg-fb { font: 500 13px var(--body); color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 5px; min-width: 28px; min-height: 28px; margin-left: 6px; cursor: pointer; opacity: .55; vertical-align: middle; }
+.pg-fb:hover, .pg-fb:focus-visible, :is(h3, h4):hover > .pg-fb { opacity: 1; border-color: var(--line-strong); color: var(--accent); }
+.pg-fin { font-size: 13.5px; display: grid; gap: 12px; padding-top: 4px; }
+.pg-fin h3 { font-size: 14px; color: var(--muted); }
+.pg-fin ol { margin: 4px 0 0; padding-left: 26px; font: 12.5px/1.6 var(--mono); overflow-wrap: anywhere; }
+.pg-fin ol li { scroll-margin-top: 14px; }
+.pg-fin ol small { font: 600 12px var(--body); color: var(--st-new); }
+.pg-suite { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between; font-size: 14px; }
+@media (max-width: 860px) {
+	.pg { grid-template-columns: minmax(0, 1fr); }
+	.pg-cote { position: static; max-height: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; }
+	.pg-cote > summary { display: list-item; padding: 4px 0; }
+	.pg-page { padding: 16px 16px 8px; }
+	.pg-fb { opacity: 1; }
+}
+@media print {
+	.pg { display: block; }
+	.pg-cote, .pg-fb, .pg-suite { display: none !important; }
+	.pg-page, .pg-page.ouverte { display: block; border: 0; padding: 0; break-before: page; }
+	.pg-corps pre, .pg-schema, .pg-encadre { break-inside: avoid; }
+}
 @media print {
 	:root { color-scheme: light; }
 	body { background: #fff; color: #000; font-size: 11pt; }
@@ -392,6 +481,14 @@ const UI_FR = {
 	print: { head: "{t} · build {b} · données du {d} · imprimé le {p}", nobuild: "{t} · données du {d} · imprimé le {p}" },
 	// Suivi par fiche (data.json « suivi ») : l'etat pose par l'equipe, garde par le serveur.
 	suivi: { none: "Aucun état", by: "{n}, {d}", filter: "Montrer seulement : {e}", error: "État non enregistré : {m}", saved: "{f} : {e}", choose: "{t} : état de « {f} »", total: "Tout le Wiki" },
+	// Pages rédigées.
+	guide: {
+		list: "Pages", plan: "Sur cette page", agent: "Écrite par l'agent", checked: "vérifiée dans le code le {d}", commit: "version {c}", unchecked: "pas encore vérifiée dans le code",
+		fromFb: "née d'une question de l'équipe", stale: "à relire", staleT: "À relire : le code cité a changé depuis la vérification de cette page.", gone: "disparue", changed: "changée", moved: "déplacée",
+		sources: "Sources", linked: "Pages qui y mènent", explained: "Expliqué dans", prev: "← {t}", next: "{t} →", see: "Voir dans la page",
+		mots: { contradiction: "Deux sources se contredisent", question: "Question ouverte", note: "À savoir", repondre: "Trancher dans « À valider »" }, aEcrire: "Page à écrire",
+		health: "État des pages", healthOk: "rien à signaler", toReread: "À relire", toWrite: "À écrire", orphans: "Sans lien vers elles", noSource: "Sans source", contradictions: "Contradictions", questions: "Questions ouvertes",
+	},
 	champ: "Écrire un retour sur « {f} »",
 	versions: "Versions",
 	pin: { nouveau: "en attente", question: "question", pris: "pris", fait: "appliqué", refuse: "non retenu" },
@@ -418,8 +515,8 @@ const UI_EN = {
 		since: " (data of {d})", modified: "Modified", added: "Added", removed: "Removed", more: "{n} other changes not listed.",
 		pillMod: "modified", pillNew: "new", none: "empty", gone: "removed from this version",
 		// Libellés et mots posés par changements.js (en français dans les données du build).
-		champs: { Nom: "Name", "Sous-titre": "Subtitle", Statut: "Status", Origine: "Origin", Texte: "Text", Liste: "List", "Schéma": "Diagram", Tableau: "Table" },
-		mots: { "image changée": "image changed", "schéma": "diagram", "schéma modifié": "diagram changed", tableau: "table", "tableau modifié": "table changed", Oui: "Yes", Non: "No" },
+		champs: { Nom: "Name", "Sous-titre": "Subtitle", Statut: "Status", Origine: "Origin", Texte: "Text", Liste: "List", "Schéma": "Diagram", Tableau: "Table", "Début": "Beginning" },
+		mots: { "image changée": "image changed", "schéma": "diagram", "schéma modifié": "diagram changed", tableau: "table", "tableau modifié": "table changed", partie: "section", "partie ajoutée": "section added", "partie réécrite": "section rewritten", Oui: "Yes", Non: "No" },
 	},
 	statut: { idee: "idea", specifie: "specified", "en-cours": "in progress", implemente: "implemented", ecart: "gap" },
 	origine: { equipe: "team", deduit: "deduced from the project", atelier: "workshop", agent: "suggested by the agent" },
@@ -429,6 +526,13 @@ const UI_EN = {
 	keys: { title: "Keyboard shortcuts", close: "Close", list: [["/", "search"], ["j", "next card"], ["k", "previous card"], ["← →", "previous or next image (enlarged image)"], ["r", "write feedback on the card"], ["?", "this help"], ["Esc", "close"]] },
 	print: { head: "{t} · build {b} · data of {d} · printed on {p}", nobuild: "{t} · data of {d} · printed on {p}" },
 	suivi: { none: "No state", by: "{n}, {d}", filter: "Show only: {e}", error: "State not saved: {m}", saved: "{f}: {e}", choose: "{t}: state of “{f}”", total: "Whole Wiki" },
+	guide: {
+		list: "Pages", plan: "On this page", agent: "Written by the agent", checked: "checked against the code on {d}", commit: "version {c}", unchecked: "not checked against the code yet",
+		fromFb: "born from a question of the team", stale: "to reread", staleT: "To reread: the quoted code changed since this page was checked.", gone: "gone", changed: "changed", moved: "moved",
+		sources: "Sources", linked: "Pages leading here", explained: "Explained in", prev: "← {t}", next: "{t} →", see: "See it in the page",
+		mots: { contradiction: "Two sources contradict each other", question: "Open question", note: "Good to know", repondre: "Settle it in “To approve”" }, aEcrire: "Page to write",
+		health: "State of the pages", healthOk: "nothing to report", toReread: "To reread", toWrite: "To write", orphans: "No link to them", noSource: "No source", contradictions: "Contradictions", questions: "Open questions",
+	},
 	champ: "Write feedback on “{f}”",
 	versions: "Versions",
 	pin: { nouveau: "waiting", question: "question", pris: "acknowledged", fait: "applied", refuse: "declined" },
@@ -498,6 +602,8 @@ function tableHtml(t) {
 	const head = Array.isArray(t.head) ? t.head : [];
 	return `<div class="tbl"><table>${head.length ? `<thead><tr>${head.map(h => `<th scope="col">${esc(cell(h))}</th>`).join("")}</tr></thead>` : ""}<tbody>${(t.rows || []).map(r => `<tr>${r.map(c => `<td>${esc(cell(c))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
+// Pages rédigées qui parlent de cette fiche (« explique », calculé par build.js).
+const expliqueDans = ancre => { const l = DATA && DATA.explique && Object.hasOwn(DATA.explique, ancre) ? DATA.explique[ancre] : null; return l ? `<div class="links"><span class="muted">${esc(UI.guide.explained)}</span>${l.map(([t, a]) => linkHtml([t, "#" + a])).join("")}</div>` : ""; };
 // Changements depuis le build precedent (build.js --precedent ; absents au premier build ou sans le serveur).
 const DIFF = DATA && DATA.changements && typeof DATA.changements === "object" ? DATA.changements : null;
 const diffKey = (tab, id) => `${tab}\u0000${id}`;
@@ -524,6 +630,7 @@ function card(tab, it) {
 		${tbl ? tableHtml(tbl) : ""}
 		${it.list && it.list.length ? `<ul>${it.list.map(x => `<li>${esc(cell(x))}</li>`).join("")}</ul>` : ""}
 		${it.links && it.links.length ? `<div class="links">${it.links.map(linkHtml).join("")}</div>` : ""}
+		${expliqueDans(ancre)}
 		${FOOT(it.id, ancre, it.name)}
 	</article>`;
 }
@@ -553,6 +660,7 @@ function vignette(tab, it) {
 			${it.list && it.list.length ? `<ul>${it.list.map(x => `<li>${esc(cell(x))}</li>`).join("")}</ul>` : ""}
 			${it.links && it.links.length ? `<div class="links">${it.links.map(linkHtml).join("")}</div>` : ""}
 		</details>` : ""}
+		${expliqueDans(ancre)}
 		${FOOT(it.id, ancre, it.name)}
 	</article>`;
 }
@@ -580,7 +688,63 @@ function tableHtmlVue(tab) {
 	const tete = [UI.view.name, ...(secs ? [UI.view.section] : []), ...cols];
 	return `<div class="tbl vt"><table><caption class="sr">${esc(fmt(UI.view.caption, { t: tab.label }))}</caption><thead><tr>${tete.map((t, i) => `<th scope="col" aria-sort="none"><button type="button" data-tri="${i}">${esc(t)}</button></th>`).join("")}<th scope="col">${esc(UI.view.fb)}</th></tr></thead><tbody>${lignes}</tbody></table></div>`;
 }
+// Onglet de pages rédigées. Le corps (it.rendu.html) est écrit par build.js, texte échappé ; il n'est jamais lu dans data.json.
+const secPage = (titre, l) => l.length ? `<div><h3>${esc(titre)}</h3><div class="links">${l.map(([t, a]) => linkHtml([t, "#" + a])).join("")}</div></div>` : "";
+function pagesTab(tab) {
+	const G = UI.guide, toutes = (tab.sections || []).flatMap(s => (s.items || []).map(it => ({ it, groupe: s.title })));
+	const marque = it => it.rendu.perimee ? `<span class="pg-marque warn">${esc(G.stale)}</span>` : DIFF_NEW.has(diffKey(tab.id, it.id)) ? `<span class="pg-marque">${esc(UI.diff.pillNew)}</span>` : DIFF_MOD.has(diffKey(tab.id, it.id)) ? `<span class="pg-marque">${esc(UI.diff.pillMod)}</span>` : "";
+	const liste = (tab.sections || []).map(s => `<div class="pg-groupe"><h2>${esc(s.title)}</h2><ul>${(s.items || []).map(it => { const a = itemAnchor(tab.id, it.id); return `<li data-pg-li="${esc(a)}" data-search=""${filtreAttr(it)}><a href="#${esc(a)}" data-nav="${esc(a)}"><span>${esc(it.name)}</span>${marque(it)}</a></li>`; }).join("")}</ul></div>`).join("");
+	const s = tab.sante, dit = (t, l) => l && l.length ? `<dt>${esc(t)} (${l.length})</dt><dd>${l.map(([n, a]) => typeof a === "string" ? linkHtml([n, "#" + a]) : esc(n)).join(", ")}</dd>` : "";
+	const corps = s ? dit(G.toReread, s.relire) + dit(G.toWrite, s.aEcrire) + dit(G.orphans, s.orphelines) + dit(G.noSource, s.sansSource) + dit(G.contradictions, s.contradictions) + dit(G.questions, s.questions) : "";
+	const sante = s ? `<details class="pg-sante"><summary>${esc(G.health)}</summary>${corps ? `<dl>${corps}</dl>` : `<p class="muted">${esc(G.healthOk)}</p>`}</details>` : "";
+	const page = ({ it, groupe }, i) => {
+		const a = itemAnchor(tab.id, it.id), r = it.rendu, v = it.verifie, vieux = r.sources.filter(x => x.etat === "changee" || x.etat === "absente");
+		const etatSrc = x => ({ changee: G.changed, absente: G.gone, deplacee: G.moved })[x.etat] || "";
+		const src = (x, n) => `${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.ref)}</a>` : esc(x.ref)}${etatSrc(x) && x.etat !== "deplacee" ? ` <small>${esc(etatSrc(x))}</small>` : ""}`;
+		const avant = toutes[i - 1], apres = toutes[i + 1], plan = r.plan.length > 2;
+		const jour = v ? new Date(v.date) : null, le = v ? (isNaN(jour) ? v.date : jour.toLocaleDateString(UI.locale, { day: "numeric", month: "short", year: "numeric" })) : "";
+		return `<article class="pg-page${plan ? " avec-plan" : ""}" id="${esc(a)}" tabindex="-1"${fbAttr(it.kind, it.id, it.name, it.anciennes_refs)}>
+			<header class="pg-tete"><span class="eyebrow">${esc(groupe)}</span><h2>${esc(it.name)}</h2>${it.subtitle ? `<p class="resume">${esc(it.subtitle)}</p>` : ""}
+				<div class="badges">${it.origine === "agent" ? `<span class="badge st st-agent">${esc(G.agent)}</span>` : etatBadges(it)}${r.retours ? `<span class="badge accent">${esc(G.fromFb)}</span>` : ""}<span>${esc(v ? fmt(G.checked, { d: le }) + (v.commit ? ", " + fmt(G.commit, { c: v.commit }) : "") : G.unchecked)}</span></div>
+				${vieux.length ? `<div class="pg-perimee" role="note"><strong>${esc(G.staleT)}</strong><ul>${vieux.map(x => `<li><code>${esc(x.ref)}</code> (${esc(etatSrc(x))})</li>`).join("")}</ul></div>` : ""}
+			</header>
+			${plan ? `<nav class="pg-plan" aria-label="${esc(G.plan)}"><h3>${esc(G.plan)}</h3><ul>${r.plan.map(([t, x]) => `<li><a href="#${esc(x)}" data-nav="${esc(x)}">${esc(t)}</a></li>`).join("")}</ul></nav>` : ""}
+			<div class="pg-corps">${r.html}</div>
+			<div class="pg-fin">${r.sources.length ? `<div><h3>${esc(G.sources)}</h3><ol>${r.sources.map((x, n) => `<li id="${esc(a)}--source-${n + 1}">${src(x)}</li>`).join("")}</ol></div>` : ""}
+				${secPage(G.linked, r.citee)}
+				<div class="pg-suite">${[[avant, G.prev], [apres, G.next]].map(([x, t]) => x ? linkHtml([fmt(t, { t: x.it.name }), "#" + itemAnchor(tab.id, x.it.id)]) : "<span></span>").join("")}</div>
+				${FOOT(it.id, a, it.name)}</div>
+		</article>`;
+	};
+	return (tab.intro ? `<p class="tab-intro">${esc(tab.intro)}</p>` : "") + (toutes.length ? `<div class="pg"><details class="pg-cote" open><summary>${esc(G.list)}</summary><nav aria-label="${esc(G.list)}">${liste}</nav>${sante}</details><div class="pg-lecture">${toutes.map(page).join("")}</div></div>` : `<p class="empty">${esc(UI.emptyTab)}</p>`);
+}
+// Montre une page (la seule affichée de son onglet) et la marque dans la liste.
+function montrerPage(el) {
+	const boite = el.closest(".pg"); if (!boite) return;
+	boite.querySelectorAll(".pg-page").forEach(p => p.classList.toggle("ouverte", p === el));
+	boite.querySelectorAll("[data-pg-li] > a").forEach(a => { if (a.dataset.nav === el.id) { a.setAttribute("aria-current", "page"); if (a.offsetParent) a.scrollIntoView({ block: "nearest" }); } else a.removeAttribute("aria-current"); });
+}
+// Après la pose du HTML : mots de l'interface, boutons de retour des parties, images à agrandir, texte cherchable.
+function preparerPages() {
+	const G = UI.guide;
+	document.querySelectorAll(".pg").forEach(boite => {
+		boite.querySelectorAll("[data-pg-mot]").forEach(x => { x.textContent = G.mots[x.dataset.pgMot] || ""; });
+		boite.querySelectorAll("[data-pg-titre]").forEach(x => { x.title = G[x.dataset.pgTitre] || ""; });
+		if (RETOURS) boite.querySelectorAll(".pg-fb").forEach(b => { const t = fmt(UI.champ, { f: b.dataset.pgNom }); b.title = t; b.setAttribute("aria-label", t); b.hidden = false; });
+		boite.querySelectorAll(".pg-page").forEach(p => {
+			p.querySelectorAll("button.zoom").forEach(b => { const img = b.querySelector("img"); ZOOM.set(b.dataset.zoom, { src: img.getAttribute("src"), nom: b.dataset.zoomNom, kind: "", id: "", anciennes: [] }); b.setAttribute("aria-label", fmt(UI.zoom.aria, { n: img.alt || b.dataset.zoomNom })); });
+			const li = boite.querySelector(`[data-pg-li="${CSS.escape(p.id)}"]`);
+			if (li) li.dataset.search = norm(p.dataset.fbId + " " + ["header", ".pg-corps", ".pg-fin ol"].map(s => (p.querySelector(s) || {}).textContent || "").join(" "));
+		});
+		const un = boite.querySelector(".pg-page"); if (un) montrerPage(un);
+		// Écran étroit : la liste est repliée, la page d'abord ; elle se referme quand on y choisit une page.
+		const cote = boite.querySelector(".pg-cote"), etroit = matchMedia("(max-width: 860px)"), regler = () => { cote.open = !etroit.matches; };
+		regler(); etroit.addEventListener("change", regler);
+		cote.addEventListener("click", e => { if (etroit.matches && e.target.closest("a[data-nav]")) cote.open = false; });
+	});
+}
 function dataTab(tab) {
+	if (tab.pages === true) return pagesTab(tab);
 	const secs = tab.sections || [];
 	const choix = peutTableau(tab) ? `<div class="vue-barre"><div class="vue-choix" role="group" aria-label="${esc(UI.view.aria)}"><button type="button" data-vue="fiches" aria-pressed="true">${esc(tab.galerie ? UI.view.gallery : UI.view.cards)}</button><button type="button" data-vue="tableau" aria-pressed="false">${esc(UI.view.table)}</button></div></div><div class="vue-tableau" hidden></div>` : "";
 	return (tab.intro ? `<p class="tab-intro">${esc(tab.intro)}</p>` : "") + (SUIVI && tab.suivi !== false ? `<div class="suivi-bilan" data-suivi-bilan="${esc(tab.id)}" hidden></div>` : "") + choix + (secs.length ? secs.map(s => `<section class="sec" id="${esc(secAnchor(tab.id, s.id))}">
@@ -612,7 +776,7 @@ const mRow = m => `<div class="row mrow" id="mesures--${esc(slug(m.id))}" data-s
 	<span class="lbl">${esc(m.label)}</span><div class="steps">${(m.steps || []).map((s, i, a) => `<span class="step${!m.list && i === a.length - 1 ? " last" : ""}">${esc(s.when)}<b>${esc(s.value)}</b></span>`).join("")}</div>${m.target ? `<span class="target">${esc(m.target)}</span>` : ""}${FOOT(m.id, "mesures--" + slug(m.id), m.label)}</div>`;
 const shortName = (t, n) => t.length <= n ? t : t.slice(0, Math.max(t.lastIndexOf(" ", n), 20)) + " …";
 const vRow = v => `<div class="row val" id="a-valider--${esc(slug(v.id))}" data-search="${esc(norm([v.text, v.theme, v.id, v.depends].join(" ")))}"${fbAttr("validation", v.id, `${v.milestone ? v.milestone + " · " : ""}${shortName(String(v.text), 90)}`)}>
-	<span>${esc(v.text)}${v.depends ? `<small class="dep">${esc(v.depends)}</small>` : ""}</span>${FOOT(v.id, "a-valider--" + slug(v.id), shortName(String(v.text), 60))}</div>`;
+	<span>${esc(v.text)}${v.depends ? `<small class="dep">${esc(v.depends)}${typeof v.lien === "string" ? " · " + linkHtml([UI.guide.see, "#" + v.lien]) : ""}</small>` : ""}</span>${FOOT(v.id, "a-valider--" + slug(v.id), shortName(String(v.text), 60))}</div>`;
 function notesTab(key, how, render) {
 	const sets = SETS.filter(s => (s[key] || []).length);
 	return `<p class="tab-intro">${esc(how)}${key === "validations" ? ` <span id="val-progress"></span>` : ""}</p>` + sets.map(s => `<section class="nset">${setHead(s, UI.notes[key])}${s[key + "_note"] || (key === "changes" && s.intro) ? `<p class="how">${esc(s[key + "_note"] || s.intro)}</p>` : ""}${render(s, s[key])}</section>`).join("");
@@ -651,6 +815,7 @@ if (!DATA) {
 	document.getElementById("tabs").setAttribute("aria-label", UI.tabsAria);
 	document.getElementById("tabs").innerHTML = TABS.map(t => `<button type="button" role="tab" id="t-${esc(t.id)}" data-tab-btn="${esc(t.id)}" aria-controls="tab-${esc(t.id)}" aria-selected="false" tabindex="-1"><span class="tl">${esc(t.label)}</span><span class="n" hidden></span></button>`).join("");
 	panels.innerHTML = TABS.map(t => `<section class="panel" role="tabpanel" id="tab-${esc(t.id)}" data-tab="${esc(t.id)}" data-titre="${esc(t.label)}" aria-labelledby="t-${esc(t.id)}" hidden>${t.html}</section>`).join("");
+	preparerPages();
 	const meta = [];
 	if (DATA.generated) meta.push(`<span>${esc(fmt(UI.generated, { d: fmtDate(DATA.generated) }))}</span>`);
 	for (const t of TABS.filter(x => x.count)) meta.push(`<a href="#${t.id}" data-nav="${t.id}">${esc(t.label)} · <b>${t.count}</b></a>`);
@@ -710,6 +875,11 @@ wrap.addEventListener("click", e => {
 function setHash(h) { try { history.replaceState(null, "", "#" + h); } catch (e) { } }
 function flash(el) {
 	if (!el) return;
+	const p = el.closest(".pg-page");
+	if (p) montrerPage(p);
+	// Une page entière se lit depuis son début, sans l'encadré qui signale une fiche ; une partie se place en haut.
+	if (p === el) { window.scrollTo(0, Math.max(0, (p.closest(".panel").offsetTop || 0) - 60)); return; }
+	if (p && /^H\d$/.test(el.tagName)) { el.scrollIntoView({ block: "start" }); return; }
 	el.scrollIntoView({ block: "center" });
 	el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600);
 }
@@ -735,7 +905,16 @@ document.getElementById("tabs").addEventListener("keydown", e => {
 	const c = l[(j + l.length) % l.length];
 	openTab(c.dataset.tabBtn); setHash(c.dataset.tabBtn); c.focus();
 });
-wrap.addEventListener("click", e => { const a = e.target.closest("a[data-nav]"); if (!a) return; e.preventDefault(); setHash(a.dataset.nav); route(a.dataset.nav); });
+wrap.addEventListener("click", e => { const a = e.target.closest("a[data-nav]"); if (!a) return; e.preventDefault();
+	// D'une page rédigée à l'autre, on lit : le bouton Précédent du navigateur y revient.
+	const vise = document.getElementById(a.dataset.nav);
+	if ((a.closest(".pg") || (vise && vise.closest(".pg"))) && location.hash !== "#" + a.dataset.nav) {
+		// L'adresse de départ nomme d'abord ce qui est affiché (elle peut être vide, ou ne dire que l'onglet) : Précédent y ramène.
+		const ici = a.closest(".pg") ? a.closest(".pg").querySelector(".pg-page.ouverte") : a.closest(".card[id]") || a.closest("[data-tab]");
+		const la = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+		if (ici && !(la && ici.contains(la))) setHash(ici.dataset.tab || ici.id);
+		try { history.pushState(null, "", "#" + a.dataset.nav); } catch (x) { } } else setHash(a.dataset.nav);
+	route(a.dataset.nav); });
 window.addEventListener("hashchange", () => route(location.hash.slice(1)));
 
 const qInput = document.getElementById("q");
@@ -760,7 +939,9 @@ function applySearch() {
 		const rows = panel.querySelectorAll(panel.classList.contains("mode-tableau") ? ".vt-ligne" : "[data-search]:not(.vt-ligne)");
 		let n = 0;
 		rows.forEach(r => { const hit = (!q || q.split(/\s+/).every(w => r.dataset.search.includes(w))) && (!f || passeFiltre(r)); if (hit) n++; if (t.id === curTab || (!q && !f)) r.hidden = !hit; });
-		panel.querySelectorAll(".sec, .ms, .nset").forEach(s => { s.hidden = (!!q || f) && t.id === curTab && !s.querySelector("[data-search]:not([hidden])"); });
+		panel.querySelectorAll(".sec, .ms, .nset, .pg-groupe").forEach(s => { s.hidden = (!!q || f) && t.id === curTab && !s.querySelector("[data-search]:not([hidden])"); });
+		// Pages rédigées : la page ouverte ne correspond pas, la première qui correspond prend sa place.
+		if ((q || f) && t.id === curTab) panel.querySelectorAll(".pg").forEach(b => { const l = [...b.querySelectorAll("[data-pg-li]:not([hidden])")].map(x => x.dataset.pgLi); if (l.length && !l.includes((b.querySelector(".pg-page.ouverte") || {}).id)) montrerPage(document.getElementById(l[0])); });
 		const badge = document.querySelector(`#t-${CSS.escape(t.id)} .n`);
 		badge.hidden = !q && !f; badge.textContent = String(n); badge.classList.toggle("zero", !n);
 		let none = panel.querySelector(":scope > .search-none");
@@ -848,6 +1029,8 @@ document.addEventListener("retours:maj", e => {
 	document.getElementById("f-ouverts-l").hidden = !pret;
 	if (!pret && fOuverts.checked) fOuverts.checked = false;
 	document.getElementById("filtres").hidden = fStatut.hidden && !pret;
+	// Une page compte ses retours ; sa ligne dans la liste suit, pour le filtre « avec retours ouverts ».
+	document.querySelectorAll("[data-pg-li]").forEach(li => { const p = document.getElementById(li.dataset.pgLi); if (p) li.dataset.fbOuverts = p.dataset.fbOuverts || "0"; });
 	if (filtreActif()) applySearch();
 });
 
@@ -908,7 +1091,7 @@ function dessinerEpingles() {
 document.getElementById("zoom-img").addEventListener("load", () => { if (zoomDlg.open) placerCalque(); });
 window.addEventListener("resize", () => { if (zoomDlg.open) placerCalque(); });
 // Images de l'onglet courant, dans l'ordre de la page, sans les fiches cachees par la recherche ou les filtres.
-const imagesOnglet = () => { const p = document.getElementById("tab-" + curTab); return p ? [...p.querySelectorAll(".card:not([hidden]) button.zoom[data-zoom]")].map(b => b.dataset.zoom).filter(a => ZOOM.has(a)) : []; };
+const imagesOnglet = () => { const p = document.getElementById("tab-" + curTab); return p ? [...p.querySelectorAll(".card:not([hidden]) button.zoom[data-zoom], .pg-page.ouverte button.zoom[data-zoom]")].map(b => b.dataset.zoom).filter(a => ZOOM.has(a)) : []; };
 function ouvrirZoom(ancre) {
 	const z = ZOOM.get(ancre);
 	if (!z || typeof zoomDlg.showModal !== "function") return;
@@ -973,6 +1156,13 @@ function visibles() {
 	return [...p.querySelectorAll(p.classList.contains("mode-tableau") ? ".vt-ligne" : ".card, .row[data-fb-kind]")].filter(x => !x.hidden && x.offsetParent !== null);
 }
 function allerFiche(sens) {
+	// Onglet de pages : la page suivante ou précédente de la liste.
+	const cote = document.querySelector("#tab-" + CSS.escape(curTab) + " .pg");
+	if (cote) {
+		const l = [...cote.querySelectorAll("[data-pg-li]:not([hidden])")].map(x => x.dataset.pgLi), i = l.indexOf((cote.querySelector(".pg-page.ouverte") || {}).id), a = l[Math.max(0, Math.min(l.length - 1, i + sens))];
+		if (a) { setHash(a); route(a); ficheCourante = document.getElementById(a); ficheCourante.focus({ preventScroll: true }); }
+		return;
+	}
 	const l = visibles(); if (!l.length) return;
 	let i = l.indexOf(ficheCourante);
 	if (i < 0) { const h = window.innerHeight / 3; i = l.findIndex(x => x.getBoundingClientRect().bottom > h); i = i < 0 ? 0 : sens > 0 ? i - 1 : i + 1; }
@@ -995,7 +1185,7 @@ document.addEventListener("keydown", e => {
 	}
 	else if (e.key === "?" && typeof aideDlg.showModal === "function") { e.preventDefault(); aideDlg.showModal(); }
 });
-document.addEventListener("focusin", e => { const c = e.target.closest && e.target.closest(".card, .vt-ligne, .row[data-fb-kind]"); if (c) ficheCourante = c; });
+document.addEventListener("focusin", e => { const c = e.target.closest && e.target.closest(".card, .vt-ligne, .pg-page, .row[data-fb-kind]"); if (c) ficheCourante = c; });
 
 // Impression (L11) : en-tete repete sur chaque page (titre, numero de build pose par le serveur, date des donnees).
 function enteteImpression() {

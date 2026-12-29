@@ -38,7 +38,8 @@ export function vueMembres(racine, app) {
 		h("p", { class: "aide" }, tr("Il ne verra que ces onglets du Wiki (une page construite pour lui, sans notes ni anciennes versions) et ses propres retours : ni ceux des autres, ni le Kanban, ni les membres. Son accès s'arrête seul à la fin de la durée.")),
 		invOnglets, champ(tr("Accès pendant"), invJours, tr("Compté à partir de l'ouverture du lien. Prolongeable dans la liste des membres.")));
 	const dessinerOnglets = () => remplacer(invOnglets, ongletsWiki.length
-		? ongletsWiki.map(o => h("label", { class: "case" }, h("input", { type: "checkbox", value: o.id, dataset: { onglet: o.id } }), " ", o.label))
+		? ongletsWiki.map(o => h("label", { class: "case" }, h("input", { type: "checkbox", value: o.id, dataset: { onglet: o.id } }), " ", o.label,
+			o.pages ? h("span", { class: "aide", dataset: { role: "onglet-interne" } }, tr(" · pages internes : elles expliquent comment le projet marche, fichiers compris")) : ""))
 		: h("p", { class: "aide" }, tr("Publie d'abord le Wiki : les onglets à ouvrir se choisissent dans sa dernière version.")));
 	invRole.addEventListener("change", () => { blocTesteur.hidden = invRole.value !== "testeur"; });
 	const formInv = h("form", { class: "formulaire compact", dataset: { role: "form-invitation" } },

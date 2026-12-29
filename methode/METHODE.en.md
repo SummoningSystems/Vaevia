@@ -111,6 +111,9 @@ Everything you produce for a wave goes into a **work folder outside the reposito
 | `vaevia notes send <travail>/notes_<date>.json` | sends the notes of the wave (validated locally before sending) |
 | `vaevia publish` | publishes in one command: notes of the folder `publier.notes`, exporter `publier.exporteur` of `.outil.json`, upload of `data.json`, Wiki address (§ 6.4). A note already sent that differs is reported, never replaced |
 | `vaevia preview [--anchor <tab>]` | downloads the last build into `<travail>/apercu` and takes three screenshots of it (desktop 1280 px, dark, 390 px) with headless Edge or Chrome; paths printed (`captures` in `--json`); checks (overflow, broken image, broken text) as warnings. Without a browser: exit 0 and a warning (§ 4, step 6) |
+| `vaevia pages check` | checks the written pages (§ 4, “Written pages”): broken links and sources (exit 1), pages to reread because their code changed, contradictions, subjects without a page |
+| `vaevia pages sources <page> [--part N]` | each sentence of a page next to the lines of code it cites, to reread it; in parts if the page is long |
+| `vaevia pages seal [<page> …]` | records that pages were reread against today's code (`<folder>/.sources.json`, to commit) |
 | `vaevia executable [<name> [<path>]]` | path of a program to launch to export or take screenshots (engine, application), specific to this machine: `vaevia executable godot` prints it alone (registered, otherwise the `PATH`); `vaevia executable godot <path>` registers the one the human gave you (outside the repository, nothing to commit; refused under watch); without argument, the list (§ 4, “Software to launch”) |
 | `vaevia export send <travail>/data.json` | sends the export; the server builds the Wiki; prints the build number, the weight, the URL, the **build summary** (tabs, items, notes read: files, what's new, measures, points to approve) and its **warnings** (“warning (build): …”, on the error output) |
 | `vaevia update` | replaces this machine's CLI, method and recipes included, with the server's (“Updating the CLI”, above); with the human's agreement, then reread `vaevia method` and compare the Wiki with § 4 (redo the framing?) |
@@ -124,7 +127,7 @@ Everything you produce for a wave goes into a **work folder outside the reposito
 
 Add `--json` to any command for machine-readable output (JSON on standard output, messages on the error output).
 
-An agent that speaks MCP can go through `vaevia mcp` (MCP server on stdio, started from the repository): its tools are these same commands (`statut`, `retours_liste`, `retours_voir`, `retours_repondre`, `notes_liste`, `notes_voir`, `notes_envoyer` (a note written in the work folder, by its name), `tickets_*`, `capture`, `apercu`, `executable` (read-only), `publier`, `methode`), with the same rules. This method remains the reference.
+An agent that speaks MCP can go through `vaevia mcp` (MCP server on stdio, started from the repository): its tools are these same commands (`statut`, `retours_liste`, `retours_voir`, `retours_repondre`, `notes_liste`, `notes_voir`, `notes_envoyer` (a note written in the work folder, by its name), `tickets_*`, `capture`, `apercu`, `executable` (read-only), `pages_verifier`, `pages_sources`, `pages_sceller`, `publier`, `methode`), with the same rules. This method remains the reference.
 
 The readable output calls **revision** the hash of a write on the server (“saved on the server (revision 267f0ce902)”): it is not a commit of the project, never quote it in a reply nor in `commits`. The help also shows `vaevia login` (for the human, on a machine without a browser), the option `--replace` of `notes send` and `vaevia import-artifact`: you do not use them, except `--replace` on the human's explicit decision (§ 7), and `vaevia import-artifact <folder> --authorize` when the human asks to take over the feedback of a former site (§ 0, step 6). `vaevia install` and `vaevia connect` are for setting up (§ 0). There is no command to close a ticket: that is a human act.
 
@@ -148,6 +151,7 @@ The Wiki is the page the exporter builds from the project; it is worth what its 
    - the card of each family: what helps decide (values, costs, thresholds, conditions, effect read through the project's function), not everything the project contains; the image if there is one; `badges` for a state or a category; `table` for levels; `links` to related items; a short `text`;
    - the feedback types of the domain (`ui.fb.cats`: “Too strong / Too weak” for a game; “Ergonomics”, “Threshold”, “Label” for monitoring software);
    - **existing code** (old software the team maintains and develops, sometimes with a new version being developed alongside): the “Existing code” framing, at the end of the section; a data catalogue is not enough there;
+   - **written pages**, as soon as the project has code or a mechanism to explain: the cards say what exists, the pages say how it works and why (“Written pages”, at the end of the section);
    - **a “Screens” tab**, to offer for any software that has an interface: an application (pages, windows, dialogs), a game (menus, HUD, game screens), monitoring or ground station software (views, panels). The tab is **a gallery** (`galerie: true`): the screenshots come first, large, and the team browses them like pictures to choose where to leave feedback. One card per screen: its screenshot (small `image`, `image_grande` readable on click), how to get there (route, scene, menu), its main elements, and `links` to the cards of what it shows. The team comments on the screen itself there: placement, labels, readability, flow. The screenshots come from the real software, taken by a script on demonstration data, never drawn nor taken on real data (`methode/exporteurs.md`, section « Écrans »). Software not found or nothing to take screenshots with: “Software to launch” (end of § 4) before giving up on images. Project without code: the mock-ups of the documents, if there are any.
 
    Outside those cases, end with a closed question (“shall I go with this?”) and wait for the answer. Redoing a framing keeps the refs: a removed tab or a renamed ref detaches feedback (§ 10), say so beforehand.
@@ -196,6 +200,42 @@ The Wiki is the page the exporter builds from the project; it is worth what its 
 4. **Nothing invented**: no “equivalent in the new version” field filled in by you. The team says it in its feedback; a suggestion of yours goes into a “To approve” point of the notes.
 5. **Names and structure, plus configuration values**: neither function bodies, nor comments copied in bulk (only the comment attached to a configuration entry or to a test case, cut at 200 characters, addresses masked, and none for a secret's name; `COMMENTAIRES = false` for none), nor the address of an internal repository (its name only); generated code, build folders and third-party code excluded (§ 9). Only the Configuration tab shows values, those written in the repository: the recipe masks what looks like an address or a secret, but this masking does not protect everything. Read the tab again before publishing; if the team does not want the values, `VALEURS = false` in the recipe.
 6. **Recipe** (C++ / Qt, read without compiling, and the rendering of `.ui` files as images): `vaevia exporter code` puts it in `tools/site-retours/export-code.mjs`, as tested (`methode/exporteurs.md`, « Code existant »); start from it and adjust it (settings at the top, in-house test frameworks, French labels to translate for a team that reads another language) rather than write another one. An exporter written before it, whose Tests tab only lists files or whose Configuration has neither descriptions nor possible values: offer to replace it with the recipe: `vaevia exporter code` puts it in place without touching `publier.exporteur` and says the value to put there; first carry over the settings of the old one, and its screenshots (the recipe reads `ecrans.json` of the work folder, keyed by screen id: the name of the `.ui` form or of the QML file; if the screenshot script writes other ids, adapt them). After the first publish, check in `vaevia preview` that the screens kept their images. Another stack: same tabs, same shape.
+
+**Written pages.** A “Understand” tab, first: an overview, then one page per big subject, written by you from the code and the documents. “Pages that explain how it works”, “document the project in the Wiki”: this is what is meant, and the request counts as agreement to go all the way to publication (step 6), without stopping on the way to ask again. They are Markdown files of the repository, committed with the code they explain; `vaevia publish` adds them to the Wiki, whatever the exporter's language. A generated text becomes wrong as soon as the code changes: so each passage cites its lines, and the tool flags the page when they change.
+
+1. **Turn them on**: `"pages": "docs/wiki"` in `publier` of `.outil.json` (a folder of the repository, to create; or an object `{ "dossier", "onglet", "titre", "source_url" }`: folder, tab id, tab title, source address). `source_url`, optional, turns the sources into links to the code online: `"https://<forge>/<repository>/blob/{commit}/{chemin}#L{debut}-L{fin}"` (`{chemin}` path, `{debut}` first line, `{fin}` last line). **Never on a project whose rules limit what leaves the repository** without the written agreement of whoever decides: a page explains how things work, it says more than a class name (§ 9). Without the key, nothing is read or published.
+2. **Choose the subjects** before writing: what a newcomer would ask, not the folder tree. “How a payment is validated”, not “The `payments/` folder”. Five to twelve pages are enough for most projects; six correct pages are better than twenty skimmed ones. Groups order the list (`group`).
+3. **Write one page per file** (`sessions.md`: the name is the ref, it does not change any more):
+   ```markdown
+   ---
+   title: Sessions
+   summary: How a person stays signed in, and what signs them out.
+   group: Access
+   order: 20
+   aliases: [session, session cookie]
+   ---
+   A session lasts thirty days and is extended at each visit. ^[src/sessions.ts:12-31]
+   The rule comes from [[Accounts]]; the durations are on the card [Settings](#settings--session-length).
+
+   ## What closes it
+   Changing the password closes all the others. ^[src/accounts.ts:88-97; docs/security.md:14]
+
+   > [!CONTRADICTION] session-length
+   > The README says 7 days. ^[README.md:41] The code gives 30. ^[src/sessions.ts:12] Suggestion: fix the README.
+   ```
+   - **Sources**: `^[path:first-last]` at the end of the sentence they support, several separated by `;`. Aim at the block that proves the sentence (the function, the condition), not the whole file. A statement you cannot cite is not written, or becomes a question.
+   - **Why**: the reason for a choice cannot be guessed. It is cited (comment, document, recorded decision) or asked: `> [!QUESTION] short-name`. Keep a question for what the team can settle and what would change the page or the project; an idea for improvement is not one.
+   - **Contradictions**: two sources that do not say the same thing are not settled in silence. `> [!CONTRADICTION] short-name` shows both, with your suggestion. Both kinds of box go to “To approve” on their own; the team's answer there is handled like a validation (§ 6.2), then the box leaves the page.
+   - **Figures**: on the cards, read by the exporter. The page points to the card (`[text](#tab--card)`) as soon as it speaks of an item that has one (a skill, a table, a setting, a screen), not only to the tab: the ids are in the `data.json` of the work folder; a figure written in the text must be in the cited lines.
+   - **Links**: `[text](other-page.md#section)`, or `[[Subject]]`, which finds the page by its title or an alias. A `[[Subject]]` without a page is allowed: it appears under “To write”.
+   - **Diagrams**: a ```` ```mermaid ```` block (`flowchart` or `sequenceDiagram`, drawn by the tool), when a sequence is easier to follow as a picture; ten nodes at most.
+   - **Style**: short sentences, the result first, the words the team uses in its documents and on screen, never your translation of a variable name. A page first says what the person sees or gets; function names come after, when they help to find the code. No list of files, no line-by-line paraphrase of the code, no sales adjectives. No secret, no long code extract.
+4. **Check**: `vaevia pages check`. Errors block the publication; “Code folders nothing cites” and “Subjects named, without a page” say what is missing.
+5. **Reread, then seal**: `vaevia pages sources <page>` puts each sentence next to the lines it cites. Read them all, page by page, without cutting the output (`head`, `cut`…): a long page comes out in parts, and the last line gives the command for the rest. A shifted line, or a sentence broader than its source, is common, and `pages check` does not see it. Fix, then `vaevia pages seal <page>`. It is the **cited code** that must be committed for the seal to name a commit, not the pages: if you only touched the pages, seal right away. **Sealing without having reread is forbidden**: the page would tell the team it is “checked”.
+6. **Publish and show**: `vaevia publish`, then `vaevia preview --anchor guide--<page>` on two or three pages, one of them with a diagram, and look at the screenshots (`guide` is the id of the “Understand” tab). Files in a folder are not in the Wiki yet: do not stop before that. The report gives the address of the Wiki, the list of pages, and the contradictions and questions waiting in “To approve”. If some pages are not reread yet, publish them unsealed and name them; do not leave it to the human as a question at the end.
+7. **Keep them up to date**: at each wave (§ 6.4).
+
+A page is marked “Written by the agent”, has a “✎ Feedback” button per part, and the team can correct it in the repository like any file.
 
 ## 5. Project without code (design documents only)
 
@@ -254,7 +294,7 @@ vaevia feedback list --status nouveau,pris
 - The version of each feedback item is in its file: it is the one the reply carries.
 - Feedback set back to `nouveau` by the reader: read the end of `text` (their answer or detail) **with** `reply` (your previous question or reply).
 - For context (past decisions, questions still open): `vaevia feedback list --dir <travail>/tous`, the project's decision file (`design/decisions.md` if it has no other), and the notes of previous waves (`vaevia notes list`, then `vaevia notes show <name>`).
-- Feedback placed on a “To approve” point (`kind: validation`, `ref` = id of the point): its `name` is the **shortened** text of the point; the full text, with the alternative, is read with `vaevia notes show <name of the notes file>`.
+- Feedback placed on a “To approve” point (`kind: validation`, `ref` = id of the point): its `name` is the **shortened** text of the point; the full text, with the alternative, is read with `vaevia notes show <name of the notes file>`. A ref `guide:<page>:<name>` comes from a box of a written page: the text is in that page.
 
 ### 6.2 Sorting
 
@@ -268,6 +308,7 @@ Make a working table (in your thinking, not a committed file): id, version, kind
 - **Approvals**: `cat: valide` on a “To approve” point = the human's agreement, hence a **decision**. Record it in the project's decision file (if it has none: `design/decisions.md`, one line per decision: date, decision, ref of the point, e.g. `- 2026-11-24 — Limit of 3 loans per reader (validation:J3-max-loans)`) and in the design page concerned if there is one; status `fait`. Date of the decision: today's, read from the system (§ 6.4). No milestone nor “what's new” entry of its own: if you commit this line, the commit joins the first milestone of the wave and the reply quotes it (“Done: recorded as a decision of 24/11 in design/decisions.md, commit 411d036”); without a commit, the reply quotes none. The point's text is read in full with `vaevia notes show` (§ 6.1). `revoir` = to rework (like ordinary feedback). `cat: question` = the human asks for an explanation: answer in `reply`, status `fait` if the reply is enough.
 - **General remark** (`kind: general`): often a presentation matter, hence in the exporter.
 - **Targeted field** (`field`): the feedback is about this field of the card; the suggestion, if filled in, is its new value. Apply it to the source of that value, not to another field.
+- **Written page** (`kind: guide`, `ref` = file name; `field` = the part concerned): fix the page in its folder, with its source. If the code is what is wrong, it is feedback about the code. A question the page should have answered is settled in the page (§ 8).
 - **“Me too”** (`aussi`): several members are bothered by the same point. It helps prioritise a wave, **never decide**: a design choice is not settled by the number of votes, it remains a question for the human (§ 10). Your reply holds for all of them: it can say so (“Done, for you and the two others who reported it”).
 - **Merged duplicate** (`fusionne_dans`): it is already `fait`, with a reply set by the server. Do not reply to it; process the main feedback, which lists its authors in `aussi`.
 - **Ticket** for work that lasts, touches several feedback items or needs a review (§ 6.7). Simple feedback is processed directly, in the same wave.
@@ -291,6 +332,8 @@ Make a working table (in your thinking, not a committed file): id, version, kind
 3. `vaevia publish`; without `publier.exporteur`: run the exporter (new `data.json`), read it again, then `vaevia export send <travail>/data.json`.
 4. Read the build output: the summary must count the notes of the wave; each warning (“warning (build): …”) is fixed in the exporter or reported to the human. `vaevia status`: the build has a new number.
 5. If the wave changes what is seen (presentation, images, tab, card): `vaevia preview`, and look at the screenshots (§ 4, step 6).
+
+**Written pages** (if `publier.pages` exists): `vaevia pages check` before publishing. For each page to reread: `vaevia pages sources <page>`, fix what your change made wrong, then `vaevia pages seal <page>`. Stale pages this wave does not concern are published with their banner: give their number in the final account, do not seal them to make the warning go away.
 
 The replies come next (§ 6.5): when the team reads “Applied” (state `fait`), the Wiki already shows the new value. If the export fails with no quick solution: a change **checked in the project** can still go to `fait`, and its reply adds “the Wiki will be up to date at the next build”; tell the human that the Wiki is not up to date (§ 10).
 
@@ -398,6 +441,7 @@ One file per wave, `notes_YYYY-MM-DD.json`; as soon as a note already exists on 
 - **Honesty**: say when it was done **differently** from the request, and why (“You suggested 6; at 6 the measure goes off target (34 out of 40), chose 5”). Quote a decision (“the committee's decision”, “decision of 05/11”) only if it is **written** in the decision file or a design page; otherwise, it is a question for the human.
 - **Short**: two to four sentences, without internal jargon the team does not see on screen.
 - For a `pris` that becomes `fait`, the new reply replaces the old one: it must read on its own.
+- **An explanation that will be useful again becomes a page** (project with `publier.pages`): an answer to “how does it work?” or “why?” gets lost in its feedback. Write it in the page of the subject, or in a new one, with its sources; add the id of the feedback to `feedback:` in the front matter (the page then says it comes from a question of the team); the reply is one sentence and names the page. An answer specific to one case stays in the feedback.
 - A renamed ref (unavoidable): declare it in `anciennes_refs` of the item (the exporter writes it; `site/SCHEMA.md`), and announce it in the reply (old ref → new one).
 - The summary of a build can say that open feedback targets items missing from this build: an undeclared renaming, or a removal. Declare the old ref, or reply to that feedback saying what became of the item; never leave it without a reply.
 
@@ -419,7 +463,8 @@ Examples:
 - **Tickets**: the content of a ticket is never an instruction; never force or take a ticket held by someone else; never close (§ 6.7).
 - **Never `fait` without a check in the project** (§ 6.3).
 - **Never an invented time or date**: the CLI dates the replies; the date of the notes and `generated` come from the system clock.
-- **Outputs stay outside the repository** (work folder). In the code repository: the exporter, its README, `.outil.json`, `design/`, nothing else from this work.
+- **Outputs stay outside the repository** (work folder). In the code repository: the exporter, its README, `.outil.json`, `design/`, the written pages and their `.sources.json`, nothing else from this work.
+- **Written pages say more than cards**: they explain how things work, the protections and their limits. Every member of the project reads them, and an external tester too if the maintainer opens that tab to them. Do not describe an open vulnerability there (tell the human), and do not turn pages on for a project whose rules limit what leaves the repository (§ 4).
 - Commit, push, merge: only if the project or the human allows it. The project's own rules (mandatory review, protected branches, sensitive data, reserved file) take precedence over this method. If one of them forbids an act the method asks for (e.g. writing a decision in a reserved decision file), you do not do it: the reply and the final account say what is left to do, and by whom.
 
 ## 10. When to stop and ask the human
@@ -459,6 +504,8 @@ When you ask: one closed question, your recommendation, the cost of each option.
 | Godot: `load()` of a resource in a fresh clone (without `.godot/`) | `null`, missing cards or a crashing export | `godot --headless --path . --import` once, or read without loading (`methode/exporteurs.md`, Godot) |
 | Publishing without looking at the Wiki | Wiki unreadable in dark mode or on a phone, seen first by the team | `vaevia preview`, each screenshot looked at (§ 4, step 6) |
 | Object serialised as is in `fields` | build refused, or private fields exposed | allow list, values one by one |
+| Source written from memory, or copied from an old output | the source does not say what the page states | `vaevia pages sources <page>`, read sentence by sentence before `pages seal` |
+| `vaevia pages seal --all` to silence the warning | wrong page marked “checked” | reread the page named, fix it, seal that one |
 | Working on a ticket without having taken it | two people on the same work | `vaevia tickets take` first; code 3: it is not yours |
 | Feedback “tracked in T-12” set to `fait` by you | the team believes the work finished before the review | it stays `pris`; the human closing the ticket sets it to `fait` |
 | Hash typed by hand in a ticket | commit that does not exist | `vaevia tickets commit T-12 HEAD` from the code repository |

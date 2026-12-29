@@ -3,7 +3,7 @@
 // s'agrandit au clic et un clic sur l'image pose un retour à cet endroit, comme une capture d'écran.
 //
 // validerSchema(s, ou) -> [erreurs]      dessinerSchema(s) -> texte SVG
-//   s = { noeuds: [{ id, label, groupe?, note? }], liens: [{ de, vers, poids?, sorte? }] }
+//   s = { noeuds: [{ id, label, groupe?, note? }], liens: [{ de, vers, poids?, sorte?, texte? }] }
 //   Disposition en couches, de haut en bas : un lien va de ce qui utilise (en haut) vers ce qui est utilisé. Les
 //   liens qui ferment une boucle (dépendance circulaire) sont tracés en pointillé, d'une autre couleur. Couleur par
 //   groupe, trait par sorte, épaisseur selon le poids ; légende en bas. Une couche trop large passe sur plusieurs
@@ -38,6 +38,7 @@ function validerSchema(s, ou) {
 		for (const k of ["de", "vers"]) if (!ids.has(l[k])) e.push(tr`${w} : ${k} « ${String(l[k]).slice(0, 60)} » n'est pas un nœud du schéma`);
 		if (l.poids !== undefined && !(typeof l.poids === "number" && l.poids > 0 && Number.isFinite(l.poids))) e.push(tr`${w} : poids : nombre positif attendu`);
 		if (l.sorte !== undefined && (typeof l.sorte !== "string" || l.sorte.length > MAX_TEXTE)) e.push(tr`${w} : sorte : texte de ${MAX_TEXTE} caractères au plus`);
+		if (l.texte !== undefined && (typeof l.texte !== "string" || l.texte.length > MAX_TEXTE)) e.push(tr`${w} : texte : ${MAX_TEXTE} caractères au plus`);
 	}
 	return e;
 }
@@ -49,26 +50,39 @@ const CLAIR = [["#dbeafe", "#2563eb"], ["#dcfce7", "#16a34a"], ["#fef3c7", "#b45
 const SOMBRE = [["#1e3a5f", "#93c5fd"], ["#14402a", "#86efac"], ["#45330c", "#fcd34d"], ["#4a1530", "#f9a8d4"], ["#2e1f5c", "#c4b5fd"], ["#0f3a44", "#67e8f9"], ["#4a1616", "#fca5a5"], ["#2b2f36", "#d1d5db"]];
 const TIRETS = ["", "7 4", "2 3", "10 3 2 3"];
 
-function dessinerSchema(s) {
+// Cadre commun des images : styles clair et sombre, pointes de flèche, fond. Aussi pour les séquences de pages-rendu.js.
+const css = (pal, fond, txt, trait, boucle, bande) => `.f{fill:${fond}}.t{fill:${txt}}.l{stroke:${trait};fill:none}.a{fill:${trait}}.c{stroke:${boucle};fill:none}.ac{fill:${boucle}}.p{fill:${txt};font-size:11px}.v{stroke:${trait};stroke-dasharray:2 4;opacity:.6}.b{fill:${bande};stroke:${trait};stroke-opacity:.35}` +
+	pal.map(([f, b], k) => `.g${k}{fill:${f};stroke:${b}}`).join("");
+function cadreSvg(L, H, contenu) {
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(L)}" height="${Math.round(H)}" viewBox="0 0 ${Math.round(L)} ${Math.round(H)}" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13">` +
+		`<style>${css(CLAIR, "#ffffff", "#111827", "#6b7280", "#dc2626", "#f3f4f8")}@media (prefers-color-scheme: dark){${css(SOMBRE, "#111827", "#f3f4f6", "#9ca3af", "#f87171", "#1a2133")}}</style>` +
+		`<defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="a" d="M0 0L10 5L0 10z"/></marker>` +
+		`<marker id="mc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ac" d="M0 0L10 5L0 10z"/></marker></defs>` +
+		`<rect class="f" width="100%" height="100%"/>${contenu}</svg>`;
+}
+
+// o.flux : un enchaînement d'étapes (schéma d'une page rédigée) ; un retour en arrière y est normal, pas une dépendance circulaire.
+function dessinerSchema(s, { flux = false } = {}) {
 	const noeuds = s.noeuds.map((n, i) => ({ ...n, i })), par = new Map(noeuds.map(n => [n.id, n]));
 	// Liens : fusion des doublons (poids additionnés), boucles sur soi ignorées.
 	const fusion = new Map();
 	for (const l of s.liens || []) {
 		if (l.de === l.vers) continue;
-		const k = `${l.de}\u0000${l.vers}\u0000${l.sorte || ""}`;
-		const x = fusion.get(k) || { de: l.de, vers: l.vers, sorte: l.sorte || "", poids: 0 };
+		const k = `${l.de}\u0000${l.vers}\u0000${l.sorte || ""}\u0000${l.texte || ""}`;
+		const x = fusion.get(k) || { de: l.de, vers: l.vers, sorte: l.sorte || "", texte: l.texte || "", pointille: !!l.pointille, poids: 0 };
 		x.poids += typeof l.poids === "number" ? l.poids : 1; fusion.set(k, x);
 	}
 	const liens = [...fusion.values()];
 	const succ = new Map(noeuds.map(n => [n.id, []]));
 	for (const l of liens) succ.get(l.de).push(l.vers);
 	// Boucles : parcours en profondeur, en partant des nœuds que rien n'utilise ; un lien vers un nœud en cours de
-	// visite ferme une boucle : il est retourné pour la disposition et tracé en pointillé.
+	// visite ferme une boucle : il est retourné pour la disposition et tracé en pointillé. Un enchaînement sans début net
+	// part de la première étape écrite.
 	const entrants = new Map(noeuds.map(n => [n.id, 0]));
 	for (const l of liens) entrants.set(l.vers, entrants.get(l.vers) + 1);
 	const etat = new Map(), retour = new Set();
 	const visiter = u => { etat.set(u, 1); for (const v of succ.get(u)) { if (etat.get(v) === 1) retour.add(u + "\u0000" + v); else if (!etat.get(v)) visiter(v); } etat.set(u, 2); };
-	for (const n of [...noeuds].sort((a, b) => entrants.get(a.id) - entrants.get(b.id) || a.i - b.i)) if (!etat.get(n.id)) visiter(n.id);
+	for (const n of [...noeuds].sort((a, b) => (flux ? !!entrants.get(a.id) - !!entrants.get(b.id) : entrants.get(a.id) - entrants.get(b.id)) || a.i - b.i)) if (!etat.get(n.id)) visiter(n.id);
 	const dag = liens.map(l => retour.has(l.de + "\u0000" + l.vers) ? { de: l.vers, vers: l.de } : { de: l.de, vers: l.vers });
 	// Couches : chemin le plus long depuis le haut (ordre topologique).
 	const couche = new Map(noeuds.map(n => [n.id, 0])), degre = new Map(noeuds.map(n => [n.id, 0])), sorties = new Map(noeuds.map(n => [n.id, []]));
@@ -76,12 +90,24 @@ function dessinerSchema(s) {
 	const file = noeuds.filter(n => !degre.get(n.id)).map(n => n.id);
 	while (file.length) { const u = file.shift(); for (const v of sorties.get(u)) { couche.set(v, Math.max(couche.get(v), couche.get(u) + 1)); degre.set(v, degre.get(v) - 1); if (!degre.get(v)) file.push(v); } }
 	const nbCouches = Math.max(0, ...couche.values()) + 1;
-	const couches = Array.from({ length: nbCouches }, (_, c) => noeuds.filter(n => couche.get(n.id) === c).sort((a, b) => String(a.groupe || "").localeCompare(String(b.groupe || "")) || a.label.localeCompare(b.label)));
+	// Enchaînement : un lien qui saute des couches garde un passage dans chacune (nœud fictif), au lieu de filer derrière
+	// une boîte. Pas pour un schéma d'imports, où des centaines de liens l'élargiraient sans fin.
+	const passages = [];
+	let voies = dag;
+	if (flux) {
+		voies = [];
+		dag.forEach((l, k) => {
+			let de = l.de; liens[k].par = [];
+			for (let c = couche.get(l.de) + 1; c < couche.get(l.vers); c++) { const p = { id: `\u0000${k}:${c}`, label: "", fictif: true, w: 14, h: 34 }; couche.set(p.id, c); passages.push(p); liens[k].par.push(p); voies.push({ de, vers: p.id }); de = p.id; }
+			voies.push({ de, vers: l.vers });
+		});
+	}
+	const couches = Array.from({ length: nbCouches }, (_, c) => [...noeuds, ...passages].filter(n => couche.get(n.id) === c).sort((a, b) => String(a.groupe || "").localeCompare(String(b.groupe || "")) || a.label.localeCompare(b.label)));
 	// Ordre dans chaque couche : barycentre des voisins de la couche d'au-dessus, puis d'en dessous (4 passes).
 	const pos = new Map();
 	const noter = () => couches.forEach(c => c.forEach((n, k) => pos.set(n.id, k)));
 	noter();
-	const voisins = (id, haut) => dag.filter(l => haut ? l.vers === id : l.de === id).map(l => pos.get(haut ? l.de : l.vers));
+	const voisins = (id, haut) => voies.filter(l => haut ? l.vers === id : l.de === id).map(l => pos.get(haut ? l.de : l.vers));
 	for (let p = 0; p < 4; p++) {
 		const haut = p % 2 === 0;
 		for (const c of haut ? couches.slice(1) : couches.slice(0, -1).reverse()) {
@@ -99,7 +125,7 @@ function dessinerSchema(s) {
 		n.w = Math.min(280, Math.max(96, Math.round(7.2 * Math.max(n.lbl.length, n.nt.length * 0.85)) + 28)); n.h = n.nt ? 48 : 34;
 		n.g = groupes.indexOf(n.groupe || "") % CLAIR.length;
 	}
-	const ECART_X = 22, ECART_Y = 64, MARGE = 24;
+	const ECART_X = 22, ECART_Y = flux && liens.some(l => l.texte) ? 84 : 64, MARGE = 24;   // place des textes, hors des pointes de flèche
 	// Largeur des rangées : 1240 px, ou plus quand il y a beaucoup de nœuds, pour que le schéma garde à peu près les
 	// proportions d'un écran (16:10) au lieu de s'allonger en hauteur et d'être réduit jusqu'à l'illisible.
 	const LARGEUR_MAX = Math.round(Math.max(1240, Math.sqrt(1.6 * (48 + ECART_Y) * noeuds.reduce((a, n) => a + n.w + ECART_X, 0))));
@@ -118,7 +144,7 @@ function dessinerSchema(s) {
 	const legende = [
 		...(groupes.length > 1 ? groupes : []).filter(g => g).map((g, k) => ({ g: groupes.indexOf(g) % CLAIR.length, t: coupe(g, 30) })),
 		...(sortes.length > 1 || sortes[0] ? sortes.map((so, k) => ({ trait: TIRETS[k % TIRETS.length], t: coupe(so || "lien", 30) })) : []),
-		...(retour.size ? [{ boucle: true, t: tr("dépendance circulaire") }] : []),
+		...(retour.size && !flux ? [{ boucle: true, t: tr("dépendance circulaire") }] : []),
 	];
 	// Légende sur autant de lignes qu'il faut, sous le schéma.
 	let lx = MARGE, ly = 0;
@@ -130,24 +156,35 @@ function dessinerSchema(s) {
 	const hautLegende = legende.length ? 10 + 22 * (ly + 1) : 0;
 	const H = y - ECART_Y + MARGE + hautLegende;
 	const o = [];
-	o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(L)}" height="${Math.round(H)}" viewBox="0 0 ${Math.round(L)} ${Math.round(H)}" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13">`);
-	const css = (pal, fond, txt, trait, boucle) => `.f{fill:${fond}}.t{fill:${txt}}.l{stroke:${trait};fill:none}.a{fill:${trait}}.c{stroke:${boucle};fill:none}.ac{fill:${boucle}}.p{fill:${txt};font-size:11px}` +
-		pal.map(([f, b], k) => `.g${k}{fill:${f};stroke:${b}}`).join("");
-	o.push(`<style>${css(CLAIR, "#ffffff", "#111827", "#6b7280", "#dc2626")}@media (prefers-color-scheme: dark){${css(SOMBRE, "#111827", "#f3f4f6", "#9ca3af", "#f87171")}}</style>`);
-	o.push(`<defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="a" d="M0 0L10 5L0 10z"/></marker>` +
-		`<marker id="mc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ac" d="M0 0L10 5L0 10z"/></marker></defs>`);
-	o.push(`<rect class="f" width="100%" height="100%"/>`);
+	const textes = [];
 	const max = Math.max(1, ...liens.map(l => l.poids));
 	for (const l of liens) {
-		const a = par.get(l.de), b = par.get(l.vers), boucle = retour.has(l.de + "\u0000" + l.vers);
+		const a = par.get(l.de), b = par.get(l.vers), inverse = retour.has(l.de + "\u0000" + l.vers), boucle = inverse && !flux;
 		const bas = b.y >= a.y + a.h;   // vers une rangée plus basse : du bas de a au haut de b ; sinon l'inverse
-		const dx = boucle ? 10 : 0;   // un lien de boucle, décalé : il ne recouvre pas le lien en sens inverse
+		// Un lien de boucle, décalé : il ne recouvre pas le lien en sens inverse. Dans un enchaînement, aller et retour ont
+		// chacun leur côté, pour que leurs textes tiennent côte à côte.
+		const allerRetour = flux && liens.some(x => x.de === l.vers && x.vers === l.de), dx = allerRetour ? (inverse ? 1 : -1) * Math.min(a.w, b.w) / 4 : inverse ? 10 : 0;
 		const x1 = a.x + a.w / 2 + dx, y1 = bas ? a.y + a.h : a.y, x2 = b.x + b.w / 2 + dx, y2 = bas ? b.y : b.y + b.h;
-		const dy = (y2 - y1) / 2;
 		const ep = (1 + 2.5 * Math.log(l.poids) / Math.log(max + 1)).toFixed(2);
-		const tirets = boucle ? "6 4" : TIRETS[sortes.indexOf(l.sorte) % TIRETS.length];
-		o.push(`<path class="${boucle ? "c" : "l"}" stroke-width="${ep}"${tirets ? ` stroke-dasharray="${tirets}"` : ""} marker-end="url(#${boucle ? "mc" : "m"})" d="M${x1.toFixed(1)} ${y1.toFixed(1)}C${x1.toFixed(1)} ${(y1 + dy).toFixed(1)} ${x2.toFixed(1)} ${(y2 - dy).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"/>`);
-		if (l.poids > 1) o.push(`<text class="p" x="${((x1 + x2) / 2 + 4).toFixed(1)}" y="${((y1 + y2) / 2).toFixed(1)}">${esc(String(Math.round(l.poids * 100) / 100))}</text>`);
+		const tirets = boucle || l.pointille ? "6 4" : TIRETS[sortes.indexOf(l.sorte) % TIRETS.length];
+		// Par les passages, de haut en bas (de bas en haut pour un retour) : une courbe entre deux couches, un trait droit dans une couche.
+		let d = `M${x1.toFixed(1)} ${y1.toFixed(1)}`, px = x1, py = y1, milieu = null;
+		const courbe = (x, y) => { const e = (y - py) / 2; milieu ||= [(px + x) / 2, (py + y) / 2, px, py, x, y]; d += `C${px.toFixed(1)} ${(py + e).toFixed(1)} ${x.toFixed(1)} ${(y - e).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`; px = x; py = y; };
+		for (const p of inverse ? [...(l.par || [])].reverse() : l.par || []) { const x = p.x + p.w / 2; courbe(x, bas ? p.y : p.y + p.h); py = bas ? p.y + p.h : p.y; d += `V${py.toFixed(1)}`; }
+		courbe(x2, y2);
+		o.push(`<path class="${boucle ? "c" : "l"}" stroke-width="${ep}"${tirets ? ` stroke-dasharray="${tirets}"` : ""} marker-end="url(#${boucle ? "mc" : "m"})" d="${d}"/>`);
+		if (l.texte) { const cote = allerRetour ? (inverse ? 12 : -12) : inverse ? 14 : 0; textes.push([l.texte, milieu[0] + cote, milieu[1], u => [milieu[2] + (milieu[4] - milieu[2]) * (3 * u * u - 2 * u ** 3) + cote, milieu[3] + (milieu[5] - milieu[3]) * (1.5 * u * (1 - u) + u ** 3)]]); }
+		else if (l.poids > 1) o.push(`<text class="p" x="${(milieu[0] + 4).toFixed(1)}" y="${milieu[1].toFixed(1)}">${esc(String(Math.round(l.poids * 100) / 100))}</text>`);
+	}
+	// Texte d'un lien, sur un fond, par-dessus les traits. Place prise : il glisse le long de sa flèche, sinon il descend.
+	const poses = [];
+	for (const [v, x0, y, sur] of textes) {
+		const c = coupe(v, 40), w = Math.round(6.4 * c.length) + 10; let x = x0, yy = y;
+		const pris = (a, b) => poses.some(p => Math.abs(p[1] - b) < 16 && Math.abs(p[0] - a) < (p[2] + w) / 2);
+		if (flux && pris(x, yy)) for (const u of [0.38, 0.62, 0.28, 0.72]) { const [a, b] = sur(u); if (!pris(a, b)) { x = a; yy = b; break; } }
+		while (pris(x, yy)) yy += 17;
+		poses.push([x, yy, w]);
+		o.push(`<rect class="f" x="${(x - w / 2).toFixed(1)}" y="${(yy - 8).toFixed(1)}" width="${w}" height="16" rx="3"/><text class="p" x="${x.toFixed(1)}" y="${(yy + 4).toFixed(1)}" text-anchor="middle">${esc(c)}</text>`);
 	}
 	for (const n of noeuds) {
 		o.push(`<rect class="g${n.g}" x="${n.x.toFixed(1)}" y="${n.y.toFixed(1)}" width="${n.w}" height="${n.h}" rx="6" stroke-width="1.5"/>`);
@@ -161,10 +198,10 @@ function dessinerSchema(s) {
 		else o.push(`<path class="${e.boucle ? "c" : "l"}" stroke-width="2"${e.boucle ? ` stroke-dasharray="6 4"` : e.trait ? ` stroke-dasharray="${e.trait}"` : ""} d="M${x} ${yl - 3}H${x + 22}"/>`);
 		o.push(`<text class="t" x="${x + e.dx}" y="${yl + 1}" font-size="12">${esc(e.t)}</text>`);
 	}
-	o.push("</svg>");
-	return o.join("");
+	return cadreSvg(L, H, o.join(""));
 }
 
-const imageSchema = s => "data:image/svg+xml;base64," + Buffer.from(dessinerSchema(s), "utf8").toString("base64");
+const enImage = svg => "data:image/svg+xml;base64," + Buffer.from(svg, "utf8").toString("base64");
+const imageSchema = (s, o) => enImage(dessinerSchema(s, o)), svgImage = (L, H, contenu) => enImage(cadreSvg(L, H, contenu));
 
-module.exports = { validerSchema, dessinerSchema, imageSchema, MAX_NOEUDS, MAX_LIENS };
+module.exports = { validerSchema, dessinerSchema, imageSchema, svgImage, COULEURS: CLAIR.length, MAX_NOEUDS, MAX_LIENS };

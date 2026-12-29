@@ -216,12 +216,13 @@ export function ficheDuDernierBuild(racineProjets: string, site: string, projet:
 }
 
 // Étape 3.9, E2 : onglets du dernier build ({ id, label }), pour choisir ceux d'un testeur ; [] sans build lisible.
-export function ongletsDuDernierBuild(racineProjets: string, projet: string): { id: string; label: string }[] {
+// pages : onglet de pages rédigées, qui explique le fonctionnement interne ; l'interface le dit avant de l'ouvrir.
+export function ongletsDuDernierBuild(racineProjets: string, projet: string): { id: string; label: string; pages?: true }[] {
 	const n = dernierBuild(racineProjets, projet);
 	if (!n) return [];
 	try {
 		const d = JSON.parse(fs.readFileSync(path.join(dossierBuilds(racineProjets, projet), String(n), "data.json"), "utf8"));
-		return Array.isArray(d.tabs) ? d.tabs.filter((t: { id?: unknown }) => typeof t?.id === "string").map((t: { id: string; label?: unknown }) => ({ id: t.id, label: typeof t.label === "string" ? t.label : t.id })) : [];
+		return Array.isArray(d.tabs) ? d.tabs.filter((t: { id?: unknown }) => typeof t?.id === "string").map((t: { id: string; label?: unknown; pages?: unknown }) => ({ id: t.id, label: typeof t.label === "string" ? t.label : t.id, ...(t.pages === true ? { pages: true as const } : {}) })) : [];
 	} catch { return []; }
 }
 

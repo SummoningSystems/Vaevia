@@ -29,6 +29,7 @@ import { COMMANDES_PUBLIER, envoyerBuild, lignesBuild, envoyerNote, lireNoteLoca
 import { COMMANDES_INSTALLER } from "./installer.ts";
 import { COMMANDES_VEILLE } from "./veille.ts";
 import { COMMANDES_APERCU } from "./apercu.ts";
+import { COMMANDES_PAGES } from "./pages.ts";
 import { COMMANDES_EXPORTEUR } from "./exporteur.ts";
 import { COMMANDES_MCP } from "./mcp.ts";
 import { COMMANDES_EXECUTABLE, executablesDuProjet } from "./executable.ts";
@@ -565,8 +566,11 @@ const COMMANDES: Commande[] = [
 		options: {}, positionnels: [1, 1],
 		faire: async (ctx, pos) => {
 			const fichier = path.resolve(ctx.cwd, pos[0]);
-			const { brut } = lireJsonFichier(fichier, "data.json");
+			const { brut, valeur } = lireJsonFichier(fichier, "data.json");
 			const cfg = chargerConfig(ctx), jeton = jetonPour(ctx, cfg);
+			// Les pages rédigées sont ajoutées par « vaevia publish » : un data.json envoyé seul les retirerait du Wiki.
+			const pub = lireFichierConfig(cfg.chemin).publier as { pages?: unknown } | undefined;
+			if (pub?.pages && !(valeur as { tabs?: { pages?: unknown }[] })?.tabs?.some?.(t => t?.pages === true)) ctx.stderr(tr("attention : ce data.json n'a pas les pages rédigées de « publier.pages », elles disparaissent du Wiki ; « vaevia publish » les ajoute"));
 			const r = await envoyerBuild(ctx, cfg, jeton, brut, fichier);
 			emettre(ctx, r, lignesBuild(r));
 			return CODES.ok;
@@ -906,8 +910,10 @@ COMMANDES.splice(1, 0, ...COMMANDES_APPAIRAGE);
 COMMANDES.splice(COMMANDES.findIndex(c => c.nom === "importer-artifact"), 0, ...COMMANDES_PUBLIER);
 // apercu juste après publier (étape 3.6).
 COMMANDES.splice(COMMANDES.findIndex(c => c.nom === "publier") + 1, 0, ...COMMANDES_APERCU);
+// Pages rédigées (29/12/2026) : après apercu.
+COMMANDES.splice(COMMANDES.findIndex(c => c.nom === "apercu") + 1, 0, ...COMMANDES_PAGES);
 // Étape 3.9 : kit d'exporteurs de départ (G6), serveur MCP (G7).
-COMMANDES.splice(COMMANDES.findIndex(c => c.nom === "apercu") + 1, 0, ...COMMANDES_EXPORTEUR);
+COMMANDES.splice(COMMANDES.findIndex(c => c.nom === "pages sceller") + 1, 0, ...COMMANDES_EXPORTEUR);
 COMMANDES.push(...COMMANDES_MCP);
 // Étape 3.10 : logiciels à lancer (décision 3 de l'étape 3.6), juste après le kit d'exporteurs.
 COMMANDES.splice(COMMANDES.findIndex(c => c.nom === "exporteur") + 1, 0, ...COMMANDES_EXECUTABLE);

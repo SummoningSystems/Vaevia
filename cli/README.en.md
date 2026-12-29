@@ -39,6 +39,9 @@ To connect only a machine, for a repository that is already set up: `vaevia conn
 | `vaevia feedback reply --batch <file.json>` | answers several items, all or nothing |
 | `vaevia publish` | runs the exporter and publishes the Wiki |
 | `vaevia preview` | takes screenshots of the published Wiki, for the agent to look at |
+| `vaevia pages check` | checks the written pages: broken links and sources, pages to reread because their code changed, contradictions |
+| `vaevia pages sources <page>` | puts each sentence of a page next to the lines of code it cites |
+| `vaevia pages seal` | records that pages were reread against today's code |
 | `vaevia tickets list` | tickets, by status |
 | `vaevia progress` | state set by the team on each card |
 | `vaevia method` | the method the agent follows |

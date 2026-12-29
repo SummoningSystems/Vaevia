@@ -42,6 +42,12 @@ describe("E2 : testeurs externes", () => {
 	test("invitation : onglets du dernier build (au moins un) et durée de 1 à 90 jours ; refusée à un contributeur", async () => {
 		const m = await appel(u, "/api/p/jardin/membres", { cookie: maud });
 		assert.deepEqual(m.corps.onglets_wiki.map((o: { id: string }) => o.id), ["plantes", "ecrans", "regles"]);
+		assert.ok(m.corps.onglets_wiki.every((o: { pages?: boolean }) => o.pages === undefined), "pages : seulement sur un onglet de pages rédigées");
+		await appel(u, "/__test/projet", { corps: { id: "guide", titre: "Guide" } });
+		const chef = await session(u, "guide", "chef", "mainteneur", "Chef");
+		const avecPages = await appel(u, "/api/p/guide/builds", { cookie: chef, corps: { title: "G", generated: new Date().toISOString(), kinds: { guide: "Page" }, tabs: [{ id: "guide", label: "Comprendre", pages: true, sections: [{ id: "a", title: "A", items: [{ id: "vue", kind: "guide", name: "Vue", page: "# Vue\n\nBonjour." }] }] }] } });
+		assert.equal(avecPages.status, 201, avecPages.texte);
+		assert.deepEqual((await appel(u, "/api/p/guide/membres", { cookie: chef })).corps.onglets_wiki, [{ id: "guide", label: "Comprendre", pages: true }]);
 		for (const c of [{ role: "testeur" }, { role: "testeur", onglets: [] }, { role: "testeur", onglets: ["inconnu"] }, { role: "testeur", onglets: ["plantes"], jours: 0 },
 			{ role: "testeur", onglets: ["plantes"], jours: 91 }, { role: "contributeur", onglets: ["plantes"] }])
 			assert.equal((await appel(u, "/api/p/jardin/invitations", { cookie: maud, corps: c })).status, 400, JSON.stringify(c));

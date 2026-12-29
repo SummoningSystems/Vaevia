@@ -121,6 +121,7 @@ export const AIDE_EN: Record<string, AideEn> = {
 			"Notes (notes_*.json in the folder): sent if absent from the server, skipped if identical, reported without replacing if different (vaevia notes send <f> --replace, on a human's decision). " +
 			"Exporter: run without a shell in the folder of .outil.json, {data} = absolute path of data.json in the work folder (outside the repository), 10 min at most; its output goes to stderr; on Windows a .cmd or .bat is refused (run node or an .exe). " +
 			"Non-zero code, or data.json missing or unreadable: exit 1, nothing is sent. Then sent as by « vaevia export send ». Without publier.exporteur: exit 1 and what to do. " +
+			"Written pages: with « publier.pages » (a folder of .md files, e.g. \"docs/wiki\"), they are added to data.json after the exporter, as the first tab (vaevia pages check). " +
 			"Trust: publish runs a command written in the repository (like npm run); do not publish from a repository whose .outil.json you have not read. " +
 			"CI (« publieur » token in VAEVIA_TOKEN or OUTIL_JETON): --no-notes (no notes sent) and --if-changed (nothing sent if data.json is identical to the last build; « inchangé », exit 0). Examples: docs/ci/.",
 		exemple: "vaevia publish --json\n  vaevia publish --if-changed --no-notes --json   (in a CI)",
@@ -136,6 +137,27 @@ export const AIDE_EN: Record<string, AideEn> = {
 			"The token only goes in the request header; the browser only sees the local file, under the server's CSP copied into a <meta> (no unhashed script, no network, no other local file); any request outside the file is refused, and a screenshot taken after a redirect is removed (warning). " +
 			"With --json: { build, page, html, dossier, navigateur, captures: [{ nom, chemin, largeur, theme }], controles, avertissements }.",
 		exemple: "vaevia preview --json\n  vaevia preview --anchor objets",
+	},
+	"pages verifier": {
+		usage: "vaevia pages check [--json]",
+		resume: "checks the written pages without writing anything: broken links, vanished sources, pages whose code changed, contradictions, topics without a page",
+		detail: "Pages: the .md files of the « publier.pages » folder of .outil.json (METHODE § 4, « Written pages »). Errors (exit 1, « vaevia publish » would refuse): quoted file or lines not found, link to an unknown page, unreadable title or citation. " +
+			"To reread: the quoted code changed since « vaevia pages seal »; reread the page, fix it, then seal it. Moved lines: the numbers follow by themselves. " +
+			"To note: pages without a source or a link, [[…]] topics without a page, pages naming another one without a link, code folders nothing quotes.",
+		exemple: "vaevia pages check --json",
+	},
+	"pages sources": {
+		usage: "vaevia pages sources <page> [--part N] [--json]",
+		resume: "puts each sentence of a written page next to the lines of code it quotes, to reread it before sealing",
+		detail: "« vaevia pages check » sees that a source exists, not that it says what the page claims: this rereading does. For each citation: the sentence, then the quoted lines as they are today (60 at most per citation), and their state since the last seal. A long page comes out in parts, each short enough to be read whole: the last line gives the command for the rest. Read only.",
+		exemple: "vaevia pages sources sessions\n  vaevia pages sources sessions --part 2",
+	},
+	"pages sceller": {
+		usage: "vaevia pages seal [<page> …] [--all] [--json]",
+		resume: "records that written pages were reread against today's code: fingerprint of the quoted lines, date and commit, in <folder>/.sources.json (to commit)",
+		detail: "Without argument: pages never sealed, added citations and moved lines (numbers rewritten in the page). A page to reread is named (vaevia pages seal sessions), once reread against the code and fixed; --all: every page, if they were all reread. " +
+			"To reread: vaevia pages sources <page>. Sealing without rereading hides a wrong page: that is the one forbidden use. A page with an error is not sealed (exit 1). No Git operation.",
+		exemple: "vaevia pages seal\n  vaevia pages seal sessions",
 	},
 	"exporteur": {
 		usage: "vaevia exporter <data|markdown|code> [--force] [--json]",

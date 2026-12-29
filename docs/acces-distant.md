@@ -62,7 +62,7 @@ Ce fichier n'est pas secret : c'est la clé privée qui l'est, et elle reste dan
 ## Ce qu'il faut savoir avant d'ouvrir
 
 - **Les liens d'invitation et d'entrée deviennent joignables depuis Internet.** Un lien d'invitation vaut 7 jours au plus, une fois. Le lien d'entrée sur l'hôte des pages vaut 60 s, une fois, et n'est pas lié au navigateur (écart 27 de l'étape 3). Envoyer les invitations par un canal privé.
-- **Sauvegardes.** Activer la sauvegarde (Administration → Sauvegarde ; volume `wdd-sauvegardes`), et sauvegarder aussi le volume `wdd-caddy` (certificats, autorité interne). Pour restaurer sous Docker, le serveur doit être arrêté :
+- **Sauvegardes.** Activer la sauvegarde (Administration → Sauvegarde ; volume `wdd-sauvegardes`), et sauvegarder aussi le volume `wdd-caddy` (certificats, autorité interne). Une sauvegarde se garde comme un secret : les jetons et les sessions y sont hachés, mais le secret du webhook de la forge et l'adresse de la messagerie y sont en clair. Si une copie se perd, renouveler ces deux-là. Pour restaurer sous Docker, le serveur doit être arrêté :
 
   ```sh
   docker compose stop wdd

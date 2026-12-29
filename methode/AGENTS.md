@@ -12,6 +12,7 @@ Repères pour ce dépôt :
 - configuration : `.outil.json` à la racine (serveur, projet, publier ; jamais de jeton) ;
 - publier le Wiki : `vaevia publish` (notes datées, exporteur `publier.exporteur`, envoi ; sortie de l'exporteur hors du dépôt) ;
 - créer ou refaire le Wiki (« refais le cadrage du wiki », « ajoute les icônes ») : section « Créer ou refaire le Wiki » de la méthode ; le voir : `vaevia preview`, puis regarder les captures ;
+- pages rédigées du Wiki (« explique dans le Wiki comment ça marche » ; `publier.pages` de `.outil.json`, méthode § 4) : des `.md` commités avec le code, relus, scellés et publiés ; après un changement du code qu'elles citent, `vaevia pages check`, relire (`vaevia pages sources <page>`), corriger, `vaevia pages seal <page>` ;
 - pages de design (projet nouveau) : `design/`, décisions dans `design/decisions.md` ;
 - vérifier sans écrire dans les données : `<à compléter par l'agent : commandes de test du projet, sans effet sur ses données>`.
 

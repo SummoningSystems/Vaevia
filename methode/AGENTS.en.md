@@ -12,6 +12,7 @@ Landmarks for this repository:
 - configuration: `.outil.json` at the root (`serveur`, `projet`, `publier`; never a token);
 - publish the Wiki: `vaevia publish` (dated notes, exporter `publier.exporteur`, upload; the exporter's output stays outside the repository);
 - create or redo the Wiki (“redo the framing of the wiki”, “add the icons”): section “Creating or redoing the Wiki” of the method; to see it: `vaevia preview`, then look at the screenshots;
+- written pages of the Wiki (“explain in the Wiki how it works”; `publier.pages` in `.outil.json`, method § 4): `.md` files committed with the code, reread, sealed and published; after a change to the code they cite, `vaevia pages check`, reread (`vaevia pages sources <page>`), fix, `vaevia pages seal <page>`;
 - design pages (new project): `design/`, decisions in `design/decisions.md`;
 - check without writing to the data: `<to be completed by the agent: the project's test commands, without effect on its data>`.
 

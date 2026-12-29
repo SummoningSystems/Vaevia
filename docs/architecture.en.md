@@ -49,13 +49,14 @@ On **the machine where the code is**. The exporter calls the project's real func
 ## 4. The design repository (one per project, separate from the code)
 
 ```
-design/            Markdown pages; YAML header: stable id, title, status, origin, owner
-decisions/         one decision per file: date, context, choice, alternatives, original feedback
 notes/             notes_<date>.json (What's new, Measures, To approve)
 retours/<id>.json  one file per feedback item, replies included
 tickets/<id>.md    one ticket per file; status = Kanban column; linked feedback, pages and commits
 site.json          settings: title, tabs, kinds, types of feedback, language
+suivi.json         progress per card, when it is turned on
 ```
+
+Written pages are not here. Those that explain the project (`docs/wiki/`, the “Understand” tab) live in the **code repository**, committed with the code they quote; those of a project without code (`design/`, decisions included) live in the project's repository too.
 
 One file per feedback item and per ticket: two simultaneous writes never touch the same file, so there is no merge conflict.
 
@@ -77,8 +78,9 @@ Writes are serialised by a queue. The only lock that people see is **taking a ti
 |---|---|
 | reader | read |
 | contributor | write feedback; edit or delete **their own**; add a detail to someone else's |
-| maintainer | decide the “To approve” points, change statuses, manage tickets, members and tokens |
-| agent | read; answer feedback (status, reply); push builds; take a ticket |
+| maintainer | decide the “To approve” points, assign a feedback item to someone, merge duplicates, manage tickets, members and tokens; not change by hand the status of someone else's feedback: the agent's reply carries it |
+| tester | see only the tabs opened to them, for a limited time, and their own feedback |
+| agent | read; answer feedback (status, reply); publish the Wiki; take a ticket; never close one |
 | admin | users, invitations, projects |
 
 People join by an invitation link. Nobody needs a Git account.

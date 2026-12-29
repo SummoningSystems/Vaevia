@@ -29,7 +29,7 @@ export const FICHIER_EMPREINTE = "EMPREINTE";
 export function fichiersCli(racine = RACINE_OUTIL): string[] | null {
 	const cli = path.join(racine, "cli");
 	if (!fs.existsSync(path.join(cli, "outil.ts"))) return null;
-	const r: string[] = ["VERSION", "LICENSE", "site/valider-notes.js", "site/changements.js", "site/langue.js", "site/en.js"].filter(f => fs.existsSync(path.join(racine, f)));
+	const r: string[] = ["VERSION", "LICENSE", "site/valider-notes.js", "site/changements.js", "site/pages.js", "site/pages-rendu.js", "site/schema-svg.js", "site/langue.js", "site/en.js"].filter(f => fs.existsSync(path.join(racine, f)));
 	for (const f of fs.readdirSync(cli, { withFileTypes: true })) if (f.isFile()) r.push("cli/" + f.name);
 	const parcourir = (rel: string) => {
 		for (const f of fs.readdirSync(path.join(racine, rel), { withFileTypes: true })) {

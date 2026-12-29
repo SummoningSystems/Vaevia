@@ -21,6 +21,8 @@ COPY site/build.js site/build.js
 COPY site/valider-notes.js site/valider-notes.js
 COPY site/changements.js site/changements.js
 COPY site/schema-svg.js site/schema-svg.js
+COPY site/pages.js site/pages.js
+COPY site/pages-rendu.js site/pages-rendu.js
 COPY site/langue.js site/langue.js
 COPY site/en.js site/en.js
 COPY site/gabarit site/gabarit

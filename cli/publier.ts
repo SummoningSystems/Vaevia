@@ -7,6 +7,8 @@
 // "notes": "tools/site-retours" }. Étapes : notes (absentes envoyées, identiques sautées, différentes en
 // avertissement, jamais remplacées) ; exporteur (sans shell, dans le dossier de .outil.json, {data} = data.json du
 // dossier de travail, 10 min au plus) ; envoi de data.json ; adresse du Wiki.
+// Pages rédigées (29/12/2026, pages.ts) : avec « publier.pages », les .md de ce dossier sont ajoutés à data.json après
+// l'exporteur, en premier onglet.
 // Confiance : .outil.json est commité, donc publier lance une commande écrite dans le dépôt (comme « npm run ») : ne
 // pas publier depuis un dépôt dont on n'a pas relu .outil.json.
 import { tr } from "./langue.ts";
@@ -21,6 +23,8 @@ import {
 } from "./commun.ts";
 import type { Contexte, Commande, Config } from "./commun.ts";
 import { NOM_EXECUTABLE, resoudreExecutable } from "./executable.ts";
+import { attacherPages, lireConfigPages } from "./pages.ts";
+import type { BilanPages, ConfigPages } from "./pages.ts";
 
 // Empreinte des données sans la date d'export : même module que le serveur (site/changements.js).
 const reglesChangements = createRequire(import.meta.url)(path.join(import.meta.dirname, "..", "site", "changements.js")) as { empreinteDonnees: (d: unknown) => string };
@@ -92,13 +96,13 @@ export async function synchroniserNotes(ctx: Contexte, cfg: Config, jeton: strin
 }
 
 // --- Configuration « publier » de .outil.json ----------------------------------------------------------------------------
-export type ConfigPublier = { exporteur: string[] | null; notes: string | null };
+export type ConfigPublier = { exporteur: string[] | null; notes: string | null; pages: ConfigPages | null };
 const CONTROLE = /[\u0000-\u001f\u007f]/;
 export function lireConfigPublier(ctx: Contexte, chemin: string, v: unknown): ConfigPublier {
-	if (v === undefined || v === null) return { exporteur: null, notes: null };
+	if (v === undefined || v === null) return { exporteur: null, notes: null, pages: null };
 	if (typeof v !== "object" || Array.isArray(v)) throw erreur(tr`${chemin} : « publier » doit être un objet { "exporteur": [...], "notes": "..." }`);
 	const p = v as Record<string, unknown>;
-	for (const k of Object.keys(p)) if (k !== "exporteur" && k !== "notes") ctx.stderr(tr`attention : ${chemin} : clé inconnue « publier.${coupe(k, 40)} » ignorée (connues : exporteur, notes)`);
+	for (const k of Object.keys(p)) if (k !== "exporteur" && k !== "notes" && k !== "pages") ctx.stderr(tr`attention : ${chemin} : clé inconnue « publier.${coupe(k, 40)} » ignorée (connues : exporteur, notes, pages)`);
 	let exporteur: string[] | null = null, notes: string | null = null;
 	if (p.exporteur !== undefined) {
 		const e = p.exporteur;
@@ -111,7 +115,7 @@ export function lireConfigPublier(ctx: Contexte, chemin: string, v: unknown): Co
 			throw erreur(tr`${chemin} : « publier.notes » : un dossier relatif à ${path.basename(chemin)} (ex. "tools/site-retours")`);
 		notes = p.notes;
 	}
-	return { exporteur, notes };
+	return { exporteur, notes, pages: lireConfigPages(chemin, p.pages) };
 }
 const MARCHE_A_SUIVRE = (chemin: string) => tr`pas d'exporteur : « publier.exporteur » manque dans ${chemin}. Marche à suivre : écrire l'exporteur du projet (METHODE.md § 4, lisible par « vaevia method »), ` +
 	tr`qui écrit data.json au chemin reçu à la place de {data}, puis ajouter à ${path.basename(chemin)} : "publier": { "exporteur": ["node", "tools/site-retours/export.mjs", "--out={data}"], "notes": "tools/site-retours" } ` +
@@ -174,7 +178,7 @@ export function lancerExporteur(ctx: Contexte, programme: string, args: string[]
 }
 
 // --- vaevia publish -----------------------------------------------------------------------------------------------------
-export type ResultatPublier = ResultatBuild & { serveur: string; projet: string; notes: BilanNotes | null; exporteur: { commande: string[]; dossier: string; data: string }; inchange?: boolean };
+export type ResultatPublier = ResultatBuild & { serveur: string; projet: string; notes: BilanNotes | null; exporteur: { commande: string[]; dossier: string; data: string }; pages?: BilanPages; inchange?: boolean };
 export type OptionsPublier = { siChange?: boolean; sansNotes?: boolean };
 // Le cœur de « vaevia publish », réutilisable (vaevia install, § 3 étape 8 ; la veille via l'agent).
 export async function publier(ctx: Contexte, o: OptionsPublier = {}): Promise<ResultatPublier> {
@@ -194,15 +198,23 @@ export async function publier(ctx: Contexte, o: OptionsPublier = {}): Promise<Re
 	ctx.stderr(tr`exporteur : ${commande.map(a => /\s/.test(a) ? JSON.stringify(a) : a).join(" ")} (dans ${dossier})`);
 	await lancerExporteur(ctx, programme, commande.slice(1), dossier);
 	if (!fs.existsSync(data)) throw erreur(tr`l'exporteur s'est terminé sans écrire ${data}${conf.exporteur.some(a => a.includes("{data}")) ? "" : tr(" (aucun argument ne contient {data} : c'est par lui que l'exporteur reçoit le chemin de data.json)")} : rien n'a été envoyé`, { code: "data_absent" });
-	const { brut } = lireJsonFichier(data, "data.json");
+	let { brut, valeur } = lireJsonFichier(data, "data.json");
+	// Pages rédigées : ajoutées après l'exporteur ; data.json reste ce qui est envoyé.
+	let pages: BilanPages | undefined;
+	if (conf.pages) {
+		if (!valeur || typeof valeur !== "object" || Array.isArray(valeur)) throw erreur(tr`${data} : objet attendu`);
+		pages = attacherPages(ctx, dossier, conf.pages, valeur as Record<string, unknown>);
+		brut = Buffer.from(JSON.stringify(valeur, null, 1) + "\n", "utf8");
+		fs.writeFileSync(data, brut);
+	}
 	// 3. Envoi, sauf --if-changed et données identiques à celles du dernier build.
 	if (o.siChange) {
 		const dernier = (await requete(ctx, cfg, jeton, "GET", "/builds")).dernier;
 		const sha = reglesChangements.empreinteDonnees(JSON.parse(brut.toString("utf8")));
-		if (dernier && dernier.empreinte && dernier.empreinte === sha) return { serveur: cfg.serveur, projet: cfg.projet, notes, exporteur: { commande, dossier, data }, build: dernier.build, octets: dernier.octets, page: `${cfg.serveur}/p/${cfg.projet}/`, resume: "", avertissements: [], inchange: true };
+		if (dernier && dernier.empreinte && dernier.empreinte === sha) return { serveur: cfg.serveur, projet: cfg.projet, notes, exporteur: { commande, dossier, data }, ...(pages ? { pages } : {}), build: dernier.build, octets: dernier.octets, page: `${cfg.serveur}/p/${cfg.projet}/`, resume: "", avertissements: [], inchange: true };
 	}
 	const b = await envoyerBuild(ctx, cfg, jeton, brut, data);
-	return { serveur: cfg.serveur, projet: cfg.projet, notes, exporteur: { commande, dossier, data }, ...b };
+	return { serveur: cfg.serveur, projet: cfg.projet, notes, exporteur: { commande, dossier, data }, ...(pages ? { pages } : {}), ...b };
 }
 
 export const COMMANDES_PUBLIER: Commande[] = [
@@ -213,6 +225,7 @@ export const COMMANDES_PUBLIER: Commande[] = [
 			"Notes (notes_*.json du dossier) : absentes du serveur envoyées, identiques sautées, différentes signalées sans remplacement (vaevia notes send <f> --replace, sur décision d'un humain). " +
 			"Exporteur : lancé sans shell dans le dossier de .outil.json, {data} = chemin absolu de data.json dans le dossier de travail (hors du dépôt), 10 min au plus ; sa sortie passe sur stderr ; " +
 			"sous Windows, un .cmd ou .bat est refusé (lancer node ou un .exe). Code non nul, ou data.json absent ou illisible : sortie 1, rien n'est envoyé. Puis envoi comme « vaevia export send ». " +
+			"Pages rédigées : avec « publier.pages » (un dossier de .md, ex. \"docs/wiki\"), elles sont ajoutées à data.json après l'exporteur, en premier onglet (vaevia pages check). " +
 			"Sans publier.exporteur : sortie 1 et la marche à suivre. Confiance : publier lance une commande écrite dans le dépôt (comme npm run) ; ne pas publier depuis un dépôt dont on n'a pas relu .outil.json. " +
 			"CI (jeton « publieur » dans OUTIL_JETON) : --no-notes (pas d'envoi de notes) et --if-changed (rien d'envoyé si data.json est identique au dernier build ; « inchangé », sortie 0). Exemples : docs/ci/.",
 		exemple: "vaevia publish --json\n  vaevia publish --if-changed --no-notes --json   (dans une CI)",
@@ -225,6 +238,7 @@ export const COMMANDES_PUBLIER: Commande[] = [
 				...(n ? [tr`notes (${n.dossier}) : ${n.envoyees.length} envoyée(s)${n.envoyees.length ? ` (${n.envoyees.join(", ")})` : ""}, ${n.identiques.length} déjà sur le serveur, ` +
 					tr`${n.differentes.length} différente(s) non remplacée(s)${n.differentes.length ? ` (${n.differentes.join(", ")})` : ""}`] : [opt["sans-notes"] ? tr("notes : --no-notes, aucune note envoyée") : tr("notes : pas de « publier.notes », aucune note envoyée")]),
 				tr`exporteur : data.json écrit (${r.exporteur.data})`,
+				...(r.pages ? [tr`pages rédigées : ${r.pages.pages} (${r.pages.dossier})${r.pages.perimees.length ? tr`, à relire : ${r.pages.perimees.join(", ")}` : ""}`] : []),
 				...lignesBuild(r),
 				tr`Wiki : ${r.page}`,
 			]);

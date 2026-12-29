@@ -1,0 +1,176 @@
+{
+	"version": 1,
+	"pages": {
+		"appairage": {
+			"le": "2026-12-29",
+			"sources": {
+				"serveur/src/appairage.ts:1-3": "0a67c5da498eff56",
+				"serveur/src/appairage.ts:36-38": "27ecec84b7f64a1d",
+				"serveur/src/appairage.ts:4-12": "415dfb7a79ea2b62",
+				"serveur/src/appairage.ts:228-231": "ea1b36defca133c4",
+				"serveur/src/appairage.ts:248-256": "a4ebb98f1cd02722",
+				"serveur/src/appairage.ts:131-135": "a7e29de9de22605b",
+				"serveur/src/auth.ts:87-88": "b607f15c39e21dd3",
+				"serveur/src/base.ts:556-568": "dbe531b2c0f2f5e3",
+				"serveur/src/base.ts:25-35": "b9e3d7f99e6e18c3"
+			}
+		},
+		"comptes-sessions": {
+			"le": "2026-12-29",
+			"sources": {
+				"serveur/src/base.ts:411-436": "8720e02ea7c9dc2c",
+				"serveur/src/base.ts:54-58": "668e91a048b72757",
+				"serveur/src/base.ts:311-321": "40aae855ef22eaef",
+				"serveur/src/base.ts:59": "01d2b184c07e155e",
+				"serveur/src/base.ts:437-445": "437968d65051f103",
+				"serveur/src/base.ts:446-452": "fd91944d09491845",
+				"serveur/src/base.ts:453-463": "e0e8cb1ed2d8ab91",
+				"serveur/src/base.ts:244-252": "93e8e5b12542a1ed",
+				"serveur/src/auth.ts:107-116": "ccc8a611c5d2fb87",
+				"serveur/src/auth.ts:118-130": "b61b83585ae49676",
+				"serveur/src/auth.ts:1-3": "566e234198e72adb",
+				"serveur/src/auth.ts:72-82": "f645f5c71c3f62f0",
+				"serveur/src/base.ts:55": "cbd29b9606d88efd",
+				"serveur/src/http.ts:897-923": "09ed65e98079f1ed",
+				"serveur/src/base.ts:6-8": "024593b33be60e68",
+				"serveur/src/forge.ts:29-46": "9715da8898179bf5",
+				"serveur/src/sauvegarde.ts:10-11": "86d9cca57b30bc07"
+			}
+		},
+		"depot-de-design": {
+			"le": "2026-12-29",
+			"sources": {
+				"serveur/src/depot.ts:133-147": "2c2e7d6c10e453dd",
+				"serveur/src/depot.ts:102-108": "80c483c616e6c95d",
+				"serveur/src/depot.ts:56-64": "bdb6d8078dab5a2e",
+				"serveur/src/retours.ts:242-251": "1debe8b14ab5e213",
+				"serveur/src/depot.ts:336-396": "1018bb773d1cc9c8",
+				"serveur/src/depot.ts:111-121": "cfaefbd1953faa10",
+				"serveur/src/depot.ts:367-383": "d01e407932374067",
+				"serveur/src/retours.ts:169-175": "255f8c894bc0a750",
+				"serveur/src/depot.ts:309-319": "179046e4c27058b7",
+				"serveur/src/depot.ts:374-381": "dbad8fed62a69eef",
+				"serveur/src/depot.ts:149-159": "dae24617c31fce77",
+				"serveur/src/depot.ts:263-281": "f38b493a0b1fdf61",
+				"docs/architecture.md:68": "84e14cc1aed8bd62",
+				"docs/architecture.md:88": "d3592a83b9566b7a"
+			}
+		},
+		"pages-redigees": {
+			"le": "2026-12-29",
+			"sources": {
+				"cli/pages.ts:1-8": "8ec39c72080c8d7f",
+				"cli/pages.ts:9-11": "06f94c7e6298e903",
+				"cli/pages.ts:92-106": "1a6ad1f035148ff8",
+				"cli/pages.ts:96-98": "0af42db0c23e4251",
+				"cli/pages.ts:155-157": "8095d94e600285ff",
+				"site/build.js:320-332": "ee199d8c5f58c9c1",
+				"site/pages.js:244-306": "f783992dbff90096",
+				"cli/pages.ts:205-213": "12dc6832728d4fc8",
+				"site/pages.js:15-16": "713d2b120de477e7",
+				"cli/pages.ts:252-257": "6f6159de28d5decc",
+				"cli/pages.ts:312-314": "348cb8bbd19f300a",
+				"methode/METHODE.md:442": "8dacc17e50d01212",
+				"cli/pages.ts:282-284": "ac9a505334008949",
+				"cli/pages.ts:6-7": "f80dda3a595274c1"
+			}
+		},
+		"publication": {
+			"le": "2026-12-29",
+			"sources": {
+				"methode/METHODE.md:30": "9e9177bcbcf117e5",
+				"cli/publier.ts:192-195": "1a0eb8f3c7ab5a5c",
+				"cli/publier.ts:196-200": "6142ca328b1b621f",
+				"cli/publier.ts:202-209": "607c7b821262d11b",
+				"cli/publier.ts:210-215": "8be27c5bd3167f21",
+				"cli/publier.ts:12-13": "7e4df2e8b37de403",
+				"serveur/src/builds.ts:164-190": "54e55f6461cca567",
+				"serveur/src/builds.ts:178-182": "bfc20caf971b56ca",
+				"serveur/src/builds.ts:104-107": "63c91969f18b7470",
+				"serveur/src/builds.ts:150-162": "725d499baa8e9d6c",
+				"serveur/src/builds.ts:74-86": "af205f0faa525116",
+				"serveur/src/builds.ts:251-274": "ffe333555725dc24",
+				"serveur/src/builds.ts:229-249": "26f110dc93786e30",
+				"serveur/src/builds.ts:229-231": "0b662b6a7732ee1a",
+				"serveur/src/builds.ts:218-219": "ba7731a060e56d4e"
+			}
+		},
+		"retours": {
+			"le": "2026-12-29",
+			"sources": {
+				"methode/METHODE.md:42": "163587ce260afb48",
+				"serveur/src/retours.ts:37": "d70f959e0e6cb5e8",
+				"serveur/src/retours.ts:89-99": "380ead4068f3dd97",
+				"serveur/src/retours.ts:157-163": "113980fa834dc133",
+				"serveur/src/retours.ts:119": "3be73a70d60a758f",
+				"serveur/src/retours.ts:137-140": "0e4ec3d64bb3d341",
+				"serveur/src/retours.ts:150-163": "766935db83719a4d",
+				"serveur/src/retours.ts:134-164": "c5c0b91bd329e7b1",
+				"docs/architecture.md:96": "8c31005e836821b2",
+				"serveur/src/retours.ts:230-240": "c36fa56c50a57824",
+				"serveur/src/retours.ts:63-65": "acedc5d6c5214261",
+				"serveur/src/retours.ts:39": "7f44a924aeff1f8a",
+				"serveur/src/retours.ts:267-295": "42ace913ddd80649",
+				"serveur/src/retours.ts:199-228": "801f0f4fe4cd89d5",
+				"serveur/src/retours.ts:300-325": "fe75bf928a1337b7",
+				"serveur/src/retours.ts:327-372": "1e656526fa82328f"
+			}
+		},
+		"temps-reel": {
+			"le": "2026-12-29",
+			"sources": {
+				"serveur/src/flux.ts:1-4": "e0e40fbaf707ccc1",
+				"serveur/src/flux.ts:7-10": "0579b9c5b3dff89c",
+				"serveur/src/flux.ts:42-68": "2db995322c585edb",
+				"serveur/src/flux.ts:18-21": "9c48a1c2b921ede9",
+				"serveur/src/flux.ts:80-86": "6f0d06e9bfa68173",
+				"serveur/src/flux.ts:70-71": "6ca7939f724b6871",
+				"serveur/src/flux.ts:1-2": "d3c51cb241ef0529",
+				"serveur/src/flux.ts:14-16": "61a425a60192436b"
+			}
+		},
+		"tickets": {
+			"le": "2026-12-29",
+			"sources": {
+				"docs/architecture.md:105": "d765ff4554ee9547",
+				"serveur/src/tickets.ts:1-4": "cc4de7e77e3caf26",
+				"serveur/src/tickets.ts:73-113": "7f4fa3394f5e4321",
+				"serveur/src/tickets.ts:79-85": "dc21b1d7e5829f8e",
+				"serveur/src/tickets.ts:86-90": "7b94e2033cc967a1",
+				"serveur/src/tickets.ts:101-107": "516847742d18490d",
+				"serveur/src/tickets.ts:108-111": "06264bf511e465a5",
+				"serveur/src/forge.ts:1-4": "0a63b7f9e90a6bb7",
+				"methode/METHODE.md:374": "a37c3ad46f9b216d",
+				"cli/veille.ts:40-41": "a1c1ab52630397c9"
+			}
+		},
+		"veille": {
+			"le": "2026-12-29",
+			"sources": {
+				"cli/veille.ts:1-7": "0c445bd4960db197",
+				"serveur/src/base.ts:154-155": "76cbf9880c48a6b5",
+				"serveur/src/demandes.ts:76-79": "105596a7f9229743",
+				"serveur/src/demandes.ts:13-16": "5e17f79f59c10f9f",
+				"serveur/src/demandes.ts:34-36": "3f790650cf64636e",
+				"serveur/src/demandes.ts:114-127": "95ead9a068768195",
+				"cli/veille.ts:9-12": "4eeb2d354bcb725c",
+				"serveur/src/demandes.ts:174-177": "34798f6b90f5c702",
+				"cli/veille.ts:124-133": "81744e57eeb52c81",
+				"cli/veille.ts:42-48": "62923a51c4b6c0ac",
+				"cli/veille.ts:157-195": "200d087c766c9393",
+				"cli/veille.ts:162-163": "e9ac5e6a5ca34614",
+				"cli/veille.ts:40-41": "a1c1ab52630397c9"
+			}
+		},
+		"vue-d-ensemble": {
+			"le": "2026-12-29",
+			"sources": {
+				"docs/architecture.md:9": "e446628852e6fc7b",
+				"docs/architecture.md:54-56": "46598a8377b49d3c",
+				"serveur/src/principal.ts:35-71": "bd2bdeeeca86a8ba",
+				"serveur/src/base.ts:1-5": "ad2fbeb06fe711c9",
+				"serveur/src/builds.ts:1-4": "dee8b5ea360f408d"
+			}
+		}
+	}
+}

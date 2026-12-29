@@ -26,6 +26,9 @@ const { slug, isStr, isId, show, FICHIER_NOTES, trierSeries, validerNotes, total
 // Ce qui a changé depuis le build précédent (--precedent), partagé avec le serveur (refs disparues).
 const { calculerChangements } = require("./changements.js");
 const { validerSchema, imageSchema } = require("./schema-svg.js");
+// Pages rédigées (onglet « pages: true ») : lecture et contrôles, puis mise en page.
+const { lirePage, examiner, indexSujets } = require("./pages.js");
+const { rendrePage } = require("./pages-rendu.js");
 // Messages en français, ou en anglais (VAEVIA_LANG=en, que passe le serveur). Le début « attention : » reste : le serveur le lit.
 const { tr } = require("./langue.js");
 
@@ -157,12 +160,29 @@ function normAnchor(a) {
 	const i = a.indexOf("--");
 	if (i < 0) return a;
 	const tab = a.slice(0, i), rest = a.slice(i + 2);
+	// Une page rédigée a des parties : « #guide--sessions--duree-de-vie ».
+	if (tab === ongletPages && !rest.startsWith("-")) return [tab, ...rest.split("--").map(slug)].join("--");
 	return rest.startsWith("-") ? `${tab}---${slug(rest.slice(1))}` : `${tab}--${slug(rest)}`;
 }
 
 // Valeur de champ qui ressemble à un chemin d'image (res://…/x.png, ….png) : l'exporteur a écrit le chemin au lieu de
 // l'image. Un avertissement, pas une erreur (un champ « Fichier » peut vouloir montrer le chemin) ; regroupé en une
 // ligne. Sur l'extension seulement : un res:// de scène (.tscn) ou de script (.gd) montré exprès n'est pas une image.
+const ETATS_SOURCE = new Set(["changee", "absente", "deplacee", "non-scellee"]);
+const ongletPages = (Array.isArray(d.tabs) ? d.tabs : []).filter(t => t && t.pages === true).map(t => t.id)[0] || "";
+const pages = [];   // [{ ...lirePage(), it, ancre }]
+// Une page : { id, kind, name, subtitle?, page: "<Markdown>", sources?: [{ ref, etat?, url? }], verifie?: { date, commit? }, images?: { chemin: "data:…" } }.
+function validerPage(tab, it, w) {
+	if (!isStr(it.page)) return err(tr`${w} : page (texte Markdown) attendue dans un onglet « pages: true »`);
+	if (it.sources !== undefined && (!Array.isArray(it.sources) || !it.sources.every(s => s && isStr(s.ref) && (s.etat === undefined || ETATS_SOURCE.has(s.etat)) && (s.url === undefined || /^https:\/\//.test(s.url))))) { err(tr`${w} : sources : liste de { ref, etat? (${[...ETATS_SOURCE].join(", ")}), url? (https://) } attendue`); it.sources = []; }
+	if (it.verifie !== undefined && (!it.verifie || typeof it.verifie !== "object" || !isStr(it.verifie.date) || (it.verifie.commit !== undefined && typeof it.verifie.commit !== "string"))) { err(tr`${w} : verifie : { date, commit? } attendu`); delete it.verifie; }
+	if (it.images !== undefined && (!it.images || typeof it.images !== "object" || Array.isArray(it.images) || !Object.values(it.images).every(x => typeof x === "string"))) { err(tr`${w} : images : { chemin: URI data: } attendu`); delete it.images; }
+	const p = lirePage(String(it.id), it.page), ancre = `${tab.id}--${slug(it.id)}`;
+	p.titre = isStr(it.name) ? it.name : p.titre;
+	for (const s of p.sections) anchors.add(`${ancre}--${s.id}`);
+	pages.push({ ...p, it, ancre });
+}
+
 const IMAGE_EN_TEXTE = /\.(png|jpe?g|webp|svg|gif)$/i;
 const imagesEnTexte = [];
 const anchors = new Set();
@@ -188,6 +208,10 @@ for (const [ti, tab] of (Array.isArray(d.tabs) ? d.tabs : []).entries()) {
 	// Un onglet d'écrans hors galerie (07/12/2026) : rendu à l'agent, qui l'aurait cadré avec une méthode d'avant la galerie.
 	else if (tab.galerie !== true && /[ée]cran|screen|capture/i.test(`${tab.id} ${isStr(tab.label) ? tab.label : ""}`) && Array.isArray(tab.sections) && tab.sections.some(s => Array.isArray(s?.items) && s.items.length))
 		warn(tr`onglet « ${isStr(tab.label) ? tab.label : tab.id} » : un onglet d'écrans s'affiche en galerie (« galerie: true » dans l'onglet : captures en grand, parcours d'écran en écran ; METHODE § 4, « Écrans »)`);
+	// Rendu et santé des pages : calculés ici, jamais reçus (le gabarit pose ce HTML tel quel).
+	delete tab.sante;
+	if (tab.pages !== undefined && typeof tab.pages !== "boolean") err(tr`onglet « ${tab.id} » : pages doit valoir true ou false`);
+	else if (tab.pages && tab.id !== ongletPages) err(tr`onglet « ${tab.id} » : un seul onglet « pages: true » (déjà « ${ongletPages} »)`);
 	if (!Array.isArray(tab.sections)) { err(tr`onglet « ${tab.id} » : sections (liste) manquante`); continue; }
 	const secIds = new Set(), itemSlugs = new Map();
 	for (const [si, sec] of tab.sections.entries()) {
@@ -205,6 +229,9 @@ for (const [ti, tab] of (Array.isArray(d.tabs) ? d.tabs : []).entries()) {
 			if (itemSlugs.has(s)) err(tr`${iw} : id « ${it.id} » en double dans l'onglet (ou même ancre que « ${itemSlugs.get(s)} »)`);
 			itemSlugs.set(s, it.id); anchors.add(`${tab.id}--${s}`);
 			const iw2 = `${iw} (${it.id})`;
+			delete it.rendu;
+			if (tab.pages === true) validerPage(tab, it, iw2);
+			else if (it.page !== undefined) err(tr`${iw2} : page : seulement dans un onglet « pages: true »`);
 			if (!isStr(it.kind)) err(tr`${iw2} : kind manquant`);
 			else if (RESERVED_KINDS.has(it.kind)) err(tr`${iw2} : kind « ${it.kind} » réservé au gabarit (${[...RESERVED_KINDS].join(", ")})`);
 			else kindsUsed.set(it.kind, (kindsUsed.get(it.kind) || 0) + 1);
@@ -290,10 +317,47 @@ for (const p of notesPaths) if (!fs.existsSync(p)) { console.error(tr("notes int
 const sets = trierSeries(notesPaths.map(p => ({ fichier: path.basename(p), n: readJson(p) })));
 const verdict = validerNotes(sets);
 verdict.erreurs.forEach(err); verdict.avertissements.forEach(warn);
+// Pages rédigées : ce qu'elles laissent à trancher (contradictions, questions) rejoint « À valider », avec les mêmes
+// réponses ; la ref est stable (guide:<page>:<encadré>). Pas de notes (testeur externe) : pas de points non plus.
+const examen = pages.length ? examiner(pages) : null;
+delete d.explique;
+const nbNotes = sets.length;
+if (examen) {
+	for (const e of examen.erreurs) err(tr`page « ${e.page} »${e.ligne ? tr`, ligne ${e.ligne}` : ""} : ${e.message}`);
+	const points = opt.noNotes ? [] : pages.flatMap(p => p.encadres.map(e => ({ id: `guide:${p.id}:${e.id}`, text: e.texte, milestone: tr("Pages"), theme: e.sorte === "contradiction" ? tr("Contradictions") : tr("Questions ouvertes"),
+		depends: `${p.titre}${e.sources.length ? " · " + e.sources.join(", ") : ""}`, lien: `${p.ancre}--${e.sorte}-${e.id}` })));
+	if (points.length) sets.unshift({ fichier: "guide", n: { title: tr("Relevé dans les pages"), label: tr("Relevé dans les pages"), milestones: { [tr("Pages")]: tr("Contradictions et questions laissées par les pages") }, changes: [], measures: [], validations: points } });
+	for (const p of pages) for (const e of p.encadres) anchors.add(`${p.ancre}--${e.sorte}-${e.id}`);
+}
 if (sets.length) d.notes = { sets: sets.map(s => s.n) };
 const total = key => totalNotes(sets, key);
 for (const a of ancresNotes(sets)) anchors.add(a);
 for (const [w, a] of links) if (!anchors.has(a)) err(tr`${w} : lien vers #${a}, ancre inconnue (onglet, onglet--élément ou onglet---section)`);
+
+// --- Santé des pages, et liens entre fiches et pages ------------------------------------------------------
+const lienPage = new Map();
+if (examen && !errors.length) {
+	const parId = new Map(pages.map(p => [p.id, p])), sujets = indexSujets(pages), explique = {}, inconnus = [];
+	const cibleDe = (sorte, c) => sorte === "page" ? parId.get(c) : sujets.get(slug(c));
+	for (const p of pages) lienPage.set(p, {
+		page: (sorte, c, s) => { const q = cibleDe(sorte, c); return q ? q.ancre + (s ? "--" + slug(s) : "") : null; },
+		fiche: (c, ligne) => { const a = normAnchor(c); if (anchors.has(a)) return a; inconnus.push(`${p.id}${ligne ? ":" + ligne : ""} → #${c}`); return null; },
+	});
+	for (const p of pages) for (const l of p.liens) if (l.sorte === "fiche") {
+		const a = lienPage.get(p).fiche(l.cible, l.ligne);
+		if (a && a.split("--")[0] !== ongletPages && a.includes("--")) { const x = Object.hasOwn(explique, a) ? explique[a] : (explique[a] = []); if (!x.some(y => y[1] === p.ancre)) x.push([p.titre, p.ancre]); }
+	}
+	if (inconnus.length) warn(tr`pages : ${inconnus.length} lien(s) vers une ancre inconnue, affichés sans lien : ${inconnus.slice(0, 5).join(" ; ")}${inconnus.length > 5 ? " ; …" : ""}`);
+	if (Object.keys(explique).length) d.explique = explique;
+	for (const p of pages) p.perimees = (p.it.sources || []).filter(s => (s.etat === "changee" || s.etat === "absente") && p.sources.some(x => x.ref === s.ref));
+	const relire = pages.filter(p => p.perimees.length), code = c => examen.avertissements.filter(a => a.code === c).map(a => a.page), nom = id => [parId.get(id).titre, parId.get(id).ancre];
+	if (relire.length) warn(tr`pages à relire, leur code a changé depuis leur vérification : ${relire.map(p => p.id).join(", ")} (vaevia pages check)`);
+	const encadres = sorte => pages.flatMap(p => p.encadres.filter(e => e.sorte === sorte).map(e => [p.titre, `${p.ancre}--${sorte}-${e.id}`]));
+	d.tabs.find(t => t.id === ongletPages).sante = {
+		relire: relire.map(p => nom(p.id)), aEcrire: examen.sujets.map(s => [s.nom, s.pages.map(nom)]), orphelines: code("orpheline").map(nom), sansSource: code("sans-source").map(nom),
+		contradictions: encadres("contradiction"), questions: encadres("question"),
+	};
+}
 
 // --- Changements depuis le build précédent (L1) ---------------------------------------------------------
 // Illisible ou absent : un avertissement, jamais un échec (le build lui-même est bon).
@@ -309,6 +373,18 @@ if (opt.precedent) {
 if (!errors.length) for (const tab of d.tabs) for (const sec of tab.sections || []) for (const it of sec.items || []) if (it && it.schema !== undefined) {
 	if (it.image === undefined) it.image = imageSchema(it.schema);
 	delete it.schema;
+}
+
+// --- Pages : mises en page après le calcul des changements (qui compare leur texte) -------------------------------
+if (!errors.length) for (const p of pages) {
+	const it = p.it, donnees = new Map((it.sources || []).map(s => [s.ref, s])), l = lienPage.get(p);
+	const r = rendrePage(p, { ancre: p.ancre, lienPage: l.page, lienFiche: c => { const a = normAnchor(c); return anchors.has(a) ? a : null; }, images: it.images, etats: new Map([...donnees].map(([k, s]) => [k, s.etat])), aValider: !opt.noNotes });
+	for (const a of r.avertissements) warn(tr`page « ${p.id} »${a.ligne ? tr`, ligne ${a.ligne}` : ""} : ${a.message}`);
+	const parId = new Map(pages.map(q => [q.id, q]));
+	it.rendu = { html: r.html, plan: r.plan, retours: p.retours.length, perimee: p.perimees.length, encadres: p.encadres.length,
+		sources: p.sources.map(s => { const x = donnees.get(s.ref) || {}; return { ref: s.ref, ...(s.url || x.url ? { url: s.url || x.url } : {}), ...(x.etat ? { etat: x.etat } : {}) }; }),
+		citee: [...examen.entrants.get(p.id)].map(id => [parId.get(id).titre, parId.get(id).ancre]) };
+	for (const k of ["page", "images", "sources"]) delete it[k];
 }
 
 // --- Rapport et écriture ---------------------------------------------------------------------------------
@@ -343,6 +419,6 @@ if (kb > 2 * 1024) console.warn("attention : " + tr`page de ${(kb / 1024).toFixe
 if (!opt.check) { fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true }); fs.writeFileSync(outPath, out); }
 const kinds = [...kindsUsed.entries()].map(([k, n]) => `${k} ${n}`).join(", ");
 console.log(tr`${opt.check ? "VALIDE" : "OK"} ${kb.toFixed(0)} Ko · ${d.tabs.length} onglets · ${itemCount} éléments (${kinds}) · ` +
-	(sets.length ? tr`notes : ${sets.length} fichier(s), ${total("changes")} nouveautés, ${total("measures")} mesures, ${total("validations")} points à valider` : tr("sans notes")) +
+	(pages.length ? tr`pages : ${pages.length} · ` : "") + (nbNotes ? tr`notes : ${nbNotes} fichier(s), ${total("changes")} nouveautés, ${total("measures")} mesures, ${total("validations")} points à valider` : tr("sans notes")) +
 	(precedentLu ? tr` · changements : ${changements ? tr`${changements.modifies.length} modifiés, ${changements.ajoutes.length} ajoutés, ${changements.retires.length} retirés${changements.coupes ? tr` (+${changements.coupes} non listés)` : ""}` : "aucun"}` : "") +
 	tr` · stockage ${opt.stockage} · gabarit ${tplPath}${opt.check ? "" : " -> " + outPath}`);

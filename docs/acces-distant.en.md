@@ -62,7 +62,7 @@ This file is not secret. The private key is, and it stays in the `wdd-caddy` vol
 ## Before you open it
 
 - **Invitation and entry links become reachable from the Internet.** An invitation link is valid for 7 days at most, once. The entry link on the pages host is valid for 60 s, once, and is not tied to the browser. Send invitations through a private channel.
-- **Backups.** Turn on backups (Administration → Backup; `wdd-sauvegardes` volume), and also back up the `wdd-caddy` volume (certificates, internal authority). To restore under Docker, the server must be stopped:
+- **Backups.** Turn on backups (Administration → Backup; `wdd-sauvegardes` volume), and also back up the `wdd-caddy` volume (certificates, internal authority). Keep a backup as you would a secret: tokens and sessions are hashed in it, but the forge webhook secret and the messaging address are in clear. If a copy is lost, renew those two. To restore under Docker, the server must be stopped:
 
   ```sh
   docker compose stop wdd

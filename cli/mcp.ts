@@ -55,6 +55,12 @@ export const OUTILS_MCP: Outil[] = [
 	// Étape 3.10 : lecture seule ; enregistrer un chemin reste un geste de l'humain (vaevia executable <nom> <chemin>).
 	{ name: "executable", description: tr("Chemin d'un logiciel à lancer pour exporter ou capturer (moteur, application), propre à ce poste (vaevia executable) : sans nom, ceux enregistrés pour ce projet ; avec un nom, le chemin enregistré, sinon celui du PATH. Introuvable : demande le chemin à l'humain (pas sous la veille) et dis-lui de lancer « vaevia executable <nom> <chemin> ». ") + DONNEE,
 		inputSchema: obj({ nom: texte(tr("nom du logiciel, par ex. « godot »")) }), argv: a => ["executable", ...(a.nom ? [String(a.nom)] : []), "--json"] },
+	// Pages rédigées (29/12/2026).
+	{ name: "pages_verifier", description: tr("Contrôle les pages rédigées du dépôt (vaevia pages check) : erreurs, pages à relire parce que leur code a changé, contradictions à trancher, sujets sans page. À faire avant « publier » quand tu as touché aux pages ou au code qu'elles citent. ") + DONNEE, inputSchema: obj(), argv: () => ["pages", "verifier", "--json"] },
+	{ name: "pages_sources", description: tr("Met chaque phrase d'une page rédigée en face des lignes de code qu'elle cite (vaevia pages sources), pour vérifier que la source dit bien ce que la page affirme. À faire avant « pages_sceller ». ") + DONNEE,
+		inputSchema: obj({ page: texte(tr("nom de la page, par ex. « sessions »")), partie: { type: "integer", minimum: 1, description: tr("partie à lire, pour une longue page : 1, puis la suite jusqu'à « parties »") } }, ["page"]), argv: a => ["pages", "sources", String(a.page).replace(/^-+/, ""), "--partie", String(Number(a.partie) || 1), "--json"] },
+	{ name: "pages_sceller", description: tr("Note que des pages rédigées ont été relues contre le code d'aujourd'hui (vaevia pages seal). Sans « pages » : les pages jamais scellées et les lignes déplacées ; une page à relire se nomme, seulement après l'avoir relue et corrigée. ") + DONNEE,
+		inputSchema: obj({ pages: { type: "array", maxItems: 200, items: { type: "string" }, description: tr("noms des pages relues, par ex. « sessions »") } }), argv: a => ["pages", "sceller", ...(Array.isArray(a.pages) ? a.pages.map(String).map(x => x.replace(/^-+/, "")) : []), "--json"] },
 	{ name: "publier", description: tr("Publie le Wiki (vaevia publish) : notes absentes du serveur, exporteur déclaré dans .outil.json, envoi de data.json ; rend le résumé et les avertissements du build. ") + DONNEE, inputSchema: obj(), argv: () => ["publier", "--json"] },
 ];
 

@@ -3,8 +3,9 @@
 // Étape 3.5 : expiration et origine des jetons, liens de reconnexion, sessions prolongées à l'usage ; tables des
 // appairages (appairage.ts), des demandes de traitement et des veilleurs (demandes.ts).
 // Les retours et les tickets n'y sont pas : ils vivent dans le dépôt Git de design de chaque projet (depot.ts).
-// Tout secret (session, invitation, jeton, jeton d'entrée) est stocké haché (SHA-256) ; le secret en clair n'est montré
-// qu'une fois, et n'entre jamais dans le journal.
+// Ce qui ouvre un accès (session, invitation, jeton, jeton d'entrée) est stocké haché (SHA-256) ; le secret en clair n'est
+// montré qu'une fois, et n'entre jamais dans le journal. Restent EN CLAIR, car le serveur doit s'en servir : le secret du
+// webhook de la forge (forges), l'adresse et le secret de la messagerie (notifications). Une copie de la base les contient.
 import { tr } from "./langue.ts";
 import { DatabaseSync } from "node:sqlite";
 import crypto from "node:crypto";

@@ -1,0 +1,8 @@
+{
+	"serveur": "http://127.0.0.1:8080",
+	"projet": "vaevia",
+	"publier": {
+		"exporteur": ["node", "outils/wiki/export.mjs", "--out={data}"],
+		"pages": { "dossier": "docs/wiki", "titre": "Comprendre" }
+	}
+}
