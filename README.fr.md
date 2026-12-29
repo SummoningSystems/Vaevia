@@ -87,3 +87,9 @@ Si la CLI `vaevia` manque, l'agent l'installe depuis ton serveur, d'une ligne (i
 | [docs/retours-depuis-une-application.md](docs/retours-depuis-une-application.md) | Envoyer un retour depuis une application ou un jeu Godot |
 | [docs/architecture.md](docs/architecture.md) | Comment c'est construit, et pourquoi |
 | [docs/developpement.md](docs/developpement.md) | Organisation du dépôt et tests |
+
+## Licence
+
+Copyright (C) 2026 Summoning Systems
+
+Vaevia est un logiciel libre sous [licence GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only). Tu peux l'utiliser, le modifier et le partager, y compris au travail. Si tu le distribues, ou si tu laisses d'autres personnes utiliser par le réseau une version modifiée, tu dois leur donner le code source de ta version sous la même licence. Il est fourni sans aucune garantie.

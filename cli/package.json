@@ -1,6 +1,7 @@
 {
   "name": "wdd-cli",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "CLI « outil » de l'étape 2 (docs/etape2-cli-methode.md) : TypeScript exécuté directement par Node 24, aucune dépendance.",
   "type": "module",
   "engines": { "node": ">=24" },

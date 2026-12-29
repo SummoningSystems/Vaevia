@@ -12,6 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 WORKDIR /outil
 COPY serveur/package.json serveur/package.json
 COPY VERSION VERSION
+# Le texte de la licence accompagne chaque copie : l'image, et la CLI que le serveur distribue.
+COPY LICENSE LICENSE
 COPY serveur/src serveur/src
 # Méta-interface (étape 3) : fichiers statiques servis sous « / » (serveur/ui/tests/ exclu du contexte).
 COPY serveur/ui serveur/ui

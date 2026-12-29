@@ -1,6 +1,7 @@
 {
   "name": "wdd-serveur",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Serveur minimal de l'étape 1 (docs/etape1-serveur.md) : TypeScript exécuté directement par Node 24, aucune dépendance.",
   "type": "module",
   "engines": { "node": ">=24" },

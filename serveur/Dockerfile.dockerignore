@@ -2,6 +2,7 @@
 *
 !serveur/package.json
 !VERSION
+!LICENSE
 !serveur/src
 !site/build.js
 !site/valider-notes.js

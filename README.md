@@ -86,3 +86,9 @@ If the `vaevia` CLI is missing, the agent installs it from your server with one 
 | [docs/developpement.en.md](docs/developpement.en.md) | Repository layout and tests |
 
 Some reference documents exist only in French: the exporter recipes ([methode/exporteurs.md](methode/exporteurs.md)), the format of `data.json` ([site/SCHEMA.md](site/SCHEMA.md)) and the detailed API routes ([serveur/README.md](serveur/README.md)). Agents read them without difficulty.
+
+## License
+
+Copyright (C) 2026 Summoning Systems
+
+Vaevia is free software under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only). You can use, change and share it, including at work. If you distribute it, or let people use a modified version over a network, you must give those people the source code of your version under the same license. It comes without any warranty.

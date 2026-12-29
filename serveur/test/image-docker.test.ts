@@ -9,7 +9,7 @@ import path from "node:path";
 import { RACINE_OUTIL } from "../src/config.ts";
 
 describe("image Docker du serveur", () => {
-	test("chaque module chargé par site/build.js est copié dans l'image et admis par le .dockerignore", () => {
+	test("chaque module chargé par site/build.js (et la licence) est copié dans l'image et admis par le .dockerignore", () => {
 		const lire = (f: string) => fs.readFileSync(path.join(RACINE_OUTIL, f), "utf8");
 		const requis = (f: string) => [...lire(f).matchAll(/require\(\s*"\.\/([\w.-]+\.js)"\s*\)/g)].map(m => "site/" + m[1]);
 		// Les modules des modules aussi (langue.js charge en.js).
@@ -17,7 +17,7 @@ describe("image Docker du serveur", () => {
 		for (let m = aVoir.shift(); m; m = aVoir.shift()) if (!modules.includes(m)) { modules.push(m); aVoir.push(...requis(m)); }
 		assert.ok(modules.includes("site/changements.js") && modules.includes("site/en.js") && modules.includes("site/schema-svg.js"), modules.join(", "));
 		const docker = lire("serveur/Dockerfile"), ignore = lire("serveur/Dockerfile.dockerignore").split(/\r?\n/);
-		for (const m of ["site/build.js", ...modules]) {
+		for (const m of ["LICENSE", "site/build.js", ...modules]) {
 			assert.ok(new RegExp(`^COPY ${m.replace(/[.]/g, "\\.")} ${m.replace(/[.]/g, "\\.")}$`, "m").test(docker), `Dockerfile : COPY ${m}`);
 			assert.ok(ignore.includes("!" + m), `Dockerfile.dockerignore : !${m}`);
 		}
