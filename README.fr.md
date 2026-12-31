@@ -25,9 +25,9 @@ Ton agent génère le Wiki à partir des vraies données du projet (code, fichie
 
 ## En voir un vrai
 
-Le Wiki de Vaevia a été fait avec Vaevia. Son agent a écrit dix pages qui expliquent comment l'outil marche, chaque passage relié aux lignes dont il vient, à côté des commandes, rôles, réglages et tables lus dans le code. C'est un seul fichier HTML, en anglais : [télécharge-le](docs/demo/wiki.html) (« Download raw file ») et ouvre-le dans un navigateur. Les mêmes pages en français, à lire telles quelles : [docs/wiki](docs/wiki).
+Le Wiki de Vaevia a été fait avec Vaevia. Son agent a écrit dix pages qui expliquent comment l'outil marche, chaque passage relié aux lignes dont il vient, à côté des commandes, rôles, réglages et tables lus dans le code. **[Ouvrir la démo](https://summoningsystems.github.io/Vaevia/demo/wiki.html)** (en anglais) : elle marche dans ton navigateur, retours désactivés. C'est un seul fichier HTML, gardé dans [docs/demo](docs/demo/wiki.html). Les mêmes pages en français, à lire telles quelles : [docs/wiki](docs/wiki).
 
-[![Une page du Wiki de Vaevia : un schéma, et des sources numérotées après chaque affirmation](docs/images/demo.png)](docs/demo/wiki.html)
+[![Une page du Wiki de Vaevia : un schéma, et des sources numérotées après chaque affirmation](docs/images/demo.png)](https://summoningsystems.github.io/Vaevia/demo/wiki.html)
 
 L'interface, le Wiki, la CLI et la méthode de l'agent existent en français et en anglais. L'interface suit la langue du navigateur, et un bouton EN / FR permet d'en changer.
 
